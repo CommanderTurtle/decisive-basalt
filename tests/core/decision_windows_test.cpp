@@ -35,11 +35,13 @@ int main() {
     assert(decision_window(std::array{1, 1, 1}, 2).size == 0);
     const auto short_wave = decision_window(std::array{7, 1}, 8);
     assert(short_wave.rows == 8 && short_wave.lengths[0] == 7 && short_wave.lengths[1] == 1);
-    assert(decision_draft_prefix(-1, 100, false) == 100);
-    assert(decision_draft_prefix(100, 200, false) == 100);
-    assert(decision_draft_prefix(100, 60, false) == 60);
-    assert(decision_draft_prefix(100, 0, false) == 0);
-    assert(decision_draft_prefix(0, 200, true) == 200);
+    for (const int width : {0, 1, 2, 7, 8}) assert(decision_capacity(width) == width);
+    for (const int chat_width : {9, 16, 64, 256}) {
+        const auto bounded = decision_capacity(chat_width);
+        assert(bounded == 8);
+        const auto wave = decision_window(std::array{7, 1}, bounded);
+        assert(wave.size == 2 && wave.rows == 8);
+    }
     DecisionCacheDeadline idle;
     const auto t0 = DecisionCacheDeadline::Clock::time_point{};
     assert(!idle.expired(t0) && idle.remaining_ms(t0) == 0);

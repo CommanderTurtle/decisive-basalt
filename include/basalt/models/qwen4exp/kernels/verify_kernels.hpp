@@ -16,30 +16,45 @@
 
 #include <cstdint>
 
-#include "basalt/models/qwen4exp/kernels/resident_tabs.hpp"
+#include "basalt/kernels/gdn_window.hpp"
 
 namespace basalt::kernels {
 
-inline constexpr int kVerifyMaxT = 8;
+/// Rows of one batch window (the rows of every slot in it).
+inline constexpr int kVerifyMaxT = 256;
+/// The routed entries (rows x top-k) one window's device plan takes (resident_plan).
+inline constexpr int kResidentPlanEntries = 2048;
+/// Rows of one window of a single sequence (a solo window, a batch window's segment, a commit's kept rows): the
+/// kernels with per-row registers and the GDN window kernels take this many.
+inline constexpr int kVerifySegMaxT = 8;
+/// The most sequences (slots) a verifier keeps state for: a batch window holds at most kVerifyMaxT of their rows, so a round of
+/// more slots runs several windows (the rows of each are bitwise what they are alone).
+inline constexpr int kMaxBatchSlots = 64;
+/// Rows of a window the device-planned MoE tail (dec_moe) holds: its planners take one entry a thread of a block, kDmCap of
+/// them (kDmCap / 10 rows of the model's 10 routed experts); a batch window of more rows plans its experts on the host.
+inline constexpr int kVerifyDmMaxT = 12;
+/// The rows of a batch window whose experts the host plans (not every expert resident): the host dispatch's fixed
+/// tables (expert_dispatch.cpp's kMaxWindowRows).
+inline constexpr int kVerifyHostMaxT = 64;
+/// Rows of a window the device-planned tail holds on one card (no peer card, whose kernel is built for kVerifyDmMaxT): its
+/// planners' kDmCap entries at the model's routed experts, at most this many (8 routed experts: kDmCap / 8).
+inline constexpr int kVerifyDmMaxRows = 16;
+/// Entries of one expert group the grouped GPU kernels take (s2_expert_grouped.cu): a plan splits an expert that more
+/// rows of a window route to into several groups of one blob.
+inline constexpr int kGroupMaxEntries = 8;
+static_assert(kVerifySegMaxT <= kDecMaxT, "a segment fits the GDN window kernels");
+/// The rows a verifier's windows take for `slots` slots: every slot's segment of a whole draft window, up to kVerifyMaxT
+/// (no slots: a solo verifier, `spec` rows).
+inline int verify_window_rows(int slots, int spec) {
+    const int r = slots > 0 ? (slots * kVerifySegMaxT < kVerifyMaxT ? slots * kVerifySegMaxT : kVerifyMaxT) : 0;
+    return r > spec ? (r > 2 ? r : 2) : (spec > 2 ? spec : 2);
+}
+static_assert(kVerifyMaxT <= kDecBatchRows, "a batch window fits the batched GDN calls");
 
 /// For token t of T: conv over [history(3) | qkv_0 .. qkv_t] -> SiLU -> L2 norm of the q/k heads -> h[t].
 /// `history` is NOT written.  Bitwise `fused_gdn_conv_l2` per token.
 void gdn_conv_l2_multi(const float* history, const float* qkv, const float* conv_w, float* h, int channels,
                        int qk_heads, float eps, int n_tok, void* stream, int t_begin = 0);
-/// history <- the last 3 entries of [history | qkv_0 .. qkv_{n-1}], n = *n_keep (0 leaves it as it was).
-void gdn_conv_commit(float* history, const float* qkv, int channels, const int32_t* n_keep, void* stream);
-/// DEC_COMMIT: n_layers consecutive GDN layers' commits in one launch (layer l's state at state + l *
-/// state_stride, its conv history right after the S x h_v x S state; h / qkv at l * h_stride, gate / beta at
-/// l * gb_stride): gdn_conv_commit and gdn_step_norm_multi's state-only commit, bitwise.
-struct GdnCommitLayers {
-    float* state = nullptr;
-    const float *h = nullptr, *qkv = nullptr, *gate = nullptr, *beta = nullptr;
-    size_t state_stride = 0, h_stride = 0, gb_stride = 0;
-    int C = 0, h_k = 0, h_v = 0, n_layers = 0;
-    const int32_t* n_keep = nullptr;
-};
-/// From `blocks` persistent blocks (grid-stride); each loads its next item while the current one runs.
-void gdn_commit_layers(const GdnCommitLayers& a, void* stream, int blocks = 32);
 /// Counters of the commit's dynamic items, two sets used by epoch parity (claim, done, started, pre; one line each),
 /// then the newest epoch, the last epoch a finisher finished and the lazy layers' claims.  Zeroed once (then
 /// gdn_commit_lazy_none); a set and the lazy claims are reset by the begin kernel of the epoch that uses them.
@@ -76,19 +91,6 @@ void gdn_commit_lazy(const GdnCommitLayers& a, CommitCtl* ctl, int must_layers, 
                      uint32_t stop_value, void* stream, int blocks, const GdnLazyPf* pf = nullptr);
 /// The lazy counter of a new CommitCtl: nothing owed until the first begin kernel.
 bool gdn_commit_lazy_none(CommitCtl* ctl);
-/// A window of several sequences ("segments"): each segment is n consecutive rows with its own GDN state.  The table
-/// has one entry per window row (a segment's rows all carry the segment's fields), uploaded to the device per window.
-/// A kernel launched over the entries lets only the segment's first row (j == 0) do the segment's work.
-struct SegRow {
-    float* gdn;        // the segment's GDN state of layer 0 (layer l's state at gdn + l * state floats)
-    int32_t row0;      // the segment's first window row
-    int32_t j;         // this row's index in its segment
-    int32_t n;         // the segment's rows
-    int32_t n_keep;    // rows of the segment to commit
-    int32_t slot;      // the sequence's slot
-    int32_t pos;       // this row's position
-};
-static_assert(sizeof(SegRow) == 32, "SegRow is copied as eight words");
 /// gdn_conv_l2_multi over a segmented window: every row's conv from its own segment's history (hist_off floats past
 /// `gdn`: the layer's conv history), all n_rows rows in one launch; bitwise the per-segment calls.
 void gdn_conv_l2_seg(const SegRow* rows, size_t hist_off, const float* qkv, const float* conv_w, float* h, int channels,
@@ -97,7 +99,7 @@ void gdn_conv_l2_seg(const SegRow* rows, size_t hist_off, const float* qkv, cons
 /// state_off: floats from `gdn` to the layer's state.
 void gdn_step_norm_seg(const SegRow* rows, size_t state_off, const float* h, int conv_channels, const float* gate,
                        const float* beta, const float* z, const float* gamma, float eps, float* y, int h_k, int h_v,
-                       int n_rows, void* stream);
+                       int n_rows, void* stream, bool silu = false);
 /// gdn_commit_layers over every segment of a window: segment s keeps rows[s.row0].n_keep rows of its own state.  The
 /// layers' rows (h, qkv, gate, beta) are laid out as in GdnCommitLayers with the window's rows in each; state of
 /// layer l at gdn + state_off + l * state_stride.
@@ -106,6 +108,7 @@ struct GdnCommitSeg {
     size_t state_off = 0, state_stride = 0, h_stride = 0, gb_stride = 0;
     const float *h = nullptr, *qkv = nullptr, *gate = nullptr, *beta = nullptr;
     int C = 0, h_k = 0, h_v = 0, n_layers = 0, n_rows = 0;
+    int single_in_place = 0;   // a one-row segment's window wrote its state: its commit is the conv history alone
 };
 void gdn_commit_layers_seg(const GdnCommitSeg& a, void* stream, int blocks = 32);
 /// The PLE history of each row's slot as data: `slots[slot]` is that slot's history (`n` floats).  Gather: work row t =
@@ -119,15 +122,10 @@ void gdn_ab_multi(const float* x, const uint16_t* w_alpha, const uint16_t* w_bet
 /// The recurrence + output norm for T tokens (h = (T, conv_channels) as q|k|v, gate/beta (T, h_v), z/y
 /// (T, value_dim)).  With `n_keep == nullptr` the state is read and NOT written (verify); otherwise the first
 /// *n_keep tokens are run and the state is written (commit; `y` may be scratch).  Bitwise `fused_gdn_step_norm`.
+/// `silu`: the output gate is silu(z) instead of sigmoid(z).
 void gdn_step_norm_multi(float* state, const float* h, int conv_channels, const float* gate, const float* beta,
                          const float* z, const float* gamma, float eps, float* y, int h_k, int h_v, int n_tok,
-                         const int32_t* n_keep, void* stream, int t_out_begin = 0);
-/// Spin until *flag >= value (a mapped host flag).  The value is fixed at capture, so several rings can be
-/// outstanding at once (the split verify window keeps two).
-void wait_flag_ge(const uint32_t* flag, uint32_t value, void* stream);
-/// Sets *flag = value (a mapped host flag) behind everything queued on the stream, written out to the system first: the
-/// other end of a wait_flag_ge on another device.
-void signal_flag(uint32_t* flag, uint32_t value, void* stream);
+                         const int32_t* n_keep, void* stream, int t_out_begin = 0, bool silu = false);
 /// Up to kWordCopyMax disjoint device word ranges copied by one launch (the pipelined pair's state snapshot).
 constexpr int kWordCopyMax = 32;
 struct WordCopy {
@@ -142,13 +140,6 @@ struct WordCopyList {
 void word_copy_list(const WordCopyList& l, void* stream);
 /// the GPU's %globaltimer (ns) into buf[i] (a one-thread kernel: the verify window's stage profiler).
 void gpu_stamp(unsigned long long* buf, int i, void* stream);
-
-// ---- route tail skip (opt-in, changes the output)
-/// An entry whose expert no GPU holds and that every entry naming that expert ranks `rank` or lower by router weight in
-/// its token (0-based, of k) gets id -1 and weight 0; the other weights are kept. n_entries <= 128.
-/// counts (device, optional): [0] entries, [1] entries no GPU holds, [2] entries dropped (added to).
-void route_tail_skip(int32_t* ids, float* weights, const ResidentTabs& held, int n_entries, int k, int rank, int n_expert,
-                     unsigned long long* counts, void* stream);
 
 // ---- a layer whose routed experts are all in VRAM needs nothing from the host
 /// One group's plan, built on the device when every routed expert of its n*k entries is resident: the host pool's
@@ -177,7 +168,7 @@ void broadcast_streams(const float* x, float* R, int64_t n_embd, int hc, int n_t
 /// dst[:n] = src[(*index) * stride + :n]  (index read from device memory; a negative index copies nothing).
 void copy_indexed(float* dst, const float* src, int64_t stride, const int32_t* index, int64_t n, void* stream);
 
-/// Plan v0.3 P6: copy *n (device memory) blobs of `blob_bytes` from mapped host memory (src[k], device aliases)
+/// Copy *n (device memory) blobs of `blob_bytes` from mapped host memory (src[k], device aliases)
 /// into dst + k * blob_bytes with coalesced 16-byte loads - the PCIe share of a layer's missed experts, staged
 /// into VRAM before the grouped expert kernel reads them.  Launched for a capacity of `cap` blobs.
 void fetch_blobs(const unsigned long long* src, const int32_t* n, uint8_t* dst, int64_t blob_bytes, int cap, void* stream);

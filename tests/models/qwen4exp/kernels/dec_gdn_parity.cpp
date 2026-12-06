@@ -13,12 +13,12 @@
 // (mmvq_multi_parity's rule), activations and state random normal.
 //
 // Segmented windows (part of the default run): conv_l2, the verify recurrence, dec_gdn_rec and the commit over a
-// device table of segments (1, 2, 5 or 8 segments, mixed tokens per segment, windows past kDecMaxT rows) against the
+// device table of segments (1, 2, 5 or 8 segments, mixed tokens per segment, windows past kVerifyMaxT rows) against the
 // current kernels called once per segment (bitwise) and a CPU reference (tolerance).
 //
 // --bench: the reference and the three modes timed as CUDA graphs over enough layers' distinct weights that the L2
 // holds none of them, per stage and whole, in microseconds per layer and GB/s over the bytes each must move.
-#include "basalt/models/qwen4exp/kernels/dec_gdn.hpp"
+#include "basalt/kernels/gdn_window.hpp"
 #include "basalt/kernels/native_mmvq.hpp"
 #include "basalt/kernels/pdl.hpp"
 #include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
@@ -152,25 +152,25 @@ struct Bufs {
 };
 Bufs make_bufs() {
     Bufs b{};
-    CK(cudaMalloc(&b.qkv, sizeof(float) * kDecMaxT * C));
-    CK(cudaMalloc(&b.z, sizeof(float) * kDecMaxT * ZV));
-    CK(cudaMalloc(&b.h, sizeof(float) * kDecMaxT * C));
-    CK(cudaMalloc(&b.gate, sizeof(float) * kDecMaxT * HV));
-    CK(cudaMalloc(&b.beta, sizeof(float) * kDecMaxT * HV));
-    CK(cudaMalloc(&b.y, sizeof(float) * kDecMaxT * ZV));
-    CK(cudaMalloc(&b.bo, sizeof(float) * kDecMaxT * N));
-    CK(cudaMalloc(&b.xq, native_q8_1_bytes(ZV, kDecMaxT)));
-    CK(cudaMalloc(&b.yq, native_q8_1_bytes(ZV, kDecMaxT)));
+    CK(cudaMalloc(&b.qkv, sizeof(float) * kVerifyMaxT * C));
+    CK(cudaMalloc(&b.z, sizeof(float) * kVerifyMaxT * ZV));
+    CK(cudaMalloc(&b.h, sizeof(float) * kVerifyMaxT * C));
+    CK(cudaMalloc(&b.gate, sizeof(float) * kVerifyMaxT * HV));
+    CK(cudaMalloc(&b.beta, sizeof(float) * kVerifyMaxT * HV));
+    CK(cudaMalloc(&b.y, sizeof(float) * kVerifyMaxT * ZV));
+    CK(cudaMalloc(&b.bo, sizeof(float) * kVerifyMaxT * N));
+    CK(cudaMalloc(&b.xq, native_q8_1_bytes(ZV, kVerifyMaxT)));
+    CK(cudaMalloc(&b.yq, native_q8_1_bytes(ZV, kVerifyMaxT)));
     return b;
 }
 void clear(Bufs& b, cudaStream_t s) {
-    CK(cudaMemsetAsync(b.qkv, 0xff, sizeof(float) * kDecMaxT * C, s));
-    CK(cudaMemsetAsync(b.z, 0xff, sizeof(float) * kDecMaxT * ZV, s));
-    CK(cudaMemsetAsync(b.h, 0xff, sizeof(float) * kDecMaxT * C, s));
-    CK(cudaMemsetAsync(b.gate, 0xff, sizeof(float) * kDecMaxT * HV, s));
-    CK(cudaMemsetAsync(b.beta, 0xff, sizeof(float) * kDecMaxT * HV, s));
-    CK(cudaMemsetAsync(b.bo, 0xff, sizeof(float) * kDecMaxT * N, s));
-    CK(cudaMemsetAsync(b.yq, 0xff, native_q8_1_bytes(ZV, kDecMaxT), s));
+    CK(cudaMemsetAsync(b.qkv, 0xff, sizeof(float) * kVerifyMaxT * C, s));
+    CK(cudaMemsetAsync(b.z, 0xff, sizeof(float) * kVerifyMaxT * ZV, s));
+    CK(cudaMemsetAsync(b.h, 0xff, sizeof(float) * kVerifyMaxT * C, s));
+    CK(cudaMemsetAsync(b.gate, 0xff, sizeof(float) * kVerifyMaxT * HV, s));
+    CK(cudaMemsetAsync(b.beta, 0xff, sizeof(float) * kVerifyMaxT * HV, s));
+    CK(cudaMemsetAsync(b.bo, 0xff, sizeof(float) * kVerifyMaxT * N, s));
+    CK(cudaMemsetAsync(b.yq, 0xff, native_q8_1_bytes(ZV, kVerifyMaxT), s));
 }
 
 // stage masks for the bench: 1 in-projections, 2 conv/ab/recurrence, 4 out projection
@@ -273,10 +273,10 @@ bool parity_gdnf(cudaStream_t s) {
     for (const auto& cb : combos) {
         Layer L = make_layer(cb[0], cb[1], cb[2], rng);
         const std::vector<float> st0 = down(L.state, (size_t) S * HV * S + (size_t) C * 3);
-        float* x = upload(randn((size_t) kDecMaxT * N, 1.f, rng));
+        float* x = upload(randn((size_t) kVerifyMaxT * N, 1.f, rng));
         clear(w8, s);
-        run_gdnf(L, x, w8, kDecMaxT, s);
-        for (int T = 1; T <= kDecMaxT; ++T) {
+        run_gdnf(L, x, w8, kVerifySegMaxT, s);
+        for (int T = 1; T <= kVerifySegMaxT; ++T) {
             clear(r, s); clear(n, s);
             run_ref(L, x, r, T, s);
             run_gdnf(L, x, n, T, s);
@@ -417,11 +417,12 @@ bool parity_seg(cudaStream_t s) {
     const int counts[4] = {1, 2, 5, 8};
     for (int trial = 0; trial < 4; ++trial)
         for (int nseg : counts) {
+            const bool shared = trial == 3;
             std::vector<int> T(nseg), keep(nseg), row0(nseg);
             int R = 0, tmax = 1;
             for (int k = 0; k < nseg; ++k) {
-                T[k] = trial == 0 ? 1 : 1 + (int) (rng() % kDecMaxT);
-                if (trial == 2 && k % 2) T[k] = kDecMaxT;
+                T[k] = trial == 0 ? 1 : 1 + (int) (rng() % kVerifySegMaxT);
+                if (trial == 2 && k % 2) T[k] = kVerifySegMaxT;
                 keep[k] = trial == 0 ? 1 : (int) (rng() % (T[k] + 1));
                 row0[k] = R;
                 R += T[k];
@@ -431,7 +432,7 @@ bool parity_seg(cudaStream_t s) {
             std::vector<float*> sbase(nseg);
             std::vector<std::vector<float>> st0(nseg);
             for (int k = 0; k < nseg; ++k) {
-                st0[k] = trial == 3 && k > 0 ? st0[0] : randn(NL * SF, 0.1f, rng);
+                st0[k] = shared && k != 0 ? st0[0] : randn(NL * SF, 0.1f, rng);
                 sbase[k] = upload(st0[k]);
             }
             const std::vector<float> qkv = randn((size_t) R * C, 1.f, rng), z = randn((size_t) R * ZV, 1.f, rng),
@@ -440,7 +441,7 @@ bool parity_seg(cudaStream_t s) {
             std::vector<SegRow> rows(R);
             for (int k = 0; k < nseg; ++k)
                 for (int j = 0; j < T[k]; ++j)
-                    rows[row0[k] + j] = SegRow{sbase[trial == 3 ? 0 : k], row0[k], j, T[k], keep[k], k, 100 + j};
+                    rows[row0[k] + j] = SegRow{sbase[shared ? 0 : k], row0[k], j, T[k], keep[k], k, 100 + j, nullptr};
             SegRow* d_rows = upload(rows);
             auto fbuf = [&](size_t n) { float* p; CK(cudaMalloc(&p, n * 4 + 64)); CK(cudaMemset(p, 0xff, n * 4)); return p; };
             // the current kernels, one call per segment
@@ -505,20 +506,14 @@ bool parity_seg(cudaStream_t s) {
                 ec = std::max(ec, max_err(hs.data(), c.h.data(), c.h.size()));
                 ey = std::max(ey, max_err(ys.data(), c.y.data(), c.y.size()));
             }
-            if (trial == 3) {
-                for (int k = 0; k < nseg; ++k) {
-                    const auto got = down(sbase[k], NL * SF);
-                    d += std::memcmp(got.data(), st0[k].data(), NL * SF * 4) != 0;
-                }
-                std::printf("shared read-only recurrence S=%d R=%d: %s; CPU conv %.2g recurrence %.2g\n",
-                            nseg, R, d == 0 ? "bitwise, state unchanged" : "DIFF", ec, ey);
-                ok = ok && d == 0 && ec < 1e-4 && ey < 1e-3;
-                for (float* p : sbase) CK(cudaFree(p));
-                for (void* p : {(void*) d_qkv, (void*) d_z, (void*) d_x, (void*) d_rows, (void*) h_r, (void*) g_r,
-                                (void*) b_r, (void*) y_r, (void*) h_f1, (void*) g_f1, (void*) b_f1, (void*) y_f1,
-                                yq_r, yq_f, (void*) h_s, (void*) y_s, (void*) h_f, (void*) g_f, (void*) b_f, (void*) y_f})
-                    CK(cudaFree(p));
-                continue;
+            if (shared) {
+                const auto got = down(sbase[0], NL * SF);
+                const bool changed = std::memcmp(got.data(), st0[0].data(), got.size() * sizeof(float)) != 0;
+                std::printf("shared recurrence S=%d R=%d: %s\n", nseg, R, changed ? "modified" : "unchanged");
+                d += changed;
+                // Commit advances each branch's own state; only the verify above shares the base.
+                for (SegRow& row : rows) row.gdn = sbase[row.slot];
+                CK(cudaMemcpyAsync(d_rows, rows.data(), rows.size() * sizeof(SegRow), cudaMemcpyHostToDevice, s));
             }
             // the commit: the current kernel per segment on a copy of the states against the segment kernel
             const int CNL = 2;
@@ -575,6 +570,247 @@ bool parity_seg(cudaStream_t s) {
                             (void*) d_gL, (void*) d_bL})
                 CK(cudaFree(p));
         }
+    return ok;
+}
+
+// ---- windows past Flash-Next's (up to kDecMaxT rows: a dense decode window): every row bitwise the same at any width (the
+// narrow and wide instantiations), the rows against the CPU, a wide commit equal to two narrow ones, a segment of kDecMaxT
+bool parity_wide(cudaStream_t s, bool timing) {
+    std::mt19937 rng(131);
+    const size_t SF = (size_t) S * HV * S + (size_t) C * 3;
+    constexpr int W = kDecMaxT;
+    constexpr int StorageW = 32;
+    Layer L = make_layer(14, 23, 14, rng);
+    const std::vector<float> st0 = down(L.state, SF), cw = down(L.conv_w, (size_t) C * 4), gam = down(L.gamma, S);
+    const std::vector<float> qkv = randn((size_t) StorageW * C, 1.f, rng), z = randn((size_t) StorageW * ZV, 1.f, rng), x = randn((size_t) StorageW * N, 1.f, rng);
+    float *d_qkv = upload(qkv), *d_z = upload(z), *d_x = upload(x);
+    auto fbuf = [&](size_t n) { float* p; CK(cudaMalloc(&p, n * 4 + 64)); CK(cudaMemset(p, 0xff, n * 4)); return p; };
+    float *h = fbuf((size_t) StorageW * C), *g = fbuf((size_t) StorageW * HV), *b = fbuf((size_t) StorageW * HV), *y = fbuf((size_t) StorageW * ZV);
+    float *h1 = fbuf((size_t) StorageW * C), *g1 = fbuf((size_t) StorageW * HV), *b1 = fbuf((size_t) StorageW * HV), *y1 = fbuf((size_t) StorageW * ZV);
+    void* yq;
+    CK(cudaMalloc(&yq, (size_t) 2 * StorageW * (ZV / 32) * 36 + 64));
+    CK(cudaDeviceSynchronize());
+    int32_t* tree_parent = nullptr;
+    bool tree_split = false;
+    int embed_width = N;
+    const uint16_t *wa = L.wa, *wb = L.wb;
+    float* rec_x = d_x;
+    auto rec = [&](float* state, int row0, int T, float* hh, float* gg, float* bb, float* yy) {
+        DecRecArgs a;
+        a.state = state; a.qkv = d_qkv + (size_t) row0 * C; a.conv_w = L.conv_w; a.x = rec_x + (size_t) row0 * embed_width; a.w_alpha = wa;
+        a.w_beta = wb; a.dt = L.dt; a.ssm_a = L.ssm_a; a.z = d_z + (size_t) row0 * ZV; a.gamma = L.gamma;
+        a.h = hh + (size_t) row0 * C; a.gate = gg + (size_t) row0 * HV; a.beta = bb + (size_t) row0 * HV;
+        a.y = yy + (size_t) row0 * ZV; a.yq = yq; a.C = C; a.n_embd = embed_width; a.h_k = HK; a.h_v = HV; a.eps = EPS;
+        a.tree_parent = tree_parent;
+        if (tree_split) {
+            a.o = a.y;
+            dec_gdn_rec_split(a, T, s);
+            dec_gdn_rec_norm(a, T, s);
+        } else {
+            dec_gdn_rec(a, T, s);
+        }
+    };
+    bool ok = true;
+    long long d = 0;
+    double ma = 0;
+    rec(L.state, 0, W, h, g, b, y);
+    for (int T = 1; T < W; ++T) {
+        rec(L.state, 0, T, h1, g1, b1, y1);
+        CK(cudaStreamSynchronize(s));
+        d += cmp_f("wide h", h, h1, (size_t) T * C, ma) + cmp_f("wide gate", g, g1, (size_t) T * HV, ma) +
+             cmp_f("wide beta", b, b1, (size_t) T * HV, ma) + cmp_f("wide y", y, y1, (size_t) T * ZV, ma);
+    }
+    const CpuSeg c = cpu_seg(st0, qkv, z, cw, gam, down(g, (size_t) W * HV), down(b, (size_t) W * HV), W);
+    const std::vector<float> hw = down(h, (size_t) W * C), yw = down(y, (size_t) W * ZV);
+    const double ec = max_err(hw.data(), c.h.data(), c.h.size()), ey = max_err(yw.data(), c.y.data(), c.y.size());
+    // A chain-shaped tree must reproduce sequential recurrence for every prefix.
+    std::vector<int32_t> parents(W);
+    for (int t = 0; t < W; ++t) parents[t] = t - 1;
+    tree_parent = upload(parents);
+    for (int T = 2; T <= W; ++T) {
+        rec(L.state, 0, T, h1, g1, b1, y1);
+        CK(cudaStreamSynchronize(s));
+        const auto yt = down(y1, (size_t) T * ZV);
+        const double error = max_err(yt.data(), c.y.data(), yt.size());
+        std::printf("tree chain T=%d CPU max relative error %.9g\n", T, error);
+        ok = ok && std::isfinite(error) && error < 1e-3;
+    }
+    for (int t = 1; t < W; ++t) parents[t] = (t - 1) / 2;
+    CK(cudaMemcpy(tree_parent, parents.data(), parents.size() * sizeof(int32_t), cudaMemcpyHostToDevice));
+    rec(L.state, 0, W, h1, g1, b1, y1);
+    CK(cudaStreamSynchronize(s));
+    const auto tree_y = down(y1, (size_t) W * ZV);
+    const auto tree_g = down(g1, (size_t) W * HV), tree_b = down(b1, (size_t) W * HV);
+    double branch_error = 0;
+    for (int t = 0; t < W; ++t) {
+        std::vector<int> path;
+        for (int u = t; u >= 0; u = parents[u]) path.push_back(u);
+        std::reverse(path.begin(), path.end());
+        std::vector<float> pq, pz, pg, pb;
+        for (int u : path) {
+            pq.insert(pq.end(), qkv.begin() + (size_t) u * C, qkv.begin() + (size_t) (u + 1) * C);
+            pz.insert(pz.end(), z.begin() + (size_t) u * ZV, z.begin() + (size_t) (u + 1) * ZV);
+            pg.insert(pg.end(), tree_g.begin() + (size_t) u * HV, tree_g.begin() + (size_t) (u + 1) * HV);
+            pb.insert(pb.end(), tree_b.begin() + (size_t) u * HV, tree_b.begin() + (size_t) (u + 1) * HV);
+        }
+        const auto ref = cpu_seg(st0, pq, pz, cw, gam, pg, pb, (int) path.size());
+        branch_error = std::max(branch_error, max_err(tree_y.data() + (size_t) t * ZV,
+                                                     ref.y.data() + (path.size() - 1) * ZV, ZV));
+    }
+    std::printf("tree branches CPU max relative error %.9g\n", branch_error);
+    ok = ok && std::isfinite(branch_error) && branch_error < 1e-3;
+    // Zero-padding the gate projections preserves the inputs while exercising the dense model's wider kernel.
+    constexpr int DenseH = 5120;
+    std::vector<uint16_t> wide_wa((size_t) HV * DenseH), wide_wb(wide_wa.size());
+    const auto old_wa = down(L.wa, (size_t) HV * N), old_wb = down(L.wb, (size_t) HV * N);
+    for (int row = 0; row < HV; ++row) {
+        std::copy_n(old_wa.data() + (size_t) row * N, N, wide_wa.data() + (size_t) row * DenseH);
+        std::copy_n(old_wb.data() + (size_t) row * N, N, wide_wb.data() + (size_t) row * DenseH);
+    }
+    std::vector<float> wide_x((size_t) StorageW * DenseH);
+    for (int row = 0; row < StorageW; ++row)
+        std::copy_n(x.data() + (size_t) row * N, N, wide_x.data() + (size_t) row * DenseH);
+    auto *d_wa = upload(wide_wa), *d_wb = upload(wide_wb);
+    float* d_wide_x = upload(wide_x);
+    wa = d_wa; wb = d_wb; rec_x = d_wide_x; embed_width = DenseH;
+    rec(L.state, 0, W, h1, g1, b1, y1);
+    CK(cudaStreamSynchronize(s));
+    const auto dense_y = down(y1, (size_t) W * ZV);
+    const double dense_error = max_err(dense_y.data(), tree_y.data(), tree_y.size());
+    std::printf("tree dense geometry versus narrow max relative error %.9g\n", dense_error);
+    ok = ok && std::isfinite(dense_error) && dense_error < 1e-5;
+    tree_split = true;
+    rec(L.state, 0, W, h1, g1, b1, y1);
+    CK(cudaStreamSynchronize(s));
+    const auto split_y = down(y1, (size_t) W * ZV);
+    const double split_error = max_err(split_y.data(), dense_y.data(), dense_y.size());
+    std::printf("tree split versus cluster max relative error %.9g\n", split_error);
+    ok = ok && std::isfinite(split_error) && split_error < 1e-5;
+    if (timing) {
+        cudaEvent_t begin, end;
+        CK(cudaEventCreate(&begin)); CK(cudaEventCreate(&end));
+        for (bool chain : {false, true}) {
+            for (int t = 1; t < W; ++t) parents[t] = chain ? t - 1 : (t - 1) / 2;
+            CK(cudaMemcpy(tree_parent, parents.data(), parents.size() * sizeof(int32_t), cudaMemcpyHostToDevice));
+            CK(cudaStreamSynchronize(s));
+            for (int split = 0; split < 2; ++split) {
+                tree_split = split != 0;
+                cudaGraph_t graph;
+                cudaGraphExec_t exec;
+                CK(cudaStreamBeginCapture(s, cudaStreamCaptureModeThreadLocal));
+                rec(L.state, 0, W, h1, g1, b1, y1);
+                CK(cudaStreamEndCapture(s, &graph));
+                CK(cudaGraphInstantiate(&exec, graph, 0));
+                for (int i = 0; i < 5; ++i) CK(cudaGraphLaunch(exec, s));
+                CK(cudaEventRecord(begin, s));
+                for (int i = 0; i < 100; ++i) CK(cudaGraphLaunch(exec, s));
+                CK(cudaEventRecord(end, s));
+                CK(cudaEventSynchronize(end));
+                float ms;
+                CK(cudaEventElapsedTime(&ms, begin, end));
+                const double bytes = SF * 4.0 + HV * DenseH * 4.0 + W * (DenseH + C + ZV * 2 + C + HV * 2) * 4.0;
+                std::printf("tree T=%d H=%d %s %s cache-warm %.2f us, %.1f effective GB/s\n", W, DenseH,
+                            chain ? "chain" : "binary", split ? "split+norm" : "cluster", ms * 10.0, bytes / (ms * 10.0) / 1e3);
+                CK(cudaGraphExecDestroy(exec)); CK(cudaGraphDestroy(graph));
+            }
+        }
+        CK(cudaEventDestroy(begin)); CK(cudaEventDestroy(end));
+    }
+    tree_split = false;
+    CK(cudaFree(tree_parent));
+    parents.resize(StorageW);
+    parents[0] = -1;
+    for (int t = 1; t < StorageW; ++t) parents[t] = (t - 1) / 2;
+    tree_parent = upload(parents);
+    rec(L.state, 0, StorageW, h1, g1, b1, y1);
+    CK(cudaStreamSynchronize(s));
+    const auto full_y = down(y1, (size_t) StorageW * ZV);
+    const auto full_g = down(g1, (size_t) StorageW * HV), full_b = down(b1, (size_t) StorageW * HV);
+    double full_error = 0;
+    for (int t = 0; t < StorageW; ++t) {
+        std::vector<int> path;
+        for (int u = t; u >= 0; u = parents[u]) path.push_back(u);
+        std::reverse(path.begin(), path.end());
+        std::vector<float> pq, pz, pg, pb;
+        for (int u : path) {
+            pq.insert(pq.end(), qkv.begin() + (size_t) u * C, qkv.begin() + (size_t) (u + 1) * C);
+            pz.insert(pz.end(), z.begin() + (size_t) u * ZV, z.begin() + (size_t) (u + 1) * ZV);
+            pg.insert(pg.end(), full_g.begin() + (size_t) u * HV, full_g.begin() + (size_t) (u + 1) * HV);
+            pb.insert(pb.end(), full_b.begin() + (size_t) u * HV, full_b.begin() + (size_t) (u + 1) * HV);
+        }
+        const auto ref = cpu_seg(st0, pq, pz, cw, gam, pg, pb, (int) path.size());
+        full_error = std::max(full_error, max_err(full_y.data() + (size_t) t * ZV,
+                                               ref.y.data() + (path.size() - 1) * ZV, ZV));
+    }
+    std::printf("tree 32 dense geometry CPU max relative error %.9g\n", full_error);
+    ok = ok && std::isfinite(full_error) && full_error < 1e-3;
+    wa = L.wa; wb = L.wb; rec_x = d_x; embed_width = N;
+    CK(cudaFree(d_wa)); CK(cudaFree(d_wb)); CK(cudaFree(d_wide_x));
+    CK(cudaFree(tree_parent));
+    tree_parent = nullptr;
+    // a segment of W rows beside one of 5, against each alone
+    {
+        float* s2 = upload(st0);
+        std::vector<SegRow> rows(W + 5);
+        for (int j = 0; j < W; ++j) rows[j] = SegRow{L.state, 0, j, W, W, 0, 100 + j, nullptr};
+        for (int j = 0; j < 5; ++j) rows[W + j] = SegRow{s2, W, j, 5, 5, 1, 100 + j, nullptr};
+        SegRow* d_rows = upload(rows);
+        float *hs = fbuf((size_t) (W + 5) * C), *gs = fbuf((size_t) (W + 5) * HV), *bs = fbuf((size_t) (W + 5) * HV),
+              *ys = fbuf((size_t) (W + 5) * ZV), *qkv2 = nullptr, *z2 = nullptr, *x2 = nullptr;
+        // the 5-row segment reads rows W.. of its inputs: the first five rows again
+        std::vector<float> q2(qkv.begin(), qkv.begin() + (size_t) W * C),
+                           zz(z.begin(), z.begin() + (size_t) W * ZV), xx(x.begin(), x.begin() + (size_t) W * N);
+        q2.insert(q2.end(), qkv.begin(), qkv.begin() + (size_t) 5 * C);
+        zz.insert(zz.end(), z.begin(), z.begin() + (size_t) 5 * ZV);
+        xx.insert(xx.end(), x.begin(), x.begin() + (size_t) 5 * N);
+        qkv2 = upload(q2); z2 = upload(zz); x2 = upload(xx);
+        CK(cudaDeviceSynchronize());
+        DecRecArgs a;
+        a.qkv = qkv2; a.conv_w = L.conv_w; a.x = x2; a.w_alpha = L.wa; a.w_beta = L.wb; a.dt = L.dt; a.ssm_a = L.ssm_a;
+        a.z = z2; a.gamma = L.gamma; a.h = hs; a.gate = gs; a.beta = bs; a.y = ys; a.yq = yq; a.C = C; a.n_embd = N;
+        a.h_k = HK; a.h_v = HV; a.eps = EPS;
+        dec_gdn_rec_seg(a, d_rows, 0, W + 5, W, s);
+        rec(L.state, 0, 5, h1, g1, b1, y1);   // the 5-row segment alone (same state and inputs as rows 0..4)
+        CK(cudaStreamSynchronize(s));
+        d += cmp_f("seg wide h", h, hs, (size_t) W * C, ma) + cmp_f("seg wide y", y, ys, (size_t) W * ZV, ma);
+        d += cmp_f("seg 5 h", h1, hs + (size_t) W * C, (size_t) 5 * C, ma) + cmp_f("seg 5 y", y1, ys + (size_t) W * ZV, (size_t) 5 * ZV, ma);
+        for (void* p : {(void*) s2, (void*) d_rows, (void*) hs, (void*) gs, (void*) bs, (void*) ys, (void*) qkv2, (void*) z2, (void*) x2})
+            CK(cudaFree(p));
+    }
+    // the commit of 12 rows at once against 8 then 4, and against the CPU
+    double es = 0;
+    {
+        const int keep = 12;
+        const std::vector<float> hL = randn((size_t) W * C, 0.1f, rng), qL = randn((size_t) W * C, 1.f, rng),
+                                 gL = randn((size_t) W * HV, 0.3f, rng), bL = randn((size_t) W * HV, 0.3f, rng);
+        float *d_hL = upload(hL), *d_qL = upload(qL), *d_gL = upload(gL), *d_bL = upload(bL), *sa = upload(st0), *sb = upload(st0);
+        int32_t* nk;
+        CK(cudaMalloc(&nk, 12));
+        const int32_t ks[3] = {keep, 8, keep - 8};
+        CK(cudaMemcpy(nk, ks, sizeof ks, cudaMemcpyHostToDevice));
+        auto commit = [&](float* st, int row0, int which, int max_n) {
+            GdnCommitLayers a;
+            a.state = st; a.h = d_hL + (size_t) row0 * C; a.qkv = d_qL + (size_t) row0 * C; a.gate = d_gL + (size_t) row0 * HV;
+            a.beta = d_bL + (size_t) row0 * HV; a.state_stride = SF; a.h_stride = (size_t) W * C; a.gb_stride = (size_t) W * HV;
+            a.C = C; a.h_k = HK; a.h_v = HV; a.n_layers = 1; a.n_keep = nk + which;
+            gdn_commit_layers(a, s, 32, max_n);
+        };
+        commit(sa, 0, 0, keep);
+        commit(sb, 0, 1, 8);
+        commit(sb, 8, 2, 4);
+        CK(cudaStreamSynchronize(s));
+        d += cmp_f("commit 12 vs 8+4", sa, sb, SF, ma);
+        const std::vector<float> cc = cpu_commit(st0, hL.data(), qL.data(), gL.data(), bL.data(), keep);
+        const std::vector<float> got = down(sa, SF);
+        es = max_err(got.data(), cc.data(), SF);
+        for (void* p : {(void*) d_hL, (void*) d_qL, (void*) d_gL, (void*) d_bL, (void*) sa, (void*) sb, (void*) nk}) CK(cudaFree(p));
+    }
+    std::printf("wide windows (up to %d rows): rows across widths and segments %s; CPU max rel err conv %.2g recurrence %.2g "
+                "commit %.2g\n", W, d == 0 ? "bitwise" : "DIFF", ec, ey, es);
+    ok = ok && d == 0 && ec < 1e-4 && ey < 1e-3 && es < 1e-3;
+    for (void* p : {(void*) d_qkv, (void*) d_z, (void*) d_x, (void*) h, (void*) g, (void*) b, (void*) y, (void*) h1, (void*) g1,
+                    (void*) b1, (void*) y1, yq})
+        CK(cudaFree(p));
     return ok;
 }
 
@@ -650,7 +886,7 @@ void bench(cudaStream_t s) {
     std::printf("bench: %d layers, %.1f MB per layer on average (in %.1f, rec %.1f, out %.1f)\n", NL,
                 tot / 1e6 / NL, totw[0] / 1e6 / NL, totw[1] / 1e6 / NL, totw[2] / 1e6 / NL);
     Bufs b = make_bufs();
-    float* x = upload(randn((size_t) kDecMaxT * N, 1.f, rng));
+    float* x = upload(randn((size_t) kVerifyMaxT * N, 1.f, rng));
     cudaEvent_t e0, e1;
     CK(cudaEventCreate(&e0)); CK(cudaEventCreate(&e1));
     const char* names[4] = {"in-proj", "conv+ab+rec", "out-proj", "whole"};
@@ -706,7 +942,7 @@ void bench_seg(cudaStream_t s) {
         float *d_qkv = upload(randn((size_t) R * C, 1.f, rng)), *d_z = upload(randn((size_t) R * ZV, 1.f, rng)),
               *d_x = upload(randn((size_t) R * N, 1.f, rng));
         std::vector<SegRow> rows(R);
-        for (int k = 0; k < R; ++k) rows[k] = SegRow{st + (size_t) k * NL * SF, k, 0, 1, 1, k, 100};
+        for (int k = 0; k < R; ++k) rows[k] = SegRow{st + (size_t) k * NL * SF, k, 0, 1, 1, k, 100, nullptr};
         SegRow* d_rows = upload(rows);
         float *h, *g, *b, *y;
         void* yq;
@@ -785,7 +1021,7 @@ int main(int argc, char** argv) {
     CK(cudaStreamCreateWithFlags(&g_side, cudaStreamNonBlocking));
     CK(cudaEventCreateWithFlags(&g_fork, cudaEventDisableTiming));
     CK(cudaEventCreateWithFlags(&g_join, cudaEventDisableTiming));
-    const bool ok = mode == "--bench-only" || (parity_gdnf(s) && parity_seg(s) && parity_ple_hist(s));
+    const bool ok = mode == "--bench-only" || (parity_gdnf(s) && parity_seg(s) && parity_wide(s, mode == "--bench") && parity_ple_hist(s));
     if (mode != "--bench-only") std::printf("dec_gdn_parity: %s\n", ok ? "PASS (bitwise, columns independent of T)" : "FAIL");
     if (ok && (mode == "--bench" || mode == "--bench-only")) { bench_seg(s); bench(s); }
     return ok ? 0 : 1;

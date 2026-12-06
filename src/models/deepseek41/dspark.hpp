@@ -11,6 +11,8 @@
 // that window's rows in.
 #pragma once
 
+#include "models/deepseek41/dspark_kernels.hpp"
+
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -25,9 +27,14 @@ constexpr int kDsparkBlock = 5;     ///< rows of a block: the anchor and four ma
 constexpr int kDsparkWindow = 128;  ///< positions before the block a stage attends
 
 struct DsparkDraft {
-    int n = 0;                     ///< the drafts the block made
-    int32_t token[kDsparkBlock];   ///< token[i] proposes the position i + 1 after the anchor
-    float conf[kDsparkBlock];      ///< the confidence head's estimate that token[i] is accepted
+    int n = 0;                                   ///< the drafts the block made
+    bool drawn = false;                          ///< true when drawn stochastically (q_ids/q_p populated)
+    int64_t pos = -1;                            ///< anchor position this block was drafted from
+    int32_t anchor = -1;                         ///< anchor token id this block was drafted from
+    int32_t token[kDsparkBlock];                 ///< token[i] proposes the position i + 1 after the anchor
+    float conf[kDsparkBlock];                    ///< the confidence head's estimate that token[i] is accepted
+    int32_t q_ids[kDsparkBlock][kDsparkQMax];    ///< proposal support token ids per draft (-1 padded)
+    float q_p[kDsparkBlock][kDsparkQMax];        ///< normalized proposal probabilities per draft (0.0f padded)
 };
 
 /// The experts each of `stages` stages keeps: its first `keep` in the ranked (stage, expert) pairs, topped up in index order
@@ -59,8 +66,20 @@ public:
 
     /// Window `w`'s latents of positions pos0.. from `n_rows` rows of target features (host, feature_floats() each).
     bool inject(int w, int64_t pos0, int n_rows, const float* features, std::string& err);
+    /// The latents of a verify window's `n_rows` rows (at most 8, positions pos0..) made from their target features
+    /// `features` (device, on the drafter's card, feature_floats() a row) once `ready` (an event of the stream that
+    /// writes them) has passed, at low priority beside the window; `commit` then moves the accepted ones into window
+    /// `w`. False when they cannot be staged here (another card), with nothing started.
+    bool stage(int w, int64_t pos0, int n_rows, const float* features, void* ready, std::string& err);
+    /// The first `n_rows` staged rows of window `w` from position pos0 into its rings, as `inject` of their features
+    /// would leave them. False (nothing done) when those rows were not staged.
+    bool commit(int w, int64_t pos0, int n_rows, std::string& err);
+    /// Makes `stream` wait until the staged rows' features were read.
+    void after_staging(void* stream);
     /// Starts the block over window `w` for the anchor token `anchor` at position `pos`; its first `n_out` rows become drafts.
-    bool draft_begin(int w, int32_t anchor, int64_t pos, int n_out, std::string& err);
+    /// When `draw != nullptr && draw->temperature > 0.0f`, draws stochastically and exports proposal (q_ids, q_p).
+    bool draft_begin(int w, int32_t anchor, int64_t pos, int n_out, std::string& err,
+                     const DsparkDrawMeta* draw = nullptr);
     /// Waits for the block.
     bool draft_end(DsparkDraft& out, std::string& err);
     /// Forgets window `w`'s rows at or above `pos`: another conversation's rows are not to be read.

@@ -22,21 +22,21 @@ The engine requires a version 2 `.basalt` pack. An existing version 1 pack can b
 
 | Setting or component | Interaction |
 | --- | --- |
-| One chat session | Supported with defaults or `parallel: 1`; Jev adds no chat slots and never divides the context. |
+| One chat session | Set `"max-running": 1` in the model entry to admit one chat at a time. Jev adds no chat slots and never divides the context. |
 | Multiple chat sessions | Existing chat parallelism remains. A decision wave waits for active chats, then leases the verifier exclusively. Native chat and decision work exclude each other at lease boundaries. |
 | Weights | Uses the loaded `.basalt` pack and its tokenizer/template. Experts, dense tensors, PLE/n-gram table, MTP and vision weights keep their stored formats. |
 | KV | Keeps the selected `kv` format, including `fp16`, and the existing context and memory policies. |
 | Experts and prefill | Uses the shared expert placement, resident experts, auto-sizing and prefill policy. Solo/prefix and segmented decision windows advance the same adaptive-tier maintenance as chat batch windows, honoring the existing adaptive settings. |
-| MTP | Keeps chat `spec` and the drafter. Decisions prepare target state only. A draft-valid prefix bounds which checkpoints a subsequent chat may reuse; chat-only cache entries and parked conversations keep their ordinary draft state. |
+| MTP | Keeps chat `spec` and the drafter. Decisions prepare target state only; the scorer releases its temporary checkpoints before chat resumes. Parked chat conversations keep their ordinary draft state. |
 | Prompt cache | Shared prefixes use existing checkpoints, including recurrent state, indexer tails and PLE history. Their count remains bounded by `prompt-cache`; `0` works by recomputing prefixes. More checkpoints improve reuse at the existing RAM cost. |
 | Conversation cache | Follows the existing RAM/disk policy; chat conversations can be parked or evicted as with other requests. Enabling Jev reserves no extra conversation pool. |
 | Sampling and grammar | Chat settings remain unchanged. Decision rows use allowed-token probabilities, independently of chat temperature, top-k, penalties, relaxed drafting and output grammar. |
 | Vision | Chat vision stays configured as before. SystemOne questions may carry `images` when `vision` is on: the picture is encoded once per request, leads the prompt and stays inside the reused prefix; without `--vision` an image request is refused. `/v1/decision` contexts stay text. |
 
-`jev` is a numeric decision lane limit, `0..8`, separate from `parallel`. `1` uses the solo target scorer with
+`jev` is a numeric decision lane limit, `0..8`, separate from `max-running`. `1` uses the solo target scorer with
 zero dedicated GPU KV storage. Higher values allow independent suffixes to advance together through native batch
 windows. Native `INFO` reports the supported lanes and row capacity; responses report the actual largest wave.
-The verifier row capacity is the maximum of `spec`, chat batch width, `jev`, and two. This sizes target scratch
+Jev requests up to eight rows within the verifier capacity shared with chat. This sizes target scratch
 without changing the chat speculation length, chat slots or context division. No second model is loaded.
 
 Compatible rows fork from their longest shared prefix. Each suffix consumes its own token rows, advancing across
@@ -78,7 +78,8 @@ Advanced settings are optional:
 Disconnects and deadlines remove queued callers; shared work stops when no unfinished caller still needs it.
 Native continuing waves check `STOP` between windows and drain the reply. An engine that fails to stop within ten seconds
 is ended so the next request starts a synchronized process. The same API key, Host and CORS rules protect these
-routes; replies carry `Cache-Control: no-store`. Each request body is limited to 4 MiB, with separate text and
+routes; replies carry `Cache-Control: no-store`. The request body limit is the smaller of 4 MiB and the server's
+`max-payload-mib`, with separate text and
 domain limits below. No model requests or polling run while Jev is idle.
 
 ## Finite fields
@@ -200,4 +201,4 @@ All SystemOne questions use exhaustive tree scoring. `/v1/decision` uses the sam
 - [Codacus parallel-decision](https://github.com/thecodacus/llama.cpp/tree/parallel-decision): finite domains,
   complete-continuation tokenization, compressed tries and constrained target probabilities.
 - [NInfer Jev](https://github.com/Neroued/ninfer/pull/387): SystemOne contracts and bounded shared-model admission.
-- [Precision](../precision/qwen38-flash-next.md#jev-target-scores): the target head and stored weight formats.
+- [Precision](../precision/jev-target-scores.md): the target head and stored weight formats.

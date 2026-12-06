@@ -1,10 +1,12 @@
 // tests/models/qwen4exp/kernels/qsa_seg_parity.cpp - the segment variants of the QSA decode chain (qsa_seg.hpp) against the
 // single-sequence kernels run per slot, bitwise: K/V post + indexer appends, query post, block scores, top-k, chunk
 // attention + merge (+ gate and q8_1 rows), and the commit (tail restore + appends), for S in {1,2,5,8} segments of
-// mixed row counts at different positions, segment order shuffled against slot order; INT8 and FP16 pools; then a
-// microbench line per kernel (one segment call vs one call per segment).
+// mixed row counts at different positions (slots with rotary offsets), segment order shuffled against slot order;
+// INT8 and FP16 pools; then a microbench line per kernel (one segment call vs one call per segment).
 //   qsa_seg_parity [iters]
 #include "basalt/models/qwen4exp/kernels/native_qsa_indexer.hpp"
+#include "basalt/models/qwen4exp/kernels/native_qsa.hpp"
+#include "basalt/models/qwen4exp/kernels/native_rope.hpp"
 #include "basalt/models/qwen4exp/kernels/qsa.hpp"
 #include "basalt/models/qwen4exp/kernels/qsa_dec_attn.hpp"
 #include "basalt/models/qwen4exp/kernels/qsa_dec_fused.hpp"
@@ -209,11 +211,12 @@ int main(int argc, char** argv) {
             const int keep = commit_keep ? (int) (rng() % (w.len[j] + 1)) : w.len[j];
             for (int t = 0; t < w.len[j]; ++t) {
                 const int r = w.first[j] + t, p = pos0[w.slot[j]] + t;
+                const int rp = p + (w.slot[j] % 3) * 19;   // the slots' rotary offsets (an image prompt's): 0, 19, 38
                 rows[r] = {w.slot[j], w.first[j], w.len[j], 0};
                 k::qsa_step_fill(hs.data() + r * k::kStepCount, p, S_);
-                for (int h = 0; h < NH; ++h) hq[r * NH + h] = p;
-                for (int h = 0; h < NKV; ++h) hk[r * NKV + h] = p;
-                for (int h = 0; h < IQ; ++h) hi[r * IQ + h] = p;
+                for (int h = 0; h < NH; ++h) hq[r * NH + h] = rp;
+                for (int h = 0; h < NKV; ++h) hk[r * NKV + h] = rp;
+                for (int h = 0; h < IQ; ++h) hi[r * IQ + h] = rp;
                 hc[w.slot[j] * CB + t] = t < keep ? p : -1;
             }
         }
@@ -251,14 +254,15 @@ int main(int argc, char** argv) {
             float* kc = O[0].kcur + (size_t) f * NKV * HD;
             k::native_qsa_rms_norm_weighted(kc, knorm, kc, HD, n * NKV, 1e-6f, cs);
             k::native_rope_apply(kc, kc, n * NKV, HD, S_.n_rot, sc, pos_k + f * NKV, cs);
-            ck(cudaMemcpyAsync(x.snap, x.tail, TS * 4, cudaMemcpyDeviceToDevice, cs), "tail snapshot");
+            ck(cudaMemcpyAsync(x.snap, x.tail, TS * sizeof(float), cudaMemcpyDeviceToDevice, cs), "tail snapshot");
+            const k::QsaIndexerBuffers ib{x.tail, x.dead, x.pooled, x.bpos};
             for (int t = 0; t < n; ++t) {
                 const int r = f + t;
-                k::kv_append_step(x.kp, x.vp, x.table, steps + r * k::kStepCount,
-                                 kc + (size_t) t * NKV * HD, vcur + (size_t) r * NKV * HD, S_, cs, nullptr);
-                const k::QsaIndexerBuffers ib{x.tail, x.dead, x.pooled, x.bpos};
-                k::native_qsa_indexer_append(raw + (size_t) r * ID, steps + r * k::kStepCount + k::kStepPos,
-                                             0, iknorm, 1e-6f, ib, S_, MAX_CELLS, sc, cs);
+                const int32_t* step = steps + r * k::kStepCount;
+                k::kv_append_step(x.kp, x.vp, x.table, step, kc + (size_t) t * NKV * HD,
+                                  vcur + (size_t) r * NKV * HD, S_, cs);
+                k::native_qsa_indexer_append(raw + (size_t) r * ID, step + k::kStepPos, 0, iknorm,
+                                             1e-6f, ib, S_, MAX_CELLS, sc, cs, pos_k + r * NKV);
             }
             return;
         }
@@ -285,9 +289,7 @@ int main(int argc, char** argv) {
         return t;
     };
     auto seg_kv = [&](const Window& w, int l, bool int8) {
-        auto a = kv_args(O[1], true, 0);
-        if (!int8) { a.k_pool = B[l][0].kp; a.v_pool = B[l][0].vp; }
-        k::qsa_dec_kv_post_seg(a, seg_table(w, l), w.R, S_, sc, cs);
+        k::qsa_dec_kv_post_seg(kv_args(O[1], true, 0), seg_table(w, l), w.R, S_, sc, int8, cs);
     };
     auto seg_rest = [&](const Window& w, int l, bool int8) {
         const k::QsaSegTable t = seg_table(w, l);
@@ -302,6 +304,7 @@ int main(int argc, char** argv) {
             Slot& x = A[l][w.slot[j]];
             k::QsaCommitLayers qa;
             qa.pos = cpos + w.slot[j] * CB; qa.epsilon = 1e-6f; qa.n_tok = w.len[j]; qa.n_layers = 1;
+            qa.rope_pos = pos_k + (size_t) w.first[j] * NKV; qa.rope_stride = NKV;
             k::QsaCommitLayer& q = qa.layer[0];
             q.raw = raw + (size_t) w.first[j] * ID; q.tail_snap = x.snap; q.gamma = iknorm; q.tail = x.tail;
             q.dead = x.dead; q.pooled = x.pooled; q.block_pos = x.bpos; q.max_cells = MAX_CELLS;
@@ -312,6 +315,7 @@ int main(int argc, char** argv) {
         k::QsaSegCommit c;
         for (int l = 0; l < NL; ++l) { c.layer[l].slots = d_slots[l]; c.layer[l].raw = raw; c.layer[l].gamma = iknorm; }
         c.segs = d_segs; c.pos = cpos; c.pos_stride = CB; c.epsilon = 1e-6f; c.n_layers = NL; c.n_seg = std::min(w.R, NSLOT);
+        c.rope_pos = pos_k; c.rope_stride = NKV;
         k::native_qsa_indexer_commit_seg(c, S_, sc, cs);
     };
     auto cmp = [&](const char* what, size_t d, size_t& tot) {
@@ -343,7 +347,7 @@ int main(int argc, char** argv) {
 
     // ---- parity: windows of random segments
     auto parity = [&](const char* label, int nseg, const std::vector<int>& start, int windows, bool int8,
-                      int max_rows) {
+                      int max_rows, int first_len = 0) {
         size_t tot = 0;
         std::vector<int> pos0(NSLOT, 0);
         for (int i = 0; i < NSLOT; ++i) pos0[i] = start[i % start.size()];
@@ -359,7 +363,7 @@ int main(int argc, char** argv) {
                 const int room = max_rows - R - (nseg - 1 - j);
                 w.slot[j] = order[j];
                 w.first[j] = R;
-                w.len[j] = 1 + (int) (rng() % std::min(8, room));
+                w.len[j] = wi == 0 && first_len ? first_len : 1 + (int) (rng() % std::min(8, room));
                 R += w.len[j];
             }
             w.R = R;
@@ -389,16 +393,14 @@ int main(int argc, char** argv) {
                         const Slot& x = B[l][w.slot[j]];
                         const auto table = down(x.table, PAGES);
                         for (int t = 0; t < w.len[j]; ++t) {
-                            const int pos = pos0[w.slot[j]] + t, row = w.first[j] + t;
-                            if (table[pos / P] < 0) continue;
+                            const int p = pos0[w.slot[j]] + t, page = table[p / P];
+                            if (page < 0) continue;
                             for (int h = 0; h < NKV; ++h) {
-                                const size_t at = ((size_t) table[pos / P] * NKV * P + h * P + pos % P) * HD;
+                                const size_t at = (((size_t) page * NKV + h) * P + p % P) * HD;
                                 const auto keys = down(x.kp + at, HD), vals = down(x.vp + at, HD);
-                                for (int c = 0; c < HD; ++c) {
-                                    const size_t src = ((size_t) row * NKV + h) * HD + c;
-                                    wrong += keys[c] != f16(hc[src]);
-                                    wrong += vals[c] != f16(hv[src]);
-                                }
+                                const size_t src = ((size_t) (w.first[j] + t) * NKV + h) * HD;
+                                for (int c = 0; c < HD; ++c)
+                                    wrong += (keys[c] != f16(hc[src + c])) + (vals[c] != f16(hv[src + c]));
                             }
                         }
                     }
@@ -407,12 +409,10 @@ int main(int argc, char** argv) {
                 if (d) std::printf("  window %d layer %d (S %d, R %d)\n", wi, l, w.S, R);
                 tot += d;
             }
-            {
-                // commit the window's kept rows on a restored tail, then advance
-                for (int j = 0; j < w.S; ++j) commit_solo(w, j);
-                commit_seg(w);
-                ck(cudaStreamSynchronize(cs), "sync");
-            }
+            // commit the window's kept rows on a restored tail, then advance
+            for (int j = 0; j < w.S; ++j) commit_solo(w, j);
+            commit_seg(w);
+            ck(cudaStreamSynchronize(cs), "sync");
             cmp_state(tot, false);
             for (int j = 0; j < w.S; ++j) {
                 pos0[w.slot[j]] += w.len[j];
@@ -430,6 +430,7 @@ int main(int argc, char** argv) {
         parity("five, around the width", 5, {5, 2040, 2049, 2300, 5000}, 24, mode, 14);
         parity("eight, mixed", 8, {0, 1, 2047, 2051, 3333, 4096, 5400, 100}, 24, mode, 16);
     }
+    parity("two, crossing partial pages", 2, {P - 1}, 1, false, 4, 2);
 
     // ---- microbench: a fixed window of 5 segments (8 rows) and of 8 segments (8 rows), one call vs one per segment
     for (int nseg : {2, 5, 8}) {

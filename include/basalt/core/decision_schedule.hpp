@@ -1,4 +1,4 @@
-// ---- Jev: bounded sequence scheduling and target-only draft ownership ----
+// ---- Jev: bounded sequence scheduling ----
 #pragma once
 #include <algorithm>
 #include <array>
@@ -39,6 +39,9 @@ struct ScoreBranch {
     int windows = 0;
 };
 
+/// The chat verifier may have hundreds of rows; a decision wave uses at most eight.
+inline int decision_capacity(int verify_rows) { return std::clamp(verify_rows, 0, 8); }
+
 inline DecisionWindow decision_window(std::span<const int> remaining, int capacity) {
     DecisionWindow out;
     if (remaining.size() > out.slots.size() || capacity < (int) remaining.size() || capacity > 8) return out;
@@ -53,10 +56,6 @@ inline DecisionWindow decision_window(std::span<const int> remaining, int capaci
         out.lengths[j] += extra; out.rows += extra;
     }
     return out;
-}
-
-inline int64_t decision_draft_prefix(int64_t previous, int64_t resumed, bool replaced) {
-    return replaced || previous < 0 ? resumed : std::min(previous, resumed);
 }
 
 } // namespace basalt::core

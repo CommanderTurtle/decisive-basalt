@@ -3,6 +3,7 @@
 #include "basalt/core/on_device.hpp"
 #include "basalt/core/decision_schedule.hpp"
 #include "basalt/models/qwen4exp/kernels/ngram.hpp"
+#include "common.hpp"
 #include <algorithm>
 #include <numeric>
 
@@ -29,10 +30,10 @@ void Verifier::release_score_prefix_graphs() {
 }
 
 bool Verifier::score_branches_supported() const {
-    if (!ss_ || next_ || lb_ != 0 || le_ != g_->n_layers || b_running_) return false;
+    if (!ss_ || next_ || lb_ != 0 || le_ != g_->n_layers) return false;
     for (int64_t q = 0; q < g_->n_qsa_layers(); ++q) {
         const auto& st = ss_->qsa_states[q];
-        if (st.kv_mode || st.kv_rot || st.kv_q4 || st.kv_hybrid) return false;
+        if (st.kv_mode || st.kv_rot || st.kv_q4 || st.kv_hybrid || st.kv_k8v5) return false;
     }
     return true;
 }
@@ -55,6 +56,9 @@ void Verifier::swap_score_workspace(Verifier& o) {
     using std::swap;
     swap(slots_, o.slots_); swap(slot_sp_, o.slot_sp_);
     swap(exec_bm_, o.exec_bm_); swap(commit_bm_, o.commit_bm_);
+    swap(bm_used_, o.bm_used_); swap(bm_tick_, o.bm_tick_); swap(batch_stream_, o.batch_stream_);
+    swap(h_segf_, o.h_segf_); swap(m_segf_, o.m_segf_); swap(segf_, o.segf_); swap(segf_cap_, o.segf_cap_);
+    swap(slot_rope_off_, o.slot_rope_off_);
     swap(arena_b_, o.arena_b_); swap(batch_bytes_, o.batch_bytes_); swap(batch_dm_, o.batch_dm_);
     swap(h_commitb_, o.h_commitb_); swap(m_commitb_, o.m_commitb_); swap(commitb_, o.commitb_);
     swap(tail_snap_b_, o.tail_snap_b_); swap(h_segb_, o.h_segb_); swap(m_segb_, o.m_segb_); swap(segb_, o.segb_);
@@ -82,12 +86,14 @@ bool Verifier::score_branches(std::vector<ScoreBranch>& branches, int64_t prefix
         R += (int) b.tokens.size();
         longest = std::max(longest, (int) b.tokens.size());
     }
-    if (S < 2 || S > max_t_ || prefix < 0 || prefix + longest > ss_->max_cells) return false;
-    const bool recurrent = R > max_t_;
+    const int capacity = decision_capacity(max_t_);
+    if (S < 2 || S > capacity || prefix < 0 || prefix + longest > ss_->max_cells) return false;
+    // A segmented kernel that advances singleton rows in place also requires a private recurrence for a one-window wave.
+    const bool recurrent = R > capacity || verify_detail::batch_gdn_in_place(g_->n_embd);
     const int64_t cells = std::min(ss_->max_cells, (prefix + longest + 255) & ~int64_t{255});
     const int64_t nQ = g_->n_qsa_layers();
     const uint64_t per = (qsa_prompt_state_bytes(*g_, cells) + 255) & ~255ull;
-    const uint64_t hist = ((uint64_t) basalt::kernels::NG_HIST * basalt::kernels::NG_HC_DIM * 4 + 255) & ~255ull;
+    const uint64_t hist = ((uint64_t) basalt::kernels::NG_HIST * basalt::kernels::ple_hc_dim() * 4 + 255) & ~255ull;
     const uint64_t gdn_bytes = (uint64_t) g_->n_gdn_layers() *
         ((uint64_t) g_->ssm_state_size * g_->ssm_v_heads * g_->ssm_state_size +
          (uint64_t) g_->ssm_conv_channels * (g_->ssm_d_conv - 1)) * sizeof(float);
@@ -114,6 +120,7 @@ bool Verifier::score_branches(std::vector<ScoreBranch>& branches, int64_t prefix
             if (recurrent) { view.gdn_state = (float*) base; base += gdn; }
         }
         score_workspace_ = std::make_unique<Verifier>();
+        score_workspace_->device_ = device_;
         swap_score_workspace(*score_workspace_);
         std::vector<SessionState*> ptrs;
         for (auto& view : score_views_) ptrs.push_back(&view);
@@ -144,7 +151,7 @@ bool Verifier::score_branches(std::vector<ScoreBranch>& branches, int64_t prefix
             if (!qsa_state_copy_cells(view.qsa_states[q], ss_->qsa_states[q], *g_, 0, prefix, copy, err)) return false;
         }
         if (ss_->ple_hist && !copy(view.ple_hist, ss_->ple_hist,
-                                  (uint64_t) basalt::kernels::NG_HIST * basalt::kernels::NG_HC_DIM * 4)) {
+                                  (uint64_t) basalt::kernels::NG_HIST * basalt::kernels::ple_hc_dim() * 4)) {
             err = "Jev: PLE history copy failed"; return false;
         }
     }
@@ -164,12 +171,13 @@ bool Verifier::score_branches(std::vector<ScoreBranch>& branches, int64_t prefix
         branches[i].logits.clear(); branches[i].windows = 0;
         basalt::kernels::SamplerParams sp{}; sp.greedy = true; sp.temperature = 0;
         set_slot_sampling(i, sp);
+        set_slot_rope_offset(i, solo_rope_off_);
     }
     std::vector<float> logits((size_t) n_vocab_);
     for (;;) {
         if (cancelled && cancelled()) return false;
         for (int i = 0; i < S; ++i) remaining[i] = (int) branches[i].tokens.size() - offsets[i];
-        const auto plan = decision_window(std::span<const int>(remaining, S), max_t_);
+        const auto plan = decision_window(std::span<const int>(remaining, S), capacity);
         const int active = plan.size, used = plan.rows;
         if (!active) break;
         if (before_window && !before_window(err)) return false;
@@ -199,7 +207,7 @@ bool Verifier::score_branches(std::vector<ScoreBranch>& branches, int64_t prefix
         }
         ++branches.front().windows;
         // Only private recurrence may commit; the common prefix remains a reusable source.
-        if (recurrent && !commit_slots(err)) return false;
+        if (recurrent && !commit_slots(nullptr, err)) return false;
     }
     workspace_bytes = score_bytes_ + batch_bytes_;
     return true;

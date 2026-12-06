@@ -89,7 +89,7 @@ class Finite(unittest.TestCase):
     def test_config_does_not_raise_chat_parallelism(self):
         a, _, file_words, cli_words = parse_settings(build_parser(), ["--jev", "1"])
         self.assertEqual(a.jev, 1)
-        self.assertFalse(a.parallel)
+        self.assertFalse(a.max_running)
         self.assertEqual(file_words + cli_words, [])
         self.assertEqual(parse_settings(build_parser(), ["--jev", "0"])[0].jev, 0)
         self.assertEqual(parse_settings(build_parser(), [])[0].jev, 0)
@@ -97,11 +97,11 @@ class Finite(unittest.TestCase):
     def test_json_opt_in_preserves_engine_settings(self):
         from serve.tests.test_config import parse       # the v2 config file, read the way the router reads it
         engine = {"kv": "fp16", "expert-cache": "auto", "prefill": "auto", "spec": 7, "resident-experts": True}
-        a, _, fw, cw = parse([], {"server": {"parallel": 1}, "engine": engine})
-        b, _, jfw, jcw = parse([], {"server": {"parallel": 1, "jev": 1}, "engine": engine})
-        self.assertEqual((fw, cw, a.parallel), (jfw, jcw, b.parallel))
+        a, _, fw, cw = parse([], {"server": {"max-running": 1}, "engine": engine})
+        b, _, jfw, jcw = parse([], {"server": {"max-running": 1, "jev": 1}, "engine": engine})
+        self.assertEqual((fw, cw, a.max_running), (jfw, jcw, b.max_running))
         self.assertEqual(b.jev, 1)
-        self.assertEqual(parse(["--jev", "0"], {"server": {"parallel": 1, "jev": 1}, "engine": engine})[0].jev, 0)
+        self.assertEqual(parse(["--jev", "0"], {"server": {"max-running": 1, "jev": 1}, "engine": engine})[0].jev, 0)
         with self.assertRaisesRegex(ValueError, "expected a string or number"):
             parse([], {"server": {"jev": True}})
         with self.assertRaisesRegex(ValueError, "server option"):
@@ -306,8 +306,8 @@ class Waves(unittest.TestCase):
                 self.assertEqual(stats["generated"], 0)
                 self.assertTrue(engine.lines.empty())
                 sent = "".join(c.args[0] for c in engine.proc.stdin.write.call_args_list)
-                self.assertIn(("GENI 1 score=4,5 /tmp/basalt-vision/emb.bin 1,2,3" if embeddings
-                               else "GEN 1 score=4,5 1,2,3"), sent)
+                self.assertIn(("GENI 1 jev_score=4,5 /tmp/basalt-vision/emb.bin 1,2,3" if embeddings
+                               else "GEN 1 jev_score=4,5 1,2,3"), sent)
                 self.assertEqual(sent.count("GEN 1 "), 0 if embeddings else 1)
 
     def test_a_wave_carries_its_prompt_picture(self):
@@ -416,6 +416,32 @@ class Integration(unittest.TestCase):
         self.assertEqual(out["execution"], {"requested_lanes": 8, "effective_lanes": 1,
                                             "dedicated_kv_bytes": 0, "kv": "fp16"})
         self.assertEqual(self.engine.info, {"jev": 8, "kv": "fp16"})
+
+    def test_chat_and_raw_generation_hold_a_shared_decision_turn(self):
+        cancel = threading.Event()
+        gate = self.svc.jev.gate
+        readers = []
+        generate = self.engine.generate
+
+        def checked(*args, **kwargs):
+            readers.append(gate.readers)
+            yield from generate(*args, **kwargs)
+
+        with mock.patch.object(self.engine, "generate", checked):
+            list(self.svc.run([1], False, [], 4, {}, cancel))
+            list(self.svc.run_raw([1], 4, {}, cancel))
+        self.assertEqual(readers, [1, 1])
+        self.assertEqual(gate.readers, 0)
+
+    def test_cancelled_chat_cleans_its_prepared_image_while_waiting_for_a_decision(self):
+        cancel = threading.Event()
+        cancel.set()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.svc.embeddings.path = Path(tmp) / "image"
+            path.touch()
+            with self.svc.jev.gate.exclusive(Control(threading.Event(), 1)), self.assertRaises(DecisionError):
+                list(self.svc.run([1], False, [], 4, {}, cancel))
+            self.assertFalse(path.exists())
 
     def test_trie_tuples_reach_native_sequence_planner(self):
         self.engine.info = {"jev": 2, "jev_lanes": 2, "jev_window": 7, "jev_sequence": 1}

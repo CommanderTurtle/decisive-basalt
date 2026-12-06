@@ -7,31 +7,38 @@ Flow Request::execute() {
     struct Scope {   // what tells the idle conversations' parking where this request works, until it ends
         Runtime& r;
         ~Scope() {
-            if (r.jev_scoring && r.jev_cache.armed) r.jev_cache.touch();
+            if (r.jev_scoring) {
+                r.decision_read(false);
+                if (r.jev_cache.armed) r.jev_cache.touch();
+            }
             r.solo_out = nullptr; r.solo_busy = false; r.park_keep = -1; r.jev_scoring = false;
         }
     } scope{runtime_};
-    if (const Flow flow = parse(); flow != Flow::proceed) return flow;
-    // ---- Jev: discard only checkpoints whose draft state was never prepared ----
+    auto finish_request = [&](Flow flow) -> Flow {
+        if (flow == Flow::next) {
+            runtime_.admit_slot = -1;
+            if (!leave_in_slot()) {
+                std::printf("ERR %s\n", runtime_.err.c_str());
+                std::fflush(stdout);
+                return Flow::error;
+            }
+            std::fflush(stdout);
+        } else if (flow == Flow::error) {
+            std::fflush(stdout);
+        }
+        return flow;
+    };
+    if (const Flow flow = parse(); flow != Flow::proceed) return finish_request(flow);
     runtime_.jev_scoring = !score_ids.empty();
     if (!runtime_.expire_jev(runtime_.err, !runtime_.jev_scoring)) {
-        std::printf("ERR %s\n", runtime_.err.c_str()); return Flow::error;
+        std::printf("ERR %s\n", runtime_.err.c_str()); return finish_request(Flow::error);
     }
-    if (!runtime_.jev_scoring) runtime_.release_score_workspace();
-    if (!runtime_.jev_scoring && runtime_.jev_draft_prefix >= 0) {
-        runtime_.ckd_finish();
-        std::erase_if(runtime_.checks, [&](const ConvCheckpoint& c) {
-            return (int64_t) c.ids.size() > runtime_.jev_draft_prefix;
-        });
-        runtime_.jev_draft_prefix = -1;
-    }
-    // ---- end Jev ----
-    if (const Flow flow = prepare_prompt(); flow != Flow::proceed) return flow;
-    if (const Flow flow = restore(); flow != Flow::proceed) return flow;
-    if (runtime_.jev_scoring) runtime_.jev_cache.touch();
-    if (const Flow flow = read_prompt(); flow != Flow::proceed) return flow;
-    if (const Flow flow = decode(); flow != Flow::proceed) return flow;
-    return complete();
+    if (const Flow flow = prepare_prompt(); flow != Flow::proceed) return finish_request(flow);
+    if (const Flow flow = restore(); flow != Flow::proceed) return finish_request(flow);
+    if (runtime_.jev_scoring) { runtime_.decision_read(true); runtime_.jev_cache.touch(); }
+    if (const Flow flow = read_prompt(); flow != Flow::proceed) return finish_request(flow);
+    if (const Flow flow = runtime_.jev_scoring ? score() : decode(); flow != Flow::proceed) return finish_request(flow);
+    return finish_request(complete());
 }
 
 }  // namespace basalt::program::serve
