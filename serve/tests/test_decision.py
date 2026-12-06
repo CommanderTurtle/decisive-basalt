@@ -392,6 +392,18 @@ class Integration(unittest.TestCase):
         self.svc = Service(self.engine, tok, ChatTemplate(ROOT / "serve/chat_template.jinja"))
         self.svc.jev = Decisions(self.svc)
 
+    def test_cancelled_chat_releases_prepared_image_while_waiting_for_decision(self):
+        cancel = threading.Event()
+        cancel.set()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.svc.embeddings.path = Path(tmp) / "image"
+            path.touch()
+            with self.svc.jev.gate.exclusive(Control(threading.Event(), 1)), self.assertRaises(DecisionError) as got:
+                list(self.svc.run([1], False, [], 4, {}, cancel))
+            self.assertEqual(got.exception.status, 499)
+            self.assertFalse(path.exists())
+            self.assertIsNone(self.svc.embeddings.path)
+
     def test_zero_output_and_refresh_only_first_row(self):
         req = {**REQUEST, "cache_prompt": False, "schema": {"a": {"type": "enum", "description": "Pick", "choices": ["aa", "ab", "b"]}}}
         out = self.svc.jev.run(req, threading.Event())

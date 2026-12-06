@@ -904,8 +904,12 @@ class Service:
         if self.jev is None:
             yield from self._run(ids, thinking, tools, max_new, sampling, cancel, force)
         else:
-            with self.jev.gate.shared(cancel):
-                yield from self._run(ids, thinking, tools, max_new, sampling, cancel, force)
+            try:
+                with self.jev.gate.shared(cancel):
+                    yield from self._run(ids, thinking, tools, max_new, sampling, cancel, force)
+            finally:
+                # A chat can leave with its image already encoded, before _run takes ownership.
+                self.drop_embeddings(getattr(self.embeddings, "path", None))
         # ---- end Jev ----
 
     def _run(self, ids, thinking, tools, max_new, sampling, cancel, force=None) -> Iterator[tuple[str, object]]:
@@ -1233,8 +1237,7 @@ class Service:
                                 self.status.pop("tail", None)
                                 self.status.pop("tool", None)
         finally:
-            if emb:
-                Path(emb).unlink(missing_ok=True)
+            self.drop_embeddings(emb)
         for ev in cut(parser.finish()):
             yield "event", ev
         if stops is not None and stops.hit is None and stops.held:
