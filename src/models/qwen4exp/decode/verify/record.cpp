@@ -53,6 +53,10 @@ bool Verifier::WindowRecorder::run() {
     // ---- Jev: intermediate sequence windows only advance target state ----
     if (v_.score_prefill_) { stamp(g.n_layers, 0); stamp(g.n_layers, 1); return true; }
     // ---- end Jev ----
+    // the layers are done, so are a solo window's taps: the drafter's commit of its rows may start beside the head
+    // (df_taps_event; beside the layers it would slow their full-GPU kernels by as much as it saves)
+    if (v_.df_taps_event() != nullptr && !v_.batch_rec_ && cs == v_.cs_ && !v_.df_layers_.empty())
+        cudaEventRecordWithFlags(v_.df_taps_ev_, cs, cudaEventRecordExternal);
     return head();
 }
 

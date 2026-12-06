@@ -139,6 +139,9 @@ bool Verifier::score_branches(std::vector<ScoreBranch>& branches, int64_t prefix
     const auto copy = [&](void* dst, const void* src, uint64_t n) {
         return cudaMemcpyAsync(dst, src, n, cudaMemcpyDeviceToDevice, cs_) == cudaSuccess;
     };
+    const DeviceCopy2D copy_2d = [&](void* dst, size_t dp, const void* src, size_t sp, size_t width, size_t rows) {
+        return cudaMemcpy2DAsync(dst, dp, src, sp, width, rows, cudaMemcpyDeviceToDevice, cs_) == cudaSuccess;
+    };
     for (int s = 0; s < S; ++s) {
         auto& view = score_views_[s];
         if (recurrent) {
@@ -148,7 +151,7 @@ bool Verifier::score_branches(std::vector<ScoreBranch>& branches, int64_t prefix
         view.ple = ss_->ple; view.ple.hist = view.ple_hist; view.ple.prev = view.ple_prev; view.ple.token = &view.ple_token;
         for (int64_t q = 0; q < nQ; ++q) {
             if (prefix == 0) qsa_prompt_state_clear(view.qsa_states[q], *g_, cs_);
-            if (!qsa_state_copy_cells(view.qsa_states[q], ss_->qsa_states[q], *g_, 0, prefix, copy, err)) return false;
+            if (!qsa_state_copy_cells(view.qsa_states[q], ss_->qsa_states[q], *g_, 0, prefix, copy, err, copy_2d)) return false;
         }
         if (ss_->ple_hist && !copy(view.ple_hist, ss_->ple_hist,
                                   (uint64_t) basalt::kernels::NG_HIST * basalt::kernels::ple_hc_dim() * 4)) {

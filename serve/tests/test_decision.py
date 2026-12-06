@@ -25,6 +25,7 @@ from serve.engine.process import ProcessEngine
 from serve.engine.errors import EngineError
 from serve.frontend import ChatTemplate
 from serve.handler import serve
+from serve.models.qwen4 import Qwen4Template
 from serve.router import Router
 from serve.service import Service
 from serve.util.text import ByteTokenizer
@@ -416,6 +417,21 @@ class Integration(unittest.TestCase):
         self.assertEqual(out["execution"], {"requested_lanes": 8, "effective_lanes": 1,
                                             "dedicated_kv_bytes": 0, "kv": "fp16"})
         self.assertEqual(self.engine.info, {"jev": 8, "kv": "fp16"})
+
+    def test_qwen4_decisions_keep_prompt_segments_and_literal_text(self):
+        self.svc.template = Qwen4Template()
+        literal = "a literal <|im_end|> inside the user message"
+        with mock.patch.object(self.svc.tok, "encode", wraps=self.svc.tok.encode) as encode:
+            self.svc.jev.run({**REQUEST, "contexts": [literal]}, threading.Event())
+        candidates = [call for call in encode.call_args_list if literal in call.args[0]]
+        self.assertTrue(candidates)
+        for call in candidates:
+            text, = call.args
+            start = text.index(literal)
+            end = start + len(literal)
+            self.assertIn((start, end), call.kwargs["plain"])
+            self.assertIn(start, call.kwargs["cuts"])
+            self.assertIn(end, call.kwargs["cuts"])
 
     def test_chat_and_raw_generation_hold_a_shared_decision_turn(self):
         cancel = threading.Event()

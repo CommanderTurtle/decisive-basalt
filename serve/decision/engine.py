@@ -92,9 +92,9 @@ class Decisions:
 
         def tokenize(prompt, tail):
             control.check()
-            rendered, plain = prompt
+            rendered, plain, cuts = prompt
             # Complete continuations are encoded together: BPE may cross the JSON value boundary.
-            tokens = self.svc.tok.encode(rendered + tail, parse_special=True, plain=plain)
+            tokens = self.svc.tok.encode(rendered + tail, parse_special=True, plain=plain, cuts=cuts)
             if counts:
                 tokens = self.svc.expand_image_pads(tokens, counts)
             schema.require(bool(tokens) and len(tokens) + 9 <= self.svc.engine.max_context,
