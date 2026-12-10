@@ -326,7 +326,8 @@ bool Verifier::commit_slots_begin(const int* n_keep, std::string& err) {
                 sx.ple_prev[1] = last_tokens_[r0 + j];
             }
         }
-    commit_next_keep_.assign(n_keep != nullptr ? n_keep : nullptr, n_keep != nullptr ? n_keep + last_nseg_ : nullptr);
+    if (n_keep != nullptr) commit_next_keep_.assign(n_keep, n_keep + last_nseg_);
+    else commit_next_keep_.clear();
     return true;
 }
 
