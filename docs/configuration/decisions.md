@@ -71,8 +71,10 @@ Advanced settings are optional:
 Disconnects and deadlines remove queued callers; shared work stops when no unfinished caller still needs it.
 Native continuing waves check `STOP` between windows and drain the reply. An engine that fails to stop within ten seconds
 is ended so the next request starts a synchronized process. The same API key, Host and CORS rules protect these
-routes; replies carry `Cache-Control: no-store`. Each request body is limited to 4 MiB, with separate text and
-domain limits below. No model requests or polling run while Jev is idle.
+routes; replies carry `Cache-Control: no-store`. Each request body is limited to 4 MiB, applied to both encoded
+and decoded bytes. Decision routes accept a single `gzip`, `x-gzip`,
+`deflate` or `zstd` Content-Encoding; other routes and response encodings are unchanged. Zstd windows are capped
+at 8 MiB. Separate text and domain limits apply below. No model requests or polling run while Jev is idle.
 
 ## Finite fields
 
@@ -162,7 +164,8 @@ Answer shapes:
 - `noul`: `noul` is always `P(true)`, including when false is more likely, and `confidence` carries the same
   number, as Jev's picture answers do. Optional criteria keys are `true`/`false`.
 - `choice`: `choice`, a probability map and confidence `(N * P(winner) - 1) / (N - 1)`; a singleton has confidence 1.
-- `score`: 2..10 ordered criteria, zero-based expected `score`, probability map and index-to-criterion `legend`.
+- `score`: 1..10 ordered criteria, zero-based expected `score`, probability map and index-to-criterion `legend`.
+  A single level returns score 0 and confidence 1 without a target scoring row.
   Confidence is one minus expected distance from the modal index divided by uniform distance from the center,
   floored at zero. It is a distribution-shape measure, not a correctness guarantee.
 - `box`: `box.top/bottom/left/right`, normalized coordinates with 0 at the picture's top-left and 1 at its

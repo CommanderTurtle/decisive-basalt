@@ -52,7 +52,7 @@ def parse(body):
                 entry(desc)
             spec, edges = {"type": "boolean"}, (None,)
         elif kind == "score":
-            require(isinstance(criteria, list) and 2 <= len(criteria) <= 10, "score: 2..10 ordered levels")
+            require(isinstance(criteria, list) and 1 <= len(criteria) <= 10, "score: 1..10 ordered levels")
             for desc in criteria:
                 entry(desc)
             spec, edges = {"type": "integer", "minimum": 0, "maximum": len(criteria) - 1}, (None,)
@@ -141,7 +141,7 @@ def format_response(result, fields, questions, model):
             continue
         f, ps, winner = group[0], distributions[0], max(range(len(distributions[0])), key=distributions[0].__getitem__)
         n = len(ps)
-        if kind == "score":
+        if kind == "score" and n > 1:
             uniform = sum(abs(i - (n - 1) / 2) for i in range(n)) / n
             confidence = max(0.0, 1 - sum(p * abs(i - winner) for i, p in enumerate(ps)) / uniform)
         else:

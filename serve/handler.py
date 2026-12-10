@@ -332,7 +332,14 @@ def make_handler(svc: Service):
                     self._json(503, {"error": {"type": "server_error", "message": str(e)}})
                 return
             try:
-                req = json.loads(self._body() or b"{}")
+                body = self._body()
+                if path in ("/decision", "/v1/decision", "/v1/systemone"):
+                    from serve.decision.transport import BodyError, decode
+                    try:
+                        body = decode(body, self.headers.get_all("Content-Encoding", []), 4 << 20)
+                    except BodyError as e:
+                        raise BadBody(e.status, str(e)) from e
+                req = json.loads(body or b"{}")
                 if not isinstance(req, dict):
                     raise ValueError("send a JSON object")
                 # ---- Jev: preserve auth, body, disconnect and error boundaries ----

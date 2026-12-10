@@ -550,6 +550,35 @@ class Integration(unittest.TestCase):
         self.assertEqual(tokens, [c[0] for c in self.engine.calls])
         self.assertEqual(first["answers"]["private-id"], second["answers"]["other-id"])
 
+    def test_singleton_score_needs_no_native_row(self):
+        req = {"state": "state", "questions": {"only": {"type": "score", "criteria": ["Only level"]}}}
+        out = self.svc.jev.run(req, threading.Event(), True)
+        self.assertEqual(out["answers"]["only"], {"type": "score", "score": 0, "confidence": 1,
+                         "probabilities": {"0": 1}, "legend": {"0": "Only level"}})
+        self.assertEqual(self.engine.calls, [])
+
+    def test_compressed_sdk_http(self):
+        import gzip
+        from serve.tests.test_decision_transport import zstd
+        httpd = serve(self.svc, port=0)
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        origin = f"http://127.0.0.1:{httpd.server_address[1]}"
+        for path in ("/decision", "/v1/decision", "/v1/systemone"):
+            body = REQUEST if path != "/v1/systemone" else {
+                "state": "charged twice", "questions": {"urgent": {"type": "noul"}}}
+            for coding, pack in (("gzip", gzip.compress), ("zstd", zstd.compress)):
+                req = urllib.request.Request(origin + path, data=pack(json.dumps(body).encode()),
+                                             headers={"Content-Encoding": coding})
+                with self.subTest(path=path, coding=coding), urllib.request.urlopen(req) as response:
+                    self.assertEqual(response.status, 200)
+            self.svc.api_key = "secret"
+            req = urllib.request.Request(origin + path, data=b"invalid", headers={"Content-Encoding": "zstd"})
+            with self.assertRaises(urllib.error.HTTPError) as got:
+                urllib.request.urlopen(req)
+            self.assertEqual(got.exception.code, 401)
+            self.svc.api_key = ""
+
     def test_ready_row_limit_keeps_later_fields_and_contexts(self):
         req = {"contexts": [f"state {i}" for i in range(100)],
                "schema": {name: {"type": "boolean", "description": "Pick"} for name in ("a", "b", "c")}}
