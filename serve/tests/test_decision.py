@@ -648,6 +648,26 @@ class Integration(unittest.TestCase):
             urllib.request.urlopen(req)
         self.assertEqual(got.exception.code, 404)
 
+    def test_compressed_http_limits_and_chunked_body(self):
+        import gzip
+        httpd = serve(self.svc, port=0)
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        url = f"http://127.0.0.1:{httpd.server_address[1]}/decision"
+        body = gzip.compress(json.dumps(REQUEST).encode())
+        req = urllib.request.Request(url, data=iter((body[:4], body[4:])),
+                                     headers={"Content-Encoding": "gzip"})
+        with urllib.request.urlopen(req) as response:
+            self.assertEqual(response.status, 200)
+        for coding, data, limit, status in (("gzip", body[:-1], 1024, 400), ("br", body, 1024, 415),
+                                            ("gzip", body, len(body) - 1, 413),
+                                            ("gzip", gzip.compress(b" " * 2048), 1024, 413)):
+            with self.subTest(coding=coding, limit=limit), mock.patch("serve.handler.DECISION_BODY_MAX", limit):
+                req = urllib.request.Request(url, data=data, headers={"Content-Encoding": coding})
+                with self.assertRaises(urllib.error.HTTPError) as got:
+                    urllib.request.urlopen(req)
+                self.assertEqual(got.exception.code, status)
+
     def test_systemone_holds_named_model_turn_and_uses_request_image_policy(self):
         target, _, eyes = self.picture()
         target.model = "second"
@@ -759,6 +779,7 @@ class Integration(unittest.TestCase):
         self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
 
         class Eyes:
+            mode = "cpu"
             calls, path = 0, None
 
             def read(self, sources, allowed=None):

@@ -55,7 +55,7 @@ void Verifier::release_score_branches() {
 void Verifier::swap_score_workspace(Verifier& o) {
     using std::swap;
     swap(slots_, o.slots_); swap(slot_sp_, o.slot_sp_);
-    swap(exec_bm_, o.exec_bm_); swap(commit_bm_, o.commit_bm_);
+    swap(exec_bm_, o.exec_bm_); swap(commit_bm_, o.commit_bm_); swap(commit_gm_, o.commit_gm_);
     swap(bm_used_, o.bm_used_); swap(bm_tick_, o.bm_tick_); swap(batch_stream_, o.batch_stream_);
     swap(h_segf_, o.h_segf_); swap(m_segf_, o.m_segf_); swap(segf_, o.segf_); swap(segf_cap_, o.segf_cap_);
     swap(slot_rope_off_, o.slot_rope_off_);
@@ -65,7 +65,8 @@ void Verifier::swap_score_workspace(Verifier& o) {
     swap(h_qseg_, o.h_qseg_); swap(m_qseg_, o.m_qseg_); swap(d_qrows_, o.d_qrows_); swap(d_qsegs_, o.d_qsegs_);
     swap(d_qslots_, o.d_qslots_); swap(d_ple_slots_, o.d_ple_slots_); swap(ple_work_, o.ple_work_);
     swap(bh_d_, o.bh_d_); swap(bh_len_, o.bh_len_);
-    swap(last_batch_, o.last_batch_); swap(last_t_, o.last_t_); swap(last_rows_, o.last_rows_);
+    swap(last_batch_, o.last_batch_); swap(last_t_, o.last_t_); swap(last_cap_, o.last_cap_); swap(last_rows_, o.last_rows_);
+    swap(commit_next_keep_, o.commit_next_keep_);
     swap(last_pos_b_, o.last_pos_b_); swap(last_nseg_, o.last_nseg_);
     swap(last_seg_slot_, o.last_seg_slot_); swap(last_seg_len_, o.last_seg_len_);
 }

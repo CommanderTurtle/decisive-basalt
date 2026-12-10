@@ -6,7 +6,7 @@
 namespace basalt::program::serve {
 
 std::vector<int64_t> Request::part_stops() const {
-    if (score_ids.empty()) return {root_at, media_at, turn_at, n - 1};
+    if (score_ids.empty()) return {root_at, media_prefix_at, media_at, turn_at, n - 1};
     // ---- Jev: stop at exact shared-token frontiers, inside the existing checkpoint budget ----
     std::vector<int64_t> stops{n - 1};
     stops.insert(stops.end(), score_frontiers.begin(), score_frontiers.end());
@@ -27,6 +27,12 @@ Flow Request::read_prompt() {
 
     req_sp.greedy = req_temperature <= 0.0f;
     req_sp.temperature = req_temperature;
+    // Per-phase sampling: the serve API's thinking_temperature applies until the `</think>` tag, then
+    // `temperature`.  The serve sends the tag's token, or its ordinary spelling, with the temperature.
+    req_sp.think_temperature = req_think_close >= 0 ? req_think_temperature : -1.0f;
+    req_sp.think_close_id = req_think_close;
+    req_sp.think_close_seq_n = req_think_close_seq_n;
+    for (int i = 0; i < 4; ++i) req_sp.think_close_seq[i] = req_think_close_seq[i];
     req_sp.top_p = req_top_p;
     req_sp.top_k = req_top_k;
     req_sp.seed = req_seed_given ? req_seed
@@ -82,11 +88,13 @@ Flow Request::read_prompt() {
     // about the same pictures (a new chat, or the turn asked again) then finds them read, in a checkpoint that
     // ends where the question begins.
     media_at = -1;
+    media_prefix_at = -1;
     if (runtime_.o.prompt_cache > 0 && !runtime_.req_imgs.empty()) {
         auto is_pad = [&](int64_t id) { return id == runtime_.o.image_pad_id || (runtime_.o.video_pad_id >= 0 && id == runtime_.o.video_pad_id); };
         int64_t end = runtime_.req_imgs.back().start;
         while (end < n && is_pad(ids[(size_t) end])) ++end;
         const int64_t last = turn_at > 0 ? turn_at : n - 1;
+        media_prefix_at = media_prefix_boundary(runtime_.req_imgs, std::max(resume, root_at), last);
         // exactly where the picture's rows end: a model that reads a picture as one block of rows can stop a read only
         // at a picture's edge
         if (end > std::max(resume, root_at) && end < last) media_at = end;
