@@ -94,7 +94,8 @@ def edge_summary(values, ps, aggregate):
     nearest one), `value` the one the question asked for, and a confidence that is one minus the expected distance
     from the peak divided by the uniform distance from the grid's centre, floored at zero."""
     peak = values[max(range(len(ps)), key=ps.__getitem__)]
-    mean = min(values, key=lambda v: abs(v - math.fsum(v * p for v, p in zip(values, ps))))
+    expected = math.fsum(v * p for v, p in zip(values, ps))
+    mean = min(values, key=lambda v: abs(v - expected))
     half, median, walked = 0.5, values[0], 0.0
     for v, p in zip(values, ps):
         walked += p

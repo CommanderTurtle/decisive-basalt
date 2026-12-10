@@ -33,6 +33,14 @@ REQUEST = {"contexts": ["charged twice"], "schema": {"urgent": {"type": "boolean
 
 
 class Finite(unittest.TestCase):
+    def test_box_mean_is_summed_once(self):
+        values, ps = [0.0, 0.5, 1.0], [0.2, 0.3, 0.5]
+        for aggregate, chosen in (("mode", 1.0), ("mean", 0.5), ("median", 0.5)):
+            with self.subTest(aggregate=aggregate), mock.patch.object(math, "fsum", wraps=math.fsum) as fsum:
+                self.assertEqual(systemone.edge_summary(values, ps, aggregate),
+                                 {"value": chosen, "modal": 1.0, "mean": 0.5, "median": 0.5, "confidence": 0.0})
+                self.assertEqual(fsum.call_count, 1)
+
     def test_fields_and_schema_wrappers(self):
         for name in ("urgent", "properties", "type", "required"):
             body = {**REQUEST, "schema": {name: REQUEST["schema"]["urgent"]}}
