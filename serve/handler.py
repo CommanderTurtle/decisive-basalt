@@ -663,7 +663,15 @@ def make_handler(target: Service | Router):
                 body_limit = CONTROL_BODY_MAX if own_what is not None else None
                 if path in DECISION_ROUTES:
                     body_limit = DECISION_BODY_MAX
-                req = json.loads(self._body(body_limit) or b"{}")
+                body = self._body(body_limit)
+                if path in DECISION_ROUTES:
+                    from serve.decision.transport import BodyError, decode
+                    try:
+                        body = decode(body, self.headers.get_all("Content-Encoding", []),
+                                      min(DECISION_BODY_MAX, shared.max_payload))
+                    except BodyError as e:
+                        raise BadBody(e.status, str(e)) from e
+                req = json.loads(body or b"{}")
                 if not isinstance(req, dict):
                     raise ValueError("send a JSON object")
                 if path in DECISION_ROUTES:
