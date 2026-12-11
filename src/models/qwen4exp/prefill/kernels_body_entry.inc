@@ -104,7 +104,14 @@ void gr_up_mix_q(const float* lo, int8_t* lq, float* ls, const int8_t* wq, const
 void gr_up_mix_f8(const float* lo, uint8_t* lq, float* ls, const uint8_t* wq, const uint16_t* ws, const uint16_t* R,
                   const float* rs, const float* w_norm, float* mixed, uint16_t* mixed16, uint16_t* mixed_h, int64_t T,
                   void* stream) {
+#if BASALT_CUDA_CC >= 89
     gr_up_mix_q_t<true>(lo, (int8_t*) lq, ls, (const int8_t*) wq, ws, R, rs, w_norm, mixed, mixed16, mixed_h, T, stream);
+#else
+    (void) lo; (void) lq; (void) ls; (void) wq; (void) ws; (void) R; (void) rs;
+    (void) w_norm; (void) mixed; (void) mixed16; (void) mixed_h; (void) T; (void) stream;
+    basalt::log::error("basalt", "hc_fp8 prefill requires sm_89 or higher");
+    std::exit(1);
+#endif
 }
 template <bool F8>
 void hc_read_t(uint16_t* R, const uint16_t* bo, float* inj, const float* w_norm, const uint16_t* w_inj, float eps, float* rs,

@@ -237,8 +237,8 @@ int main() {
         CHECK_STR(cards(pick("1,0", v, "split")), "1,0");
         CHECK_STR(cards(pick("", v)), "0");
     }
-    // Four mixed cards, one of them not Blackwell: all takes them all and refuses the one that cannot run.
-    {
+    // Four mixed cards, one of them Ampere (sm_86): accepted as main on sm_86 builds, as peer with PEER_AMPERE, rejected otherwise.
+    if constexpr (basalt::core::kCudaCC != 86) {
         const std::vector<GpuCard> v = {card(0, "RTX 5070 Ti", kOursMajor, kOursMinor, 896, 16), card(1, "RTX 3090", 8, 6, 936, 24),
                                         card(2, "RTX 5090", kOursMajor, kOursMinor, 1792, 32), card(3, "RTX 5060 Ti", kOursMajor, kOursMinor, 448, 16)};
 #if defined(BASALT_PEER_AMPERE)
@@ -261,6 +261,13 @@ int main() {
 #endif
         CHECK_STR(pick("1", v).error, "gpu 1: GPU 1 (RTX 3090) is sm_86; the main card must be " + kOurs);
         CHECK_STR(pick("1,0", v, "peer").error, "gpu 1,0: GPU 1 (RTX 3090) is sm_86; the main card must be " + kOurs);
+    } else {
+        const std::vector<GpuCard> v = {card(0, "RTX 3090", 8, 6, 936, 24), card(1, "RTX 2080 Ti", 7, 5, 616, 11),
+                                        card(2, "RTX 3090", 8, 6, 936, 24)};
+        CHECK_STR(pick("all", v, "peer").error, "gpu-mode peer: GPU 1 (RTX 2080 Ti) is sm_75; peer runs on sm_86 cards");
+        CHECK_STR(cards(pick("0,2", v, "peer")), "0,2");
+        CHECK_STR(cards(pick("0,2", v, "split")), "0,2");
+        CHECK_STR(pick("1", v).error, "gpu 1: GPU 1 (RTX 2080 Ti) is sm_75; the main card must be sm_86");
     }
     // An Ada (sm_89) card beside a build-native card: rejected on non-sm_89 builds (except peer with PEER_ADA), accepted on sm_89 builds
     if constexpr (basalt::core::kCudaCC != 89) {

@@ -12,6 +12,19 @@ Fork issues and pull requests: [KurrynDev13/Basalt-Ada](https://github.com/Kurry
   <a href="https://paypal.me/RhymnoOrioque"><img src="assets/donate/paypal.svg" height="44" alt="Donate on PayPal"></a>
 </p>
 
+## Standalone Ampere (`sm_86`) Branch
+
+This **`ampere-sm86`** branch adds experimental standalone NVIDIA Ampere (`sm_86`, e.g. RTX 3090 / 3080 / A6000) main-GPU support on top of [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada) (`v0.7.2-ada.6`). Thanks to **Sudoeste** for suggesting publishing standalone `sm_86` as its own branch!
+
+```sh
+git clone -b ampere-sm86 https://github.com/dunkman/Basalt-Ampere && cd Basalt-Ampere
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86 -DBASALT_MODELS=qwen4exp
+cmake --build build --target basalt basalt-bench basalt-probe basalt-vision
+```
+
+- **Tested on RTX 3090 (24 GB, `sm_86`):** `Qwen4-35B-A3B UD-IQ3_XXS` + DFlash 2 + `--vision dynamic` + 65K ctx fits 100% in VRAM (`21.9 GB`) at ~220 tok/s avg (~369 tok/s think, ~292 tok/s 4-way concurrent).
+- **Limitations:** Experimental community branch — currently supports `-DBASALT_MODELS=qwen4exp` only, and packs relying on hardware FP8 (`hc_fp8` / `fp8_a8_gemm`) require `sm_89+` (use standard GGUF-converted packs such as `UD-IQ3_XXS`, `UD-Q3_K_XL`, `UD-Q4_K_M`, or `Q8_0`). For mixed Ada/Blackwell + Ampere peer tiers, use upstream `-DPEER_AMPERE=ON` on `main`.
+
 ## What Basalt-Ada Adds Over Upstream
 
 - **Native `sm_89` CUDA kernels:** `hc_fused` `cp.async` fast paths, NVFP4/MXFP8/MMQ prefill, wide `Q8_0`/`Q6_K`/`Q5_K`/`Q4_K` decode, `Q6_K` AVX2 CPU offload, and `Q4_1`/`Q4_0` PLE table decode.
