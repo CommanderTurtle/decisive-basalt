@@ -12,18 +12,29 @@ Fork issues and pull requests: [KurrynDev13/Basalt-Ada](https://github.com/Kurry
   <a href="https://paypal.me/RhymnoOrioque"><img src="assets/donate/paypal.svg" height="44" alt="Donate on PayPal"></a>
 </p>
 
-## Standalone Ampere (`sm_86`) Branch
+## Basalt-Ampere (`sm_86`)
 
-This **`ampere-sm86`** branch adds experimental standalone NVIDIA Ampere (`sm_86`, e.g. RTX 3090 / 3080 / A6000) main-GPU support on top of [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada) (`v0.7.2-ada.6`). Thanks to **Sudoeste** for suggesting publishing standalone `sm_86` as its own branch!
+This fork (**`ampere-sm86`**, default branch) adds experimental standalone NVIDIA Ampere (`sm_86`, e.g. RTX 3090 / 3080 / A6000) main-GPU support on top of [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada) (`v0.7.2-ada.6`), with all 10 Basalt model families building cleanly under `-DBASALT_MODELS=all`. Thanks to **Sudoeste** for suggesting publishing standalone `sm_86` as its own fork!
 
 ```sh
-git clone -b ampere-sm86 https://github.com/dunkman/Basalt-Ampere && cd Basalt-Ampere
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86 -DBASALT_MODELS=qwen4exp
+git clone https://github.com/dunkman/Basalt-Ampere && cd Basalt-Ampere
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86 -DBASALT_MODELS=all
 cmake --build build --target basalt basalt-bench basalt-probe basalt-vision
 ```
 
-- **Tested on RTX 3090 (24 GB, `sm_86`):** `Qwen4-35B-A3B UD-IQ3_XXS` + DFlash 2 + `--vision dynamic` + 65K ctx fits 100% in VRAM (`21.9 GB`) at ~220 tok/s avg (~369 tok/s think, ~292 tok/s 4-way concurrent).
-- **Limitations:** Experimental community branch — currently supports `-DBASALT_MODELS=qwen4exp` only, and packs relying on hardware FP8 (`hc_fp8` / `fp8_a8_gemm`) require `sm_89+` (use standard GGUF-converted packs such as `UD-IQ3_XXS`, `UD-Q3_K_XL`, `UD-Q4_K_M`, or `Q8_0`). For mixed Ada/Blackwell + Ampere peer tiers, use upstream `-DPEER_AMPERE=ON` on `main`.
+### RTX 3090 (24 GB, `sm_86`) Benchmarks: `llama.cpp` vs. Basalt-Ampere
+
+Measured standalone on a single NVIDIA RTX 3090 (24 GB) running **Qwen4-35B-A3B** (65K context, `--vision dynamic` enabled on Basalt-Ampere; `llama.cpp` ran without mmproj loaded):
+
+| Model Quant | Engine | Decode Avg | Think Decode | Prefill (1K / 23K) | 4-Stream Conc. | Vision | VRAM / RAM |
+|---|---|---:|---:|---:|---:|---:|---|
+| **UD-IQ3_XXS** | `llama.cpp` (MTP n2) | 151.5 t/s | 171.3 t/s | 4,609 / 4,666 t/s | — | 40/50 | 20.4 GB VRAM |
+| **UD-IQ3_XXS** | **Basalt-Ampere (DFlash 2)** | **220.0 t/s (+45%)** | **369.1 t/s (2.15×)** | **5,726 / 6,112 t/s (+31%)** | **291.9 t/s** | **42/50** | **21.9 GB VRAM (100% VRAM)** |
+| **UD-Q3_K_XL** | `llama.cpp` (MTP n2) | 153.8 t/s | 189.0 t/s | 4,709 / 3,838 t/s | — | 39/50 | 22.4 GB VRAM |
+| **UD-Q3_K_XL** | **Basalt-Ampere (DFlash 2)** | **162.3 t/s (+6%)** | **253.8 t/s (+34%)** | **5,547 / 6,042 t/s (+57%)** | **235.5 t/s** | **42/50** | **23.6 GB VRAM + 0.9 GB RAM** |
+
+- **Peak coding throughput:** `UD-IQ3_XXS` reaches **301 t/s** on coding prompts with DFlash 2 while staying 100% resident in 24 GB VRAM alongside 65K context and dynamic vision.
+- **Limitations:** Experimental community fork — packs relying on hardware FP8 tensor cores (`hc_fp8`, `fp8_a8_gemm`, `prefill fp8`, or `mxfp8`) require Ada/Blackwell (`sm_89+`). Standard GGUF-converted packs (`UD-IQ3_XXS`, `UD-Q3_K_XL`, `UD-Q4_K_M`, `Q8_0`, etc.) and NVFP4 (`fp4_dense` / `moe_fp4` via FP16 MMA) are supported on `sm_86`. For mixed Ada/Blackwell + Ampere peer tiers, use `-DPEER_AMPERE=ON` (also upstream in `KurrynDev13/Basalt-Ada`). The `main` branch stays synced to upstream `KurrynDev13/Basalt-Ada`.
 
 ## What Basalt-Ada Adds Over Upstream
 
