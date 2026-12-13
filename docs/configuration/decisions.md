@@ -24,7 +24,7 @@ where the API lives; the server enables the native `--jev` capability itself.
 | Prompt cache | Shared prefixes use existing checkpoints, including recurrent state, indexer tails and PLE history. Their count remains bounded by `prompt-cache`; `0` works by recomputing prefixes. More checkpoints improve reuse at the existing RAM cost. |
 | Conversation cache | Follows the existing RAM/disk policy; chat conversations can be parked or evicted as with other requests. Enabling Jev reserves no extra conversation pool. |
 | Sampling and grammar | Chat settings remain unchanged. Decision rows use allowed-token probabilities, independently of chat temperature, top-k, penalties, relaxed drafting and output grammar. |
-| Vision | Chat vision stays configured as before. SystemOne questions may carry `images` when `vision` is on: the picture is encoded once per request, leads the prompt and stays inside the reused prefix; without `--vision` an image request is refused. `/v1/decision` contexts stay text. |
+| Vision | With `vision` on, SystemOne accepts SDK `assets` or the local `images` list. `/v1/decision` contexts stay text. |
 
 `jev` is a numeric decision lane limit, `0..8`, separate from `parallel`. `1` uses the solo target scorer with
 zero dedicated GPU KV storage. Higher values allow independent suffixes to advance together through native batch
@@ -71,8 +71,8 @@ Advanced settings are optional:
 Disconnects and deadlines remove queued callers; shared work stops when no unfinished caller still needs it.
 Native continuing waves check `STOP` between windows and drain the reply. An engine that fails to stop within ten seconds
 is ended so the next request starts a synchronized process. The same API key, Host and CORS rules protect these
-routes; replies carry `Cache-Control: no-store`. Each request body is limited to 4 MiB, applied to both encoded
-and decoded bytes. Decision routes accept a single `gzip`, `x-gzip`,
+routes; replies carry `Cache-Control: no-store`. Bodies are limited to 4 MiB (32 MiB with System One image opt-in),
+before and after decoding. Decision routes accept a single `gzip`, `x-gzip`,
 `deflate` or `zstd` Content-Encoding; other routes and response encodings are unchanged. Zstd windows are capped
 at 8 MiB. Separate text and domain limits apply below. No model requests or polling run while Jev is idle.
 
@@ -145,8 +145,30 @@ Oversized prompts receive HTTP 400 rather than truncation.
 
 `state`, instructions and criterion descriptions may be text, JSON objects, arrays or null. There are at most
 32 questions and 1 MiB of combined state/rubrics. Question IDs are response keys only: renaming an ID changes no
-model input. A single question's rubric precedes the changing state for prefix reuse; multiple questions share
-the state and carry isolated rubrics.
+model input. Questions share the state and carry isolated rubrics.
+
+For the [System One SDK](https://docs.typesafe.ai/images), point the client at this server and use
+`model: "jev-latest"` for a single served model. The reply names the actual model.
+Send `TypeSafe-Danger-Zone-Images: true` with `assets`. For multipart, the first part is the JSON
+`request` (`application/json`); each image part belongs to exactly one asset. For example:
+
+```json
+{
+  "model": "jev-latest",
+  "state": {"screen": "#frame"},
+  "assets": {"#frame": {"type": "image", "part": "screenshot"}},
+  "questions": {"button": {"type": "box", "instructions": "Locate the Save button"}}
+}
+```
+
+Or send JSON and replace `"part": "screenshot"` with `"format": "png", "data_base64": "..."` (bare base64).
+Use still PNG or JPEG, 280–1568 pixels per side, up to 16 MiB per file. Basalt allows eight assets and
+eight placements per question including the state; repeated uses count towards the 32 MiB expansion budget.
+References replace text inside values, never keys. An image in instructions or criteria belongs only to that
+question. Images in the state reach every question. A Box needs an image in its own input.
+
+Requests with `assets` or `jev-latest` return the SDK fields only: `model`, `answers` and `usage`.
+Use the local model name without `assets` for the extra diagnostics described below. Don't mix the two image forms.
 
 `images` (up to 8 sources, each a `data:` URL, an `http(s)` URL or a local file path, as chat accepts them) attaches
 a picture to the state. It is encoded once for the whole request, whatever the number of scored rows, placed
@@ -155,7 +177,7 @@ picture is inside the prefix every row and every later request reuses. Reuse is 
 the same text over a different image rebuilds its own prefill. A `box` question is asked of a picture and is
 refused without one; any `images` request without `--vision` is refused too.
 
-The response has `model`, `answers`, input/output usage, `execution` and `timings`; output tokens are zero.
+The local response has `model`, `answers`, input/output usage, `execution` and `timings`; output tokens are zero.
 Execution reports actual width and workspace, while timings separate target prefill and native scoring.
 Shared physical-group costs are accounted once, on the group's first row; caller elapsed time includes waiting.
 

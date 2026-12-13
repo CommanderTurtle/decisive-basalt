@@ -27,7 +27,9 @@ from serve.security import host_allowed, host_names_for, key_matches, origin_all
 from serve.service import LOG_FIRST_LINES, LOG_MAX_LINES, Service, _debug_req
 from serve.api.structured import anthropic_format, check_format
 from serve.util.text import stop_strings
+from serve.decision import assets
 from serve.decision.admission import DecisionError
+from serve.decision.transport import BodyError, decode
 
 
 BODY_MAX = 256 << 20                        # the most a JSON request body may hold (read into memory)
@@ -110,9 +112,8 @@ def make_handler(svc: Service):
                 if self.rfile.read(2) != b"\r\n":
                     raise BadBody(400, "malformed chunked request body")
 
-        def _body(self) -> bytes:
+        def _body(self, limit=BODY_MAX) -> bytes:
             """The request body, chunked or by Content-Length, at most BODY_MAX bytes."""
-            limit = (4 << 20) if self.path.split("?")[0].rstrip("/") in ("/decision", "/v1/decision", "/v1/systemone") else BODY_MAX
             if self._chunked():
                 return self._read_chunked(limit)
             try:
@@ -128,7 +129,7 @@ def make_handler(svc: Service):
 
         def _foreign_page(self) -> bool:
             """Without an API key, refuse a /v1 POST from another site's page: its Origin must be allowed (no Origin
-            is fine) and, with one, the body must be JSON."""
+            is fine) and, with one, require JSON or an opted-in System One upload."""
             origin = self.headers.get("Origin")
             if svc.api_key or not origin:
                 return False
@@ -140,6 +141,8 @@ def make_handler(svc: Service):
                                  f"web pages of {origin} may not use this server without an API key; start the server with --api-key KEY, "
                                  f"or add the page's host with --allowed-host (or its origin with --cors-origin)"}})
                 return True
+            if self.path.split("?")[0].rstrip("/") == "/v1/systemone" and assets.multipart(self.headers):
+                return False
             if not self.headers.get("Content-Type", "").startswith("application/json"):
                 self._json(415, {"error": {"message": "send application/json"}})
                 return True
@@ -203,6 +206,17 @@ def make_handler(svc: Service):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+            # An early rejection can race the client's upload. Send the error first, then allow one
+            # bounded read before closing so unread bytes don't reset the connection over the reply.
+            if (400 <= code < 500 and self.command == "POST" and self.close_connection and self.watch_done is None
+                    and (self._chunked() or self.headers.get("Content-Length", "0") != "0")):
+                try:
+                    self.connection.shutdown(socket.SHUT_WR)
+                    self.connection.settimeout(0.05)
+                    self.connection.recv(65536)
+                except OSError:
+                    pass
 
         def _authorized(self) -> bool:
             if not svc.api_key:
@@ -332,14 +346,15 @@ def make_handler(svc: Service):
                     self._json(503, {"error": {"type": "server_error", "message": str(e)}})
                 return
             try:
-                body = self._body()
                 if path in ("/decision", "/v1/decision", "/v1/systemone"):
-                    from serve.decision.transport import BodyError, decode
-                    try:
-                        body = decode(body, self.headers.get_all("Content-Encoding", []), 4 << 20)
-                    except BodyError as e:
-                        raise BadBody(e.status, str(e)) from e
-                req = json.loads(body or b"{}")
+                    limit = assets.BODY_MAX if path == "/v1/systemone" and assets.enabled(self.headers) else 4 << 20
+                    body = decode(self._body(limit), self.headers.get_all("Content-Encoding", []), limit)
+                else:
+                    body = self._body()
+                if path == "/v1/systemone":
+                    req, files = assets.request(body, self.headers)
+                else:
+                    req, files = json.loads(body or b"{}"), None
                 if not isinstance(req, dict):
                     raise ValueError("send a JSON object")
                 # ---- Jev: preserve auth, body, disconnect and error boundaries ----
@@ -347,12 +362,13 @@ def make_handler(svc: Service):
                     if svc.jev is None:
                         self._json(404, {"error": {"message": "not found"}})
                         return
-                    if req.get("model", svc.model) not in svc.served_names():
+                    latest = path == "/v1/systemone" and req.get("model") == "jev-latest"
+                    if not latest and req.get("model", svc.model) not in svc.served_names():
                         self._unknown_model(path, req.get("model"))
                         return
                     cancel = threading.Event()
                     self._watch_client(cancel)
-                    self._json(200, svc.jev.run(req, cancel, path == "/v1/systemone"))
+                    self._json(200, svc.jev.run(req, cancel, path == "/v1/systemone", files=files))
                     return
                 # ---- end Jev ----
                 if path.startswith("/v1/responses/"):        # nothing is stored
@@ -420,7 +436,7 @@ def make_handler(svc: Service):
                     self._json(500, responses_error_body(str(e), "server_error", code="server_error"))
                 else:
                     self._json(500, {"error": {"type": "server_error", "message": str(e)}})
-            except BadBody as e:
+            except (BadBody, BodyError) as e:
                 if path == "/v1/responses":
                     self._json(e.status, responses_error_body(str(e)))
                 else:

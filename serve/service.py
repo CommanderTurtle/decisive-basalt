@@ -714,7 +714,7 @@ class Service:
             return self.tok.encode(prompt, parse_special=True)
         return self.tok.encode(prompt, parse_special=True, plain=plain)
 
-    def vision_encode(self, images: list[str]) -> list[int]:
+    def vision_encode(self, images: list[str | bytes]) -> list[int]:
         """Encode image sources: one row count per image, the combined embeddings file left in
         self.embeddings.path for the engine request that follows (no images, no counts)."""
         if not images:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 
+from serve.decision.assets import IMAGES_MAX, Layout
 from serve.decision.schema import TEXT_MAX, dump, field, keys, require, text
 from serve.engine.errors import EngineError
 
@@ -12,7 +13,6 @@ EDGES = ("top", "bottom", "left", "right")
 BOX_STEP = 0.01
 AGGREGATES = ("mode", "mean", "median")
 BOX_AGGREGATE = "mode"
-IMAGES_MAX = 8
 
 
 def entry(value):
@@ -20,8 +20,8 @@ def entry(value):
     return value if isinstance(value, str) else dump(value)
 
 
-def parse(body):
-    keys(body, ("state", "questions", "model", "images"), "systemone")
+def parse(body, files=None):
+    keys(body, ("state", "questions", "model", "images", "assets"), "systemone")
     require("state" in body, "state is required")
     state = entry(body["state"])
     qs = body.get("questions")
@@ -34,7 +34,10 @@ def parse(body):
         text(body["model"], "model", False)
     fields, questions = [], []
     size = len(state.encode("utf-8"))
+    require(size <= TEXT_MAX, "state exceeds 1 MiB")
+    layout = Layout(body, files) if "assets" in body else None
     for name, q in qs.items():
+        text(name, "question name", False)
         keys(q, ("type", "instructions", "criteria"), "question")
         kind, criteria = q.get("type"), q.get("criteria")
         aggregate = None
@@ -57,7 +60,7 @@ def parse(body):
                 entry(desc)
             spec, edges = {"type": "integer", "minimum": 0, "maximum": len(criteria) - 1}, (None,)
         elif kind == "box":
-            require(bool(images), "box questions are asked of an image: send images")
+            require(images or layout, "box questions are asked of an image: send images")
             spec, aggregate = {"type": "number", "minimum": 0.0, "maximum": 1.0, "step": BOX_STEP}, BOX_AGGREGATE
             if criteria not in (None, {}):
                 keys(criteria, ("step", "aggregate"), "box criteria")
@@ -69,24 +72,35 @@ def parse(body):
             edges = EDGES
         else:
             raise ValueError("question type: choice, noul, score or box")
-        for edge in edges:
+        for i, edge in enumerate(edges):
             f = field(name if edge is None else f"{name}\u0000{edge}",
                       {**spec, "description": "Answer the isolated question."})
-            f.question = dump({"type": kind, "instructions": q.get("instructions"), "criteria": criteria}) \
-                if edge is None else dump(
-                    {"type": "box", "edge": edge, "instructions": q.get("instructions"),
-                     "grid": f"a normalized coordinate, 0 at the picture's top-left edge and 1 at its "
-                             f"bottom-right one, on a {spec['step']} grid"})
+            if edge is None:
+                f.question = dump({"type": kind, "instructions": q.get("instructions"), "criteria": criteria})
+            else:
+                grid = ("a normalized coordinate, 0 at the picture's top-left edge and 1 at its "
+                        f"bottom-right one, on a {spec['step']} grid")
+                f.question = dump({"type": "box", "edge": edge, "instructions": q.get("instructions"), "grid": grid})
             size += len(f.question.encode("utf-8"))
+            require(size <= TEXT_MAX, "state and questions: exceeds 1 MiB")
+            if layout:
+                if i == 0:
+                    parts = layout.question(kind, q.get("instructions"), criteria)
+                turn = parts
+                if edge is not None:
+                    turn += (',"edge":' + dump(edge) + ',"grid":' + dump(grid) + "}",)
+                layout.turns[f.name] = turn
             fields.append(f)
         questions.append((name, kind, criteria, edges, aggregate))
-    require(size <= TEXT_MAX, "state and questions: exceeds 1 MiB")
+    require(len({f.name for f in fields}) == len(fields), "overlapping question names")
+    if layout:
+        layout.check(size)
     instruction = ("Evaluate each isolated question against the state and its instructions and criteria. Return its "
                    "label, true/false or zero-based level as the JSON answer.")
     if any(kind == "box" for _, kind, _, _, _ in questions):
         instruction += " A coordinate answer names where the asked-for thing sits in the picture, 0 at its "\
                        "top-left and 1 at its bottom-right."
-    return instruction, fields, ["State:\n" + state], "tree", 255, True, questions, tuple(images)
+    return instruction, fields, ["State:\n" + state], "tree", 255, True, questions, layout or tuple(images)
 
 
 def edge_summary(values, ps, aggregate):
@@ -109,7 +123,7 @@ def edge_summary(values, ps, aggregate):
             "median": median, "confidence": max(0.0, 1 - spread / uniform)}
 
 
-def format_response(result, fields, questions, model):
+def format_response(result, fields, questions, model, *, sdk=False):
     answers, details = {}, result["results"][0]["fields"]
     at = 0
     for name, kind, criteria, edges, aggregate in questions:
@@ -123,7 +137,9 @@ def format_response(result, fields, questions, model):
                 raise EngineError("backend returned an invalid distribution")
             distributions.append(ps)
         if kind == "noul":
-            answers[name] = {"type": kind, "noul": distributions[0][0], "confidence": distributions[0][0]}
+            answers[name] = {"type": kind, "noul": distributions[0][0]}
+            if not sdk:
+                answers[name]["confidence"] = distributions[0][0]
             continue
         if kind == "box":
             # the four edges are scored on their own, so each pair is sorted: an answer never inverts the box
@@ -133,20 +149,22 @@ def format_response(result, fields, questions, model):
                     for edge, (a, b) in (("top", ("top", "bottom")), ("left", ("left", "right")))}
             box = {"top": pair["top"][0], "bottom": pair["top"][1],
                    "left": pair["left"][0], "right": pair["left"][1]}
-            answers[name] = {"type": kind, "aggregate": aggregate, "box": box,
-                             "confidence": min(s["confidence"] for s in summary.values()),
-                             "edges": {edge: {"probability": max(ps), "modal": summary[edge]["modal"],
-                                              "mean": summary[edge]["mean"], "median": summary[edge]["median"],
-                                              "moved": summary[edge]["value"] != box[edge]}
-                                       for edge, ps in zip(EDGES, distributions)}}
+            answers[name] = {"type": kind, "box": box, "confidence": min(s["confidence"] for s in summary.values())}
+            if not sdk:
+                answers[name]["aggregate"] = aggregate
+                answers[name]["edges"] = {
+                    edge: {"probability": max(ps), "modal": summary[edge]["modal"],
+                           "mean": summary[edge]["mean"], "median": summary[edge]["median"],
+                           "moved": summary[edge]["value"] != box[edge]}
+                    for edge, ps in zip(EDGES, distributions)}
             continue
         f, ps, winner = group[0], distributions[0], max(range(len(distributions[0])), key=distributions[0].__getitem__)
         n = len(ps)
         if kind == "score" and n > 1:
-            uniform = sum(abs(i - (n - 1) / 2) for i in range(n)) / n
+            uniform = (n * n // 4) / n
             confidence = max(0.0, 1 - sum(p * abs(i - winner) for i, p in enumerate(ps)) / uniform)
         else:
-            confidence = 1.0 if n == 1 else max(0.0, min(1.0, (max(ps) * n - 1) / (n - 1)))
+            confidence = 1.0 if n == 1 else max(0.0, min(1.0, (ps[winner] * n - 1) / (n - 1)))
         answer = {"type": kind, "confidence": confidence,
                   "probabilities": {str(i) if kind == "score" else v: p for i, (v, p) in enumerate(zip(f.values, ps))}}
         if kind == "score":
@@ -156,4 +174,4 @@ def format_response(result, fields, questions, model):
         answers[name] = answer
     return {"model": model, "answers": answers,
             "usage": {"input_tokens": result["usage"]["prompt_tokens"], "output_tokens": 0},
-            **{key: result[key] for key in ("execution", "timings") if key in result}}
+            **{key: result[key] for key in ("execution", "timings") if not sdk and key in result}}

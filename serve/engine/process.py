@@ -1370,24 +1370,34 @@ class ProcessEngine:
         from serve.decision.trie import common_size
         result = [None] * len(rows)
         pending = sorted(range(len(rows)), key=lambda i: rows[i][0])
-        lanes = min(int(self.info.get("jev_lanes", 1)), 8)
+        lanes = max(1, min(int(self.info.get("jev_lanes", 1)), 8))
         window = int(self.info.get("jev_window", 1))
         sequences = self.info.get("jev_sequence", 0)
         def publish(indices):
             if completed:
                 for i in indices:
                     completed(i, result[i])
-        while pending:
-            group = [pending.pop(0)]
-            prefix = len(rows[group[0]][0]) - 1
-            for index in pending[:]:
-                if len(group) >= lanes:
-                    break
-                trial = min(prefix, len(rows[index][0]) - 1, common_size(rows[group[0]][0], rows[index][0]))
-                if trial >= 0 and (sequences or trial > 0 and sum(len(rows[i][0]) - trial for i in group + [index]) <= window):
-                    group.append(index)
-                    pending.remove(index)
-                    prefix = trial
+
+        at = 0
+        while at < len(pending):
+            if sequences or lanes == 1:
+                group = pending[at:at + lanes]
+                at += len(group)
+                if len(group) > 1:
+                    # In sorted order the two endpoints determine the prefix for the entire wave.
+                    prefix = min(common_size(rows[group[0]][0], rows[group[-1]][0]),
+                                 min(len(rows[i][0]) for i in group) - 1)
+            else:
+                group = [pending.pop(0)]
+                prefix = len(rows[group[0]][0]) - 1
+                for index in pending[:]:
+                    if len(group) >= lanes:
+                        break
+                    trial = min(prefix, len(rows[index][0]) - 1, common_size(rows[group[0]][0], rows[index][0]))
+                    if trial > 0 and sum(len(rows[i][0]) - trial for i in group + [index]) <= window:
+                        group.append(index)
+                        pending.remove(index)
+                        prefix = trial
             if len(group) == 1:
                 i = group[0]
                 values, stats = self.score(*rows[i], control, embeddings=embeddings)
@@ -1402,7 +1412,7 @@ class ProcessEngine:
             if values is None:
                 middle = len(group) // 2
                 for subset in (group[:middle], group[middle:]):
-                    def retried(j, value):
+                    def retried(j, value, subset=subset, group=group, stats=stats):
                         i = subset[j]
                         result[i] = value
                         if i == group[0]:

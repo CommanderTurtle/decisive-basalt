@@ -23,6 +23,7 @@ class Job:
     def __init__(self, rows, control, embeddings=None):
         self.rows, self.control, self.embeddings = rows, control, embeddings
         self.values = [None] * len(rows)
+        self.remaining = len(rows)
         self.done = threading.Event()
         self.error = None
 
@@ -78,10 +79,12 @@ class Batches:
                             rows.append(row)
                             owners.append((job, i))
 
-                    def completed(index, value):
+                    def completed(index, value, owners=owners):
                         job, i = owners[index]
+                        if job.values[i] is None:
+                            job.remaining -= 1
                         job.values[i] = value
-                        if all(v is not None for v in job.values):
+                        if not job.remaining:
                             job.done.set()
 
                     engine = self.owner.svc.engine
@@ -94,7 +97,7 @@ class Batches:
                                 control.check()
                                 values, stats = engine.score(*row, control, embeddings=first.embeddings)
                                 completed(i, (values, dict(stats, batch_size=1, scored_windows=1, workspace_bytes=0)))
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001 - forward the worker's failure to every waiting caller
                 for job in jobs:
                     if not job.done.is_set():
                         job.error = error

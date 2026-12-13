@@ -96,7 +96,9 @@ class Vision:
         self._start()
 
     @staticmethod
-    def load(source: str) -> bytes:
+    def load(source: str | bytes) -> bytes:
+        if isinstance(source, bytes):
+            return source
         if source.startswith("data:"):
             return base64.b64decode(source.split(",", 1)[1])
         if source.startswith(("http://", "https://")):
@@ -161,7 +163,7 @@ class Vision:
         im.save(out, format="PNG")
         return out.getvalue()
 
-    def encode(self, sources: list[str]) -> tuple[Path, list[int]]:
+    def encode(self, sources: list[str | bytes]) -> tuple[Path, list[int]]:
         """Encode a request's images into one embeddings file; return it and each image's token count."""
         pins = []
         try:
@@ -189,10 +191,10 @@ class Vision:
         if key in self.cache:
             self.cache[key] = self.cache.pop(key)
 
-    def _encode_pinned(self, sources: list[str], pins: list[str]) -> list[tuple[Path, int, int]]:
+    def _encode_pinned(self, sources: list[str | bytes], pins: list[str]) -> list[tuple[Path, int, int]]:
         return [self._encode_one(src, pins) for src in sources]
 
-    def _encode_one(self, source: str, pins: list[str]) -> tuple[Path, int, int]:
+    def _encode_one(self, source: str | bytes, pins: list[str]) -> tuple[Path, int, int]:
         data = self.normalize(self.load(source))
         key = hashlib.sha256(data).hexdigest()[:32]
         with self.lock:
@@ -274,7 +276,7 @@ class EngineVision(Vision):
     def close(self):
         pass
 
-    def _encode_pinned(self, sources: list[str], pins: list[str]) -> list[tuple[Path, int, int]]:
+    def _encode_pinned(self, sources: list[str | bytes], pins: list[str]) -> list[tuple[Path, int, int]]:
         """Every image not cached yet goes to the engine in one ENC, so it borrows its slots once."""
         keys, datas = [], {}
         for src in sources:
