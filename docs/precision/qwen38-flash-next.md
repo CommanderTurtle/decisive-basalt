@@ -289,3 +289,5 @@ Quality gate (100 chunks, 400 W + 180 W, int8 KV, both flags together) and prose
 
 The flags' speed comes from fewer misses, so it grows with the share
 of experts outside VRAM, and so does the error. The bare defaults are not measured.
+
+See [Jev target scores](jev-target-scores.md) for the decision verifier’s precision and parity tests.

@@ -6,6 +6,7 @@
 #pragma once
 
 #include "basalt/core/checkpoint_regions.hpp"
+#include "basalt/core/decision_schedule.hpp"
 #include "basalt/core/window_clock.hpp"
 #include "basalt/core/decode_host_timing.hpp"
 #include "basalt/core/window_parts.hpp"
@@ -360,6 +361,15 @@ public:
     virtual Result row_logprobs(int row0, int n, const int32_t* picks, int top, float* out) { (void) row0; (void) n; (void) picks; (void) top; (void) out; return {Status::NotImplemented, "this model keeps no logits"}; }
     /// The logits of row `row` of the last decoded window (n_vocab floats).
     virtual Result copy_logits(int row, float* out) { (void) row; (void) out; return {Status::NotImplemented, "this model keeps no logits"}; }
+    /// Exact candidate scoring over this resident session (zero: unsupported). A wave may decline so the
+    /// client scores its branches separately; neither declining nor scoring a wave consumes the prefix.
+    virtual int decision_window() const { return 0; }
+    virtual bool decision_branches() const { return false; }
+    virtual void decision_read(bool) {}
+    virtual void decision_release() {}
+    virtual Result decision_wave(std::vector<core::ScoreBranch>&, int64_t, uint64_t, uint64_t&, const std::function<bool()>&) {
+        return {Status::NotImplemented, "this session has no branch verifier"};
+    }
     /// low: the VRAM the session can give back goes back to the driver; else it is taken again. The slots it holds now,
     /// left at -1 by a session with no cache to lend (it answers ok and SLEEP goes on to the driver). Without this the
     /// model cannot sleep.

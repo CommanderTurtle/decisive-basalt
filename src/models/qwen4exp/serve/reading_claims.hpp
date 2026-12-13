@@ -32,6 +32,10 @@ public:
         std::lock_guard<std::mutex> g(mu_);
         return set_.empty();
     }
+    bool contains(int slot) {
+        std::lock_guard<std::mutex> g(mu_);
+        return set_.count(slot) != 0;
+    }
     // The serving round's reclaim, ordered against a read's claim: `take` runs under the claim's lock only while no
     // read is open, so a read's claim either lands before this (and `take` sees it, returning false) or after (and
     // finds what `take` collected already gone).  Returns false when a read was open - the round must wait; the

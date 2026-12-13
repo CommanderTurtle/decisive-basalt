@@ -156,6 +156,7 @@ class Engine;
 class Engine final : private Context {
 public:
     explicit Engine(Context& context) : Context(context) {}
+    bool decision_read_ = false;   // the exclusive prompt read prepares only target state
     ~Engine();
     /// The draft-length rule's bins: those of the drafter the pack carries (the block drafter in place of the MTP).
     basalt::core::DraftCumTable draft_table() const {

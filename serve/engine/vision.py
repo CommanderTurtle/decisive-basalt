@@ -358,8 +358,8 @@ class Vision:
         raw_keys = getattr(self, "raw_keys", None)
         cache = getattr(self, "cache", None)
         for source in sources:
-            if not isinstance(source, str) or source not in seen:
-                raw = load_image(source, allowed)
+            if not isinstance(source, (str, bytes)) or source not in seen:
+                raw = source if isinstance(source, bytes) else load_image(source, allowed)
                 hit = False
                 rkey = None
                 if lock is not None and raw_keys is not None and cache is not None:

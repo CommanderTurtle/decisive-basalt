@@ -5,6 +5,7 @@ name = "basalt"
 version = "0"            # never published: the release version is in CMakeLists.txt
 requires-python = ">=3.12"
 dependencies = [
+    "backports.zstd==1.8.1; python_version < '3.14'",
     "numpy==2.5.3",
     "jinja2==3.1.6",
     "markupsafe==3.0.3",

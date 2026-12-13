@@ -126,6 +126,16 @@ std::optional<int> store_flag(const model::FlagRow& row, const model::FlagValue&
     case Flag::ppl_out: o.ppl_out = text; break;
     case Flag::vram_reserve_mib: o.vram_reserve_mib = (int) v.number; o.vram_reserve_given = true; break;
     case Flag::max_running: o.max_running = (int) v.number; break;   // a model of one slot has no slot flags: the table leaves it out
+    case Flag::jev: {
+        const std::string lanes = args.next(row.name);
+        const auto end = lanes.data() + lanes.size();
+        const auto parsed = std::from_chars(lanes.data(), end, o.jev);
+        if (parsed.ec != std::errc{} || parsed.ptr != end || o.jev < 0 || o.jev > 8) {
+            basalt::log::error("basalt", "--jev: 0..8 decision lanes");
+            return 2;
+        }
+        break;
+    }
     case Flag::grammar: o.grammar = text == "on"; break;
     case Flag::script_filter:
         o.script_filter = text == "auto" ? CommonOptions::ScriptFilter::auto_mode

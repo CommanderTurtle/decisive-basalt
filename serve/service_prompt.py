@@ -152,9 +152,7 @@ class ServicePrompt:
         try:
             return self._prepare(messages, tools, kwargs, max_new, force, image_access or self.image_sources)
         except BaseException:
-            if self.embeddings.path:
-                Path(self.embeddings.path).unlink(missing_ok=True)
-                self.embeddings.path = None
+            self.drop_embeddings(self.embeddings.path)
             raise
 
     def _prepare_text(self, messages, tools, kwargs, max_new, force):
@@ -204,10 +202,24 @@ class ServicePrompt:
         if force and kwargs.get("enable_thinking", True) is False:
             ids = ids + self.tok.encode(self.dialect.nothink_lead + force, parse_special=True)
         if images:
-            ids = self._expand_images(ids, [r for r in results if isinstance(r, int)])
+            ids = self.expand_image_pads(ids, [r for r in results if isinstance(r, int)])
         return self._fit(ids, kwargs, max_new)
 
-    def _expand_images(self, ids: list[int], counts: list[int]) -> list[int]:
+    def vision_encode(self, sources: list[str | bytes], image_access=None) -> list[int]:
+        """Encode a decision's images once using the same policy and media budget as chat."""
+        if not sources:
+            return []
+        self._check_images((), sources)
+        media = [{"type": "image", "source": source} for source in sources]
+        return self._encode_media(media, sources, (), image_access or self.image_sources)
+
+    def drop_embeddings(self, path) -> None:
+        if path:
+            Path(path).unlink(missing_ok=True)
+            if getattr(self.embeddings, "path", None) == path:
+                self.embeddings.path = None
+
+    def expand_image_pads(self, ids: list[int], counts: list[int]) -> list[int]:
         """Each image's pad expanded to one per image token; a pad not after <|vision_start|> is message text."""
         pad = self.tok.encode(self.dialect.image_pad, parse_special=True)[0]
         start = self.tok.encode(self.dialect.image_start, parse_special=True)[0] if self.dialect.image_start else None

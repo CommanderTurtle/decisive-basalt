@@ -251,7 +251,7 @@ bool Verifier::run_slot_segs_one(const int* rows, const int* lens, int S, const 
     // the sampling is queued behind the window's graph before the host waits for it: the picks' launches overlap the graph's
     // tail instead of following its wait (the stream orders them; a window that fails is discarded whole, its picks with it)
     const bool tail_sample = le_ >= g.n_layers;
-    if (tail_sample && !sample_rows(R, err, false)) return false;
+    if (tail_sample && !score_prefill_ && !sample_rows(R, err, false)) return false;
     progress_at("verify batch: waiting for the GPU to finish the window", R);
     const cudaError_t se = cudaStreamSynchronize(cs_);
     ms_stage_run += ms_since(run0);
@@ -265,7 +265,7 @@ bool Verifier::run_slot_segs_one(const int* rows, const int* lens, int S, const 
     if (!ar_plan_intact(err)) return false;
     if (prof_on_) collect_profile();
     ++windows;
-    if (le_ >= g.n_layers) {
+    if (le_ >= g.n_layers && !score_prefill_) {
         for (int t = 0; t < R; ++t) out[t] = ((volatile int32_t*) h_out_)[t];
         if (phase_.enabled) phase_.observe(reinterpret_cast<const int32_t*>(out), R);
         progress_at("decode");
@@ -327,7 +327,8 @@ bool Verifier::commit_slots_begin(const int* n_keep, std::string& err) {
                 sx.ple_prev[1] = last_tokens_[r0 + j];
             }
         }
-    commit_next_keep_.assign(n_keep != nullptr ? n_keep : nullptr, n_keep != nullptr ? n_keep + last_nseg_ : nullptr);
+    if (n_keep != nullptr) commit_next_keep_.assign(n_keep, n_keep + last_nseg_);
+    else commit_next_keep_.clear();
     return true;
 }
 

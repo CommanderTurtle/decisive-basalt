@@ -96,7 +96,8 @@ class ConfigSchema(unittest.TestCase):
             scope = flag.get("scope", "server")
             if flag.get("hidden") or scope == "command-line":
                 continue
-            yield key, {"server": ["server"], "entry": ["engine", "entry"], "model-entry": ["entry"]}[scope], VALUES
+            yield key, {"server": ["server"], "entry": ["engine", "entry"], "model-entry": ["entry"],
+                        "server-entry": ["server", "entry"]}[scope], VALUES
         for key, entry in table["engine"].items():
             if key in table["server"] or key == "help" or flag_table.facts(entry).get("command"):
                 continue

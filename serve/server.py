@@ -395,6 +395,10 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
         if a.grammar and not has_grammar:
             print(tagged("warning", "grammar is on but this engine has no --grammar; requests go without one"), flush=True)
         gwords = grammar_words(known)
+        if a.jev:
+            if known is None or "--jev" not in known:
+                raise ModelError("--jev requires rebuilding the Basalt binary with this checkout")
+            gwords += ["--jev", str(a.jev)]
         if not more_samplers and more_samplers_on(sampling_defaults):
             raise ModelError("--more-samplers is off: a default that sets " + ", ".join(more_samplers_on(sampling_defaults))
                              + " needs --more-samplers on")
@@ -443,6 +447,11 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
                   video_max_tokens=a.video_max_tokens or dialect.video_max_tokens or VIDEO_MAX_TOKENS,
                   more_samplers=more_samplers, gbnf_grammar=gbnf_grammar)
     svc.logs = logs
+    # ---- Jev: construct no decision gate or service when disabled ----
+    if a.jev:
+        from serve.decision.engine import Decisions
+        svc.jev = Decisions(svc, a.jev_max_pending, a.jev_timeout, a.jev_max_nodes, a.jev_tree_max)
+    # ---- end Jev ----
     svc.idle_unload_s = a.idle_unload or 0
     svc.idle_sleep_s = a.idle_sleep or 0
     svc.min_free_vram_mib = a.min_free_vram_mib or 0
@@ -567,6 +576,15 @@ def main() -> int:
     a = settings[0][0]                                  # the options every model shares read the same in each
     multi = len(settings) > 1
     service.DEBUG, engine_process.REQUEST_LINES = a.debug, a.request_lines
+    # ---- Jev: reject unusable settings before loading weights ----
+    for model, *_ in settings:
+        for name, lo, hi in (("jev", 0, 8), ("jev_max_pending", 0, 256), ("jev_timeout", 1, 3600),
+                             ("jev_max_nodes", 1, 65536), ("jev_tree_max", 1, 255)):
+            if not lo <= getattr(model, name) <= hi:
+                fail(f"--{name.replace('_', '-')}: expected {lo}..{hi}")
+        if model.jev and model.mock_engine:
+            fail("--jev requires the native target-head scorer")
+    # ---- end Jev ----
     logs = LogBuffer()                                  # this process's and the engine's output
     sys.stdout, sys.stderr = (TeeStream(ColorStream.wrap(sys.stdout), logs, "srv"),
                               TeeStream(ColorStream.wrap(sys.stderr), logs, "srv"))

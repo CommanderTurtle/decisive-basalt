@@ -20,7 +20,7 @@
 #                     (min_models: on these models only)
 #            models   the models that take the flag (none named: every model); except: every model but these
 #            error    the text of a refused value ({value}: what was typed); area: the log tag it is written under
-#            scope    server: where the config file takes the key: server (default), entry, model-entry, command-line
+#            scope    server: where the config file takes the key: server (default), entry, model-entry, server-entry, command-line
 #            forward  the value goes on to the engine flag (or server option) of the same name
 #            label    the name the server's start line shows the engine flag under
 #            command  read by `basalt` before any model is opened
@@ -202,6 +202,8 @@ vram-elastic.doc = {type = "switch", default = "off", text = "Flash-Next only. H
 vram-segment-mib.flag = {value = "N", type = "i64", default = 512, models = ["qwen4exp"]}
 vram-segment-mib.help_in = "vram-elastic"
 vram-segment-mib.doc = {type = "MiB, at least 64", default = "512", text = "Flash-Next only. Segment size for `vram-elastic`."}
+jev.flag = {value = "N", type = "custom", models = ["qwen4exp"]}
+jev.help = "--serve: decision lane limit, 0..8 (default 0: off), independent of chat slots"
 max-running.flag = {value = "N", type = "int", min = 0, default = 0, except = ["ernie55", "glm5next"]}
 max-running.help = "--serve: the most requests that run at once (default 1; vLLM's max_num_seqs;\n1 is the same as leaving it out).\nThe slots come from the model's KV pool, made beside one conversation of the\nwhole --max-context, and the batch windows are sized for N: more costs more\nmemory at start. A model of one slot takes no slot flag"
 prompt-cache-every.flag = {value = "N", type = "i64", min = 0, default = 16384, models = ["qwen4exp"]}
@@ -453,6 +455,21 @@ engine-bin.flag = {scope = "command-line", hidden = true}
 alias.flag = {scope = "model-entry"}
 alias.help = "the model name the API reports (default: the name stored in the model file)"
 alias.doc = {type = "string", default = "name in the file", text = "The model name the API reports."}
+jev.flag = {value = "N", type = "int", default = 0, scope = "server-entry"}
+jev.help = "decision lane limit, 0..8 (default 0: off), independent of chat slots"
+jev.doc = {type = "0..8", default = "0", text = "Enable [Jev decisions](decisions.md) with this many lanes on Qwen4Exp. Zero disables scoring."}
+jev-max-pending.flag = {value = "N", type = "int", default = 16}
+jev-max-pending.help = "waiting decisions, 0..256"
+jev-max-pending.doc = {type = "0..256", default = "16", text = "Waiting decisions beside the active caller."}
+jev-timeout.flag = {value = "SECONDS", type = "int", default = 300}
+jev-timeout.help = "decision deadline, 1..3600 seconds"
+jev-timeout.doc = {type = "seconds", default = "300", text = "Decision queue and scoring deadline."}
+jev-max-nodes.flag = {value = "N", type = "int", default = 8192}
+jev-max-nodes.help = "decision trie budget, 1..65536 nodes"
+jev-max-nodes.doc = {type = "1..65536", default = "8192", text = "Divergent nodes per request."}
+jev-tree-max.flag = {value = "N", type = "int", default = 128}
+jev-tree-max.help = "automatic exhaustive domain limit, 1..255"
+jev-tree-max.doc = {type = "1..255", default = "128", text = "Largest domain scored exhaustively in auto mode."}
 max-running.flag = {value = "N", type = "running-count", max = 64, scope = "entry"}
 max-running.help = "the most requests that run at once, 1..{max} (default 1); the rest queue and are admitted as the pool has room, beside one conversation of the whole --max-context that the pool always holds. The batch windows are sized for N at start, so more costs more memory. With --kv-pool full: the slots, each with the whole context's cache held from start. A model of one slot refuses it"
 max-running.doc = {type = "1..64", default = "1", text = "The most requests that run at once, vLLM's `max_num_seqs` (running.md). 1 given is the same as leaving it out, on every model. The batch windows and the slots' shared buffers are sized for it at start, so more slots reserve more memory. Slots come from the model's KV pool, made beside one conversation of the whole `max-context`, on one card or several: a card that cannot hold them all beside it gets fewer (the start log says how many), never a smaller context. GLM and ERNIE run one slot and refuse it."}

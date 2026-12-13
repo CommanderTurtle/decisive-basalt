@@ -188,6 +188,15 @@ bool Verifier::row_logprobs(int t0, int n, const int32_t* picks, int top, float*
                cudaSuccess && cudaStreamSynchronize(cs_) == cudaSuccess;
 }
 
+bool Verifier::copy_score_logits(int t, float* host, std::string& err) {
+    if (next_) return next_->copy_score_logits(t, host, err);
+    const OnDevice on_device(device_);
+    if (t >= 0 && t < last_t_ && host && exact_head_rows(last_t_, err) &&
+        cudaStreamSynchronize(cs_) == cudaSuccess && copy_logits(t, host)) return true;
+    if (err.empty()) err = "verify: exact target logits unavailable";
+    return false;
+}
+
 bool Verifier::copy_logits(int t, float* host) const {
     if (next_ != nullptr) return next_->copy_logits(t, host);   // a layer split: the head is on the last stage
     if (head_logits_ == nullptr || host == nullptr || t < 0 || n_vocab_ <= 0) return false;

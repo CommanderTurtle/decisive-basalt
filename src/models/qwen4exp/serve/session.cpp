@@ -218,7 +218,7 @@ Result Session::decode_kept(basalt::model::ModelSession* const* sessions, const 
                 basalt::log::raw("LH %d %lld %016llx\n", s.b_, (long long) (s.pos0_ + e), (unsigned long long) rt.row_hash(kc, s.r0_ + e));
     }
     std::string err;
-    if (rt.df_on) {   // the block drafter's context takes every window's kept rows, all slots in one pass
+    if (rt.df_on && !rt.decision_read_) {   // the block drafter's context takes every window's kept rows, all slots in one pass
         int sb[basalt::kernels::kVerifyMaxT], r0[basalt::kernels::kVerifyMaxT], nn[basalt::kernels::kVerifyMaxT];
         int64_t p0[basalt::kernels::kVerifyMaxT];
         for (int i = 0; i < n; ++i) {
@@ -227,7 +227,7 @@ Result Session::decode_kept(basalt::model::ModelSession* const* sessions, const 
         }
         if (!rt.dflash2.commit_window(sb, r0, nn, p0, n, ch.v0->stream(), err)) return {Status::Error, err};
     }
-    if (rt.dm_on) {   // the DMTP drafter's context: the same rows, all slots in one pass
+    if (rt.dm_on && !rt.decision_read_) {   // the DMTP drafter's context: the same rows, all slots in one pass
         int sb[basalt::kernels::kVerifyMaxT], r0[basalt::kernels::kVerifyMaxT], nn[basalt::kernels::kVerifyMaxT];
         int64_t p0[basalt::kernels::kVerifyMaxT];
         for (int i = 0; i < n; ++i) {
@@ -237,7 +237,7 @@ Result Session::decode_kept(basalt::model::ModelSession* const* sessions, const 
         if (!rt.dmtp.commit_window(sb, r0, nn, p0, n, ch.v0->stream(), err)) return {Status::Error, err};
     }
     const Clock::time_point c0 = Clock::now();
-    if (rt.batch_spec) {
+    if (rt.batch_spec && !rt.decision_read_) {
         if (!ch.v0->commit_slots_begin(nk, err)) return {Status::Error, err};
         ch.commit_open = true;
     } else if (!ch.v0->commit_slots(nk, err)) {
@@ -487,6 +487,11 @@ Result Session::row_logprobs(int row0, int n, const int32_t* picks, int top, flo
 }
 
 Result Session::copy_logits(int row, float* out) {
+    if (e_.decision_read_) {
+        std::string why;
+        const int t = solo_now() ? row : r0_ + row;
+        return e_.ver.copy_score_logits(t, out, why) ? Result{} : Result{Status::Error, why};
+    }
     if (solo_now()) return e_.ver.copy_logits(row, out) ? Result{} : Result{Status::Error, "qwen4exp: the logits read failed"};
     if (row < 0 || row >= rows_ || !(*e_.chain(chain_).v0).copy_logits(r0_ + row, out)) return {Status::Error, "qwen4exp: the logits read failed"};
     return {};

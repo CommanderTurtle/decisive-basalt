@@ -42,8 +42,8 @@ class Up(unittest.TestCase):
         self.router = Router([], shared=Shared(None), registry=self.registry)
         self.httpd = handler.serve(self.router, port=0)
         self.port = self.httpd.server_address[1]
-        self.addCleanup(self.httpd.shutdown)
         self.addCleanup(self.httpd.server_close)
+        self.addCleanup(self.httpd.shutdown)
 
     def call(self, method, path, body=None):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
@@ -201,7 +201,7 @@ class BackgroundChecks(unittest.TestCase):
     def test_missing_template_is_reported_only_when_the_fallback_is_used(self):
         from serve.models.qwen4 import QWEN4_PROTOCOL
         a = self.a(mock_engine=True, script=["hello"], max_running=0, sampling_launch={}, more_samplers="off",
-                   gbnf_grammar="off", fit_max_tokens=False, grammar=False, video_max_tokens=None, idle_unload=0)
+                   gbnf_grammar="off", fit_max_tokens=False, grammar=False, video_max_tokens=None, idle_unload=0, jev=0)
         for arch, files, protocol, reported in (("qwen4exp", {}, None, True),
                                                 ("qwen4exp", {"chat_template.jinja": b"custom"}, None, False),
                                                 ("qwen4exp", {}, QWEN4_PROTOCOL, False),

@@ -6,6 +6,8 @@
 // solo parity per slot) and a microbench line per kernel (one segment call vs one call per segment).
 //   qsa_seg_parity [iters]
 #include "basalt/models/qwen4exp/kernels/native_qsa_indexer.hpp"
+#include "basalt/models/qwen4exp/kernels/native_qsa.hpp"
+#include "basalt/models/qwen4exp/kernels/native_rope.hpp"
 #include "basalt/models/qwen4exp/kernels/qsa.hpp"
 #include "basalt/models/qwen4exp/kernels/kv_q4.hpp"
 #include "basalt/models/qwen4exp/kernels/qsa_dec_attn.hpp"
@@ -278,7 +280,23 @@ int main(int argc, char** argv) {
     // mode 6: the solo NVFP4 store on that slot's own pools; the merge un-turns and gates when rotate_out is set
     auto solo_kv = [&](const Window& w, int j, int l, int mode) {
         Slot& x = A[l][w.slot[j]];
-        if (mode == 0) return;
+        if (mode == 0) {
+            const int f = w.first[j], n = w.len[j];
+            float* kc = O[0].kcur + (size_t) f * NKV * HD;
+            k::native_qsa_rms_norm_weighted(kc, knorm, kc, HD, n * NKV, 1e-6f, cs);
+            k::native_rope_apply(kc, kc, n * NKV, HD, S_.n_rot, sc, pos_k + f * NKV, cs);
+            ck(cudaMemcpyAsync(x.snap, x.tail, TS * sizeof(float), cudaMemcpyDeviceToDevice, cs), "tail snapshot");
+            const k::QsaIndexerBuffers ib{x.tail, x.dead, x.pooled, ID, x.bpos};
+            for (int t = 0; t < n; ++t) {
+                const int r = f + t;
+                const int32_t* step = steps + r * k::kStepCount;
+                k::kv_append_step(x.kp, x.vp, x.table, step, kc + (size_t) t * NKV * HD,
+                                  vcur + (size_t) r * NKV * HD, S_, cs);
+                k::native_qsa_indexer_append(raw + (size_t) r * ID, step + k::kStepPos, 0, iknorm,
+                                             1e-6f, ib, S_, MAX_CELLS, sc, cs, pos_k + r * NKV);
+            }
+            return;
+        }
         k::QsaDecKvPost a = kv_args(O[0], true, w.first[j]);
         if (mode == 6) { a.k_q4 = x.k4; a.v_q4 = x.v4; a.kv_fp4 = true; }
         else { a.k_q = x.kq; a.v_q = x.vq; a.k_scale = x.ks; a.v_scale = x.vs; }
@@ -308,7 +326,6 @@ int main(int argc, char** argv) {
     // mode 6: int8 = false, and the layer's uploaded table entries carry each slot's k_q4/v_q4/kv_fp4 (the mode loop
     // re-uploads d_slots with them before the packed runs)
     auto seg_kv = [&](const Window& w, int l, int mode) {
-        if (mode == 0) return;
         const int Rb = w.Rb > w.R ? w.Rb : w.R;
         k::qsa_dec_kv_post_seg(kv_args(O[1], true, 0), seg_table(w, l), Rb, S_, sc, /*int8=*/mode == 1, cs);
     };
@@ -358,6 +375,8 @@ int main(int argc, char** argv) {
                     cmp("v4", bad(a.v4, b.v4, ROWS * Q4B), tot);
                 }
                 if (!big) continue;
+                cmp("fp16 k", bad(a.kp, b.kp, ROWS * HD), tot);
+                cmp("fp16 v", bad(a.vp, b.vp, ROWS * HD), tot);
                 cmp("k codes", bad(a.kq, b.kq, ROWS * HD), tot);
                 cmp("v codes", bad(a.vq, b.vq, ROWS * HD), tot);
                 cmp("k scales", bad(a.ks, b.ks, ROWS * HD / 64), tot);
@@ -371,7 +390,7 @@ int main(int argc, char** argv) {
 
     // ---- parity: windows of random segments
     auto parity = [&](const char* label, int nseg, const std::vector<int>& start, int windows, int mode,
-                      int max_rows, int pad_to = 0) {
+                      int max_rows, int pad_to = 0, int first_len = 0) {
         size_t tot = 0;
         std::vector<int> pos0(NSLOT, 0);
         for (int i = 0; i < NSLOT; ++i) pos0[i] = start[i % start.size()];
@@ -387,7 +406,7 @@ int main(int argc, char** argv) {
                 const int room = max_rows - R - (nseg - 1 - j);
                 w.slot[j] = order[j];
                 w.first[j] = R;
-                w.len[j] = 1 + (int) (rng() % std::min(8, room));
+                w.len[j] = wi == 0 && first_len ? first_len : 1 + (int) (rng() % std::min(8, room));
                 R += w.len[j];
             }
             w.R = R;
@@ -411,15 +430,34 @@ int main(int argc, char** argv) {
                 // every mode gates in the merge (the rotated pools un-turn first), so gated and the q8_1 rows are written
                 cmp("gated", bad(O[0].gated, O[1].gated, (size_t) R * NH * HD), d);
                 cmp("q8_1 rows", bad(O[0].xq, O[1].xq, (size_t) R * q8row), d);
+                if (mode == 0) {
+                    const auto hc = down(O[0].kcur, (size_t) R * NKV * HD);
+                    const auto hv = down(vcur, (size_t) R * NKV * HD);
+                    size_t wrong = 0;
+                    for (int j = 0; j < w.S; ++j) {
+                        const Slot& x = B[l][w.slot[j]];
+                        const auto table = down(x.table, PAGES);
+                        for (int t = 0; t < w.len[j]; ++t) {
+                            const int p = pos0[w.slot[j]] + t, page = table[p / P];
+                            if (page < 0) continue;
+                            for (int h = 0; h < NKV; ++h) {
+                                const size_t at = (((size_t) page * NKV + h) * P + p % P) * HD;
+                                const auto keys = down(x.kp + at, HD), vals = down(x.vp + at, HD);
+                                const size_t src = ((size_t) (w.first[j] + t) * NKV + h) * HD;
+                                for (int c = 0; c < HD; ++c)
+                                    wrong += (keys[c] != f16(hc[src + c])) + (vals[c] != f16(hv[src + c]));
+                            }
+                        }
+                    }
+                    cmp("fp16 CPU append", wrong, d);
+                }
                 if (d) std::printf("  window %d layer %d (S %d, R %d)\n", wi, l, w.S, R);
                 tot += d;
             }
-            if (mode) {   // the packed modes append into their pools too: compare the pools after the commit
-                // commit the window's kept rows on a restored tail, then advance
-                for (int j = 0; j < w.S; ++j) commit_solo(w, j);
-                commit_seg(w);
-                ck(cudaStreamSynchronize(cs), "sync");
-            }
+            // commit the window's kept rows on a restored tail, then advance
+            for (int j = 0; j < w.S; ++j) commit_solo(w, j);
+            commit_seg(w);
+            ck(cudaStreamSynchronize(cs), "sync");
             cmp_state(tot, false, mode);
             for (int j = 0; j < w.S; ++j) {
                 pos0[w.slot[j]] += w.len[j];
@@ -461,6 +499,7 @@ int main(int argc, char** argv) {
         for (const Slot& x : B[l]) h.push_back(seg_slot(x));
         up(d_slots[l], h);
     }
+    parity("two, crossing partial pages", 2, {P - 1}, 1, 0, 4, 0, 2);
 
     // ---- seg_store_nvfp4: a batch window's rows land in their own slot's NVFP4 pools, the solo kernel's bytes
     // Two layer-0 slots (fresh clones, so the shared A/B state the microbench reuses stays untouched) with distinct
@@ -573,6 +612,10 @@ int main(int argc, char** argv) {
             cudaEventElapsedTime(&ms, e0, e1);
             return 1e3 * ms / iters;
         };
+        const double fp_s = time([&] { for (int j = 0; j < nseg; ++j) solo_kv(w, j, 0, 0); });
+        const double fp_g = time([&] { seg_kv(w, 0, 0); });
+        std::printf("S %d FP16 kv_post %.1f -> %.1f us; append %.2f GB/s\n", nseg, fp_s, fp_g,
+                    (double) R * NKV * HD * 4 / (fp_g * 1e3));
         const double kv_s = time([&] { for (int j = 0; j < nseg; ++j) solo_kv(w, j, 0, 1); });
         const double kv_g = time([&] { seg_kv(w, 0, 1); });
         const double sc_s = time([&] {

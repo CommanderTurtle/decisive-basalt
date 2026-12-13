@@ -5,7 +5,6 @@ import collections
 import contextlib
 import threading
 import time
-from pathlib import Path
 from typing import Iterator
 
 from serve.engine.errors import EngineDied, EngineError, EngineSilent
@@ -19,6 +18,10 @@ class ServiceRaw:
 
 
     def run_raw(self, text, max_new, sampling, cancel, session=None, live=None) -> Iterator[tuple[str, object]]:
+        with self._generation_turn(cancel):
+            yield from self._run_raw(text, max_new, sampling, cancel, session, live)
+
+    def _run_raw(self, text, max_new, sampling, cancel, session=None, live=None) -> Iterator[tuple[str, object]]:
         """The raw-completion path (/v1/completions, /api/v1/generate): `text` is the model's prompt as sent -
         no template, no thinking, no tool parsing; what the model writes is what the client gets.  Yields
         ("piece", str) per decoded piece, ("ping", None) as heartbeat, ("done", {...}) last (finish,
@@ -262,8 +265,7 @@ class ServiceRaw:
                                 self.status.update(busy=False)
                                 self.status.pop("tail", None)
         finally:
-            if emb:
-                Path(emb).unlink(missing_ok=True)
+            self.drop_embeddings(emb)
         if stops is not None and stops.hit is None and stops.held:
             yield "piece", stops.flush()                # the held tail was not a stop string
         done = {"finish": finish, "completion_tokens": n, "reused": (timings or {}).get("cache_n", 0),

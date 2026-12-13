@@ -24,6 +24,9 @@ static_assert((uint64_t) model::flag_default::ram_reserve_mib << 20 == basalt::p
 /// The flags every model takes.
 struct CommonOptions {
     virtual ~CommonOptions() = default;
+    // ---- Jev: opt-in resident-model scoring ----
+    int jev = 0;                ///< --jev: N decision lanes scored over one resident prefix (0 = off)
+    // ---- end Jev ----
     std::string model;                ///< --model: the .basalt file every loader reads from
     std::vector<int64_t> tokens;      // the prompt, PRE-TOKENIZED
     int64_t max_new = model::flag_default::max_new;

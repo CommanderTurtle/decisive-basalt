@@ -7,6 +7,7 @@
 #include "decode_gaps.hpp"
 #include "basalt/core/checkpoint_transfer.hpp"
 #include "basalt/core/conversation_cache.hpp"
+#include "basalt/core/decision_schedule.hpp"
 #include "basalt/core/conversation_prefault.hpp"
 #include "basalt/core/conversation_memory.hpp"
 #include "basalt/core/conversation_store.hpp"
@@ -193,6 +194,12 @@ public:
     virtual size_t spill_to_disk(bool at_exit, size_t limit) = 0;
     virtual bool park_idle_engine(std::string& e) = 0;
     virtual void kv_ceiling_note() {}   // a model with an elastic KV sends its ceiling again when it moves
+    // ---- Jev: what the model answers for a scoring request; a model that cannot score takes the defaults ----
+    virtual bool expire_jev(std::string&, bool = false) { return true; }   // release what the scoring request borrowed
+    virtual void decision_read(bool) {}
+    virtual bool score_lanes_supported() const { return false; }   // the model scores N branches over one prefix
+    virtual int score_lanes_window() const { return 0; }           // the window a scoring request runs
+    // ---- end Jev ----
     // ---- the console's figures (console_stats.hpp), once the server sends STATS
     ConsoleStats stats{};
     /// The model's expert counts so far (none for a dense model).
@@ -279,6 +286,10 @@ public:
     std::vector<ImgKey> live_imgs{};
     std::vector<ImgKey> req_imgs{};
     bool live_ok{};
+    // ---- Jev: target-only checkpoints can extend beyond the untouched draft cache ----
+    bool jev_scoring{};
+    basalt::core::DecisionCacheDeadline jev_cache{};
+    // ---- end Jev ----
     std::vector<ConvCheckpoint> checks{};
     /// The checkpoint save in flight (see ckd_finish).  Declared after `checks`: its wait runs before their bytes are freed.
     basalt::core::CheckpointDeferral ckd{};

@@ -146,7 +146,7 @@ struct Options : CommonOptions {
 
 /// The verifier's window rows (Options::window_rows once decided).
 inline int window_rows(const Options& o) {
-    return o.window_rows > 0 ? o.window_rows : basalt::kernels::verify_window_rows(o.batch, o.spec);
+    return o.window_rows > 0 ? o.window_rows : basalt::kernels::verify_window_rows(o.batch, std::max(o.spec, o.jev));
 }
 
 }  // namespace basalt::models::qwen4exp

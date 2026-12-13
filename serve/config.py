@@ -27,6 +27,7 @@ CONFIG_PATHS = tuple(k for k, e in SERVER_FLAGS.items() if flag_table.facts(e).g
 # a model entry's own, and what it may also inherit from the top-level "engine"; other server options are the server's
 ENTRY_OPTIONS = frozenset(k for k, e in SERVER_FLAGS.items() if flag_table.facts(e).get("scope") == "model-entry")
 MODEL_OPTIONS = frozenset(k for k, e in SERVER_FLAGS.items() if flag_table.facts(e).get("scope") == "entry")
+SERVER_OVERRIDES = frozenset(k for k, e in SERVER_FLAGS.items() if flag_table.facts(e).get("scope") == "server-entry")
 # the `grammar` option when neither the file nor the command line sets it
 GRAMMAR_DEFAULT = flag_table.facts(SERVER_FLAGS["grammar"])["default"]
 
@@ -294,7 +295,7 @@ def load_config_file(path: str, ap: argparse.ArgumentParser) -> ConfigFile:
         entry_engine: dict[str, list[str]] = {}
         for key, value in entry.items():
             name = config_name(key)
-            if name in ENTRY_OPTIONS or name in MODEL_OPTIONS:
+            if name in ENTRY_OPTIONS or name in MODEL_OPTIONS or name in SERVER_OVERRIDES:
                 entry_model[name] = option_words(where, key, value, known[name], here)
             elif name in known:
                 raise ValueError(f'{where}.{key}: a server option, set it under "server"')

@@ -13,6 +13,11 @@
    "additionalProperties": false,
    "properties": {
     "mock-engine": {"type": "boolean", "description": "Run a scripted engine instead of a model, for clients and tests; `model` is not needed."},
+    "jev": {"type": ["string", "number"], "description": "Enable [Jev decisions](decisions.md) with this many lanes on Qwen4Exp. Zero disables scoring."},
+    "jev-max-pending": {"type": ["string", "number"], "description": "Waiting decisions beside the active caller."},
+    "jev-timeout": {"type": ["string", "number"], "description": "Decision queue and scoring deadline."},
+    "jev-max-nodes": {"type": ["string", "number"], "description": "Divergent nodes per request."},
+    "jev-tree-max": {"type": ["string", "number"], "description": "Largest domain scored exhaustively in auto mode."},
     "image-url-host": {"anyOf": [{"type": ["string", "number"]}, {"type": "array", "items": {"type": ["string", "number"]}}], "description": "Allow `http(s)` image URLs on this host from other machines. [image sources](image-sources.md)"},
     "image-dir": {"anyOf": [{"type": ["string", "number"]}, {"type": "array", "items": {"type": ["string", "number"]}}], "description": "Allow image files under this directory from other machines. [image sources](image-sources.md)"},
     "image-remote-only": {"type": "boolean", "description": "Treat this machine's requests as remote too. [image sources](image-sources.md)"},
@@ -67,7 +72,8 @@
     "required": ["model"],
     "properties": {
      "model": {"type": ["string", "number"], "description": "The `.basalt` file: weights, tokenizer, chat template, drafter, vision projector and default sampling."},
-     "alias": {"type": ["string", "number"], "description": "The model name the API reports."}
+     "alias": {"type": ["string", "number"], "description": "The model name the API reports."},
+     "jev": {"type": ["string", "number"], "description": "Enable [Jev decisions](decisions.md) with this many lanes on Qwen4Exp. Zero disables scoring."}
     },
     "allOf": [{"$ref": "#/$defs/modelSettings"}, {"$ref": "#/$defs/engineFlags"}],
     "unevaluatedProperties": false
