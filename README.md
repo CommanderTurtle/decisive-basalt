@@ -1,3 +1,81 @@
+<p align="center"><img width="400" height="auto" alt="spongegar-long-cropped" src="https://github.com/user-attachments/assets/65661034-8b44-4cf9-a283-0e1bde0c719a" /><br>which basalt</p>
+
+#### `sm120` — Nvidia Blackwell, following [jesdga95/basalt](https://github.com/jesdga95/basalt)
+```bash
+git clone --branch feature/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
+```
+
+#### `sm89` — Nvidia Lovelace, following [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada)
+```bash
+git clone --branch sm_89-feature/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
+```
+
+#### `sm86` — Nvidia Ampere, following [dunkman/basalt-ampere](https://github.com/dunkman/basalt-ampere)
+```bash
+git clone --branch sm_86-feature/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
+```
+
+<h3 align="center">
+  Jev Docs: <p><a href="https://docs.typesafe.ai/introduction">https://docs.typesafe.ai/introduction</a></p>
+</h3>
+
+---
+
+<h3 align="center">
+  <a href="https://github.com/thecodacus/decision-playground">Playground by thecodacus</a>
+</h3>
+
+<h3 align="center">
+  <a href="https://github.com/CommanderTurtle/jevinfer">In house playground (WIP)</a>
+</h3>
+  <p align="center">(feel free to PR new game ideas)</p>
+
+
+<details><summary>Harness Docs</summary>
+
+Example override for systemone's baseURL in Oh-My-Pi (`models.yml`):
+
+```yml
+  # Self-hosted System One adapter: POSTs TypeSafe judgment bodies to
+  # {baseUrl}/v1/systemone. baseUrl is an origin — no /v1 suffix.
+  # input stays [text]: the adapter answers 400 "systemone: unsupported members
+  # ['assets']" for image judgments, so images fall back to modelRoles.vision.
+  # Flip to [text, image] once the adapter accepts top-level `assets`
+  # ({uuid: {type:"image",format:"png"|"jpeg",data_base64}}) referenced from state
+  # under __omp_judgment_images, plus header TypeSafe-Danger-Zone-Images: true.
+  systemone-local:
+    baseUrl: http://localhost:8000
+    apiKey: local-adapter
+    api: typesafe
+    models:
+      - id: Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+        name: Qwen3.8 System One (local)
+        reasoning: false
+        input: [text]
+        contextWindow: 262144
+        cost:
+          input: 0
+          output: 0
+          cacheRead: 0
+          cacheWrite: 0
+```
+
+- (`./skills/systemone-judge/SKILL.md`): [SKILL.md](https://github.com/user-attachments/files/34460839/SKILL.md)
+
+</details>
+
+<details><summary>Additional Optional Tools and Resources</summary>
+
+- [firebending mcp](https://github.com/CommanderTurtle/firebending) — MCP Server framebuffer for plenty of Jev Action. Including BBOX & Computer-Use
+- [vox MV3 Extension](https://github.com/CommanderTurtle/vox) + [translation httpd](https://github.com/CommanderTurtle/mm-tools/tree/main/translate/jev-httpd-only) — Chrome extension + Server for routing Jev translations
+</details>
+
+<br>
+
+---
+
+<details><summary>click to expand upstream readme</summary>
+
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/basalt-ada-lockup-dark.png"><img src="assets/basalt-ada-lockup-light.png" alt="Basalt-Ada" width="460"></picture></p>
 
 **Basalt-Ada** is the NVIDIA Ada Lovelace (`sm_89`) fork of [Basalt](https://github.com/jesdga95/basalt), rebased on upstream v0.7.3. It is a local inference engine for large language models: **Qwen3.8-Flash-Next**, **DeepSeek-V4.1-Flash**, **Qwen3.8-27B**, **Qwen4-35B-A3B**, **Qwen3.6-35B-A3B**, **Hy4-flash**, **Inkling 2 Mini**, **ERNIE-5.5-Flash**, **Gemma 4** and **GLM-5.3-Flash**. It runs on an NVIDIA Ada Lovelace GPU (`sm_89`, RTX 40-series) on Linux and Windows x64, with what does not fit in VRAM (the experts of a mixture-of-experts model) in system RAM, and optionally on more GPUs (including `-DPEER_AMPERE=ON` for `sm_86` peer expert tiers). The server speaks the OpenAI and Anthropic APIs.
@@ -154,3 +232,5 @@ Thank you to everyone who has [contributed](https://github.com/jesdga95/basalt/g
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+</details>
