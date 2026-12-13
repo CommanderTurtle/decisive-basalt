@@ -50,6 +50,10 @@ CASES = [
     ("gemma4", ["--ple-io", "ram"], 2, "unknown argument: --ple-io"),
     ("-", ["--ple-io", "ram"], 2, "unknown argument: --ple-io"),
     ("-", ["--max-running", "2"], None, "max_running=2"),                             # a flag of every model but two
+    ("qwen4exp", ["--jev", "8"], None, "jev=8"),
+    ("qwen4exp", ["--jev", "9"], 2, "--jev: 0..8 decision lanes"),
+    ("qwen4exp", ["--jev", "2x"], 2, "--jev: 0..8 decision lanes"),
+    ("-", ["--jev", "1"], 2, "unknown argument: --jev"),
     ("ernie55", ["--max-running", "2"], 2, "unknown argument: --max-running"),
     ("-", ["--list-flags"], 2, "unknown argument: --list-flags"),                     # read before the flags, alone
     ("-", ["--max-new"], 2, "--max-new needs a value"),

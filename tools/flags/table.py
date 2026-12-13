@@ -25,7 +25,7 @@ FLAG_KEYS = {
                "hidden", "forward"},
 }
 FORMS = {"optional", "two"}
-SCOPES = {"server", "entry", "model-entry", "command-line"}
+SCOPES = {"server", "entry", "model-entry", "server-entry", "command-line"}
 ACTIONS = {"switch", "append", "on-off", "optional"}
 DOC_KEYS = {"where", "binary", "type", "default", "text"}
 

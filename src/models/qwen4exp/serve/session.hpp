@@ -12,6 +12,12 @@ public:
     static constexpr int kBetweenRows = 8192;   ///< a read's chunk while other slots decode (prefill_window_rows)
     Session(Engine& e, int b) : e_(e), b_(b) {}
     int slot() const { return b_; }
+    int decision_window() const override { return basalt::core::decision_capacity(e_.ver.max_t()); }
+    bool decision_branches() const override { return e_.ver.score_branches_supported(); }
+    void decision_read(bool on) override { e_.decision_read_ = on; }
+    void decision_release() override { e_.ver.release_score_workspace(); }
+    basalt::model::Result decision_wave(std::vector<basalt::core::ScoreBranch>& branches, int64_t prefix, uint64_t floor,
+                                        uint64_t& bytes, const std::function<bool()>& stopped) override;
 
     basalt::model::Result decode_window(const basalt::model::DecodeRequest& r) override;
     basalt::model::Result prefill_chunk(const basalt::model::PrefillRequest& r) override;

@@ -519,7 +519,7 @@ bool PromptRead::read(int64_t a0, int64_t b0, const std::function<void(int64_t)>
         // from its window on: the rows before it (cut to whole prefill groups) are never read, so they are not copied;
         // the rest go over in blocks through one pinned buffer, cut at the same group boundaries as one call would use.
         bool bounced = false;
-        if (rt_.multi_gpu && rt_.mtp_on && !rt_.stages.empty()) {
+        if (rt_.multi_gpu && rt_.mtp_on && !rt_.decision_read_ && !rt_.stages.empty()) {
             static constexpr int64_t kBounceRows = 2048;   // a multiple of the prefill group (kVerifySegMaxT at most)
             static_assert(kBounceRows % basalt::kernels::kVerifySegMaxT == 0, "a block holds whole prefill groups");
             // the bounced prefill runs the drafter's prefill graphs too: the base table, as below
@@ -565,9 +565,10 @@ bool PromptRead::read(int64_t a0, int64_t b0, const std::function<void(int64_t)>
             bounced = true;
         }
         // batched through the prompt path when it can (one GPU: a layer split's drafter is on the last stage)
-        const bool batched = rt_.mtp_on && !rt_.multi_gpu && rt_.sp.draft_kv(rt_.mtp, R_rows, nxt.data(), T, p0, ce);
+        const bool mtp = rt_.mtp_on && !rt_.decision_read_;
+        const bool batched = mtp && !rt_.multi_gpu && rt_.sp.draft_kv(rt_.mtp, R_rows, nxt.data(), T, p0, ce);
         if (!ce.empty()) return false;
-        if (rt_.mtp_on && !batched && !bounced) {
+        if (mtp && !batched && !bounced) {
             // The drafter stages offset + cell (the base table's convention), while its prefill graphs bake the
             // table pointer they are given - and a picture read has moved it (see drafter_prefill_at_base).
             const bool ok = drafter_prefill_at_base(rt_.vis_sel_off_,
@@ -575,13 +576,13 @@ bool PromptRead::read(int64_t a0, int64_t b0, const std::function<void(int64_t)>
                 [&] { return rt_.mtp.prefill(R_rows, nxt.data(), T, p0, ce); });
             if (!ok) return false;
         }
-        if (rt_.df_on) {   // the block drafter's context: the chunk's last rows, the ones its window can still reach
+        if (rt_.df_on && !rt_.decision_read_) {   // the block drafter's context: the chunk's last rows, the ones its window can still reach
             const int64_t nt = rt_.sp.dflash2_tap_rows(T);
             const int64_t tail = p0 + T - nt;
             if (nt < T) rt_.dflash2.skip_prompt_gap(rt_.df_read_sess, tail);
             if (!rt_.dflash2.commit(1, rt_.df_read_sess, 0, (int) nt, tail, nullptr, ce)) return false;
         }
-        if (rt_.dm_on) {   // the DMTP drafter's context: the same chunk rows
+        if (rt_.dm_on && !rt_.decision_read_) {   // the DMTP drafter's context: the same chunk rows
             const int64_t nt = rt_.sp.dflash2_tap_rows(T);
             if (!rt_.dmtp.commit(1, rt_.df_read_sess, 0, (int) nt, p0 + T - nt, nullptr, ce)) return false;
         }

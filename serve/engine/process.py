@@ -85,6 +85,7 @@ from serve.engine.process_slots import EngineSlots
 from serve.engine.process_batch import EngineBatch
 from serve.engine.process_batch import SLOT_MARGIN  # noqa: F401
 from serve.engine.process_solo import EngineSolo
+from serve.engine.process_decision import EngineDecision
 
 
 # A running request whose engine prints nothing for this long is out of step: the engine is ended and the request
@@ -109,7 +110,7 @@ FATAL_PREFIXES = ("ERR verify: timed out at layer ", "ERR verify batch: timed ou
                   "ERR verify: an earlier window never finished", "ERR verify batch: an earlier window never finished")
 
 
-class ProcessEngine(EngineControl, EngineSlots, EngineBatch, EngineSolo):
+class ProcessEngine(EngineControl, EngineSlots, EngineBatch, EngineSolo, EngineDecision):
     """The resident engine process. Per-request sampling goes as `k=v` keys between max_new and the ids;
     an absent or zero temperature is greedy and not forwarded."""
     silence_s = ENGINE_SILENCE_S         # kept across restart()

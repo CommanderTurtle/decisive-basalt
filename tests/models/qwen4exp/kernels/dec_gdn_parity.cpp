@@ -75,8 +75,9 @@ bool parity_seg(cudaStream_t s) {
     constexpr int NL = 2;   // layers per state: the table points at layer 0, the kernels at layer 1
     const int layer = 1;
     const int counts[4] = {1, 2, 5, 8};
-    for (int trial = 0; trial < 3; ++trial)
+    for (int trial = 0; trial < 4; ++trial)
         for (int nseg : counts) {
+            const bool shared = trial == 3;
             std::vector<int> T(nseg), keep(nseg), row0(nseg);
             int R = 0, tmax = 1;
             for (int k = 0; k < nseg; ++k) {
@@ -91,7 +92,7 @@ bool parity_seg(cudaStream_t s) {
             std::vector<float*> sbase(nseg);
             std::vector<std::vector<float>> st0(nseg);
             for (int k = 0; k < nseg; ++k) {
-                st0[k] = randn(NL * SF, 0.1f, rng);
+                st0[k] = shared && k != 0 ? st0[0] : randn(NL * SF, 0.1f, rng);
                 sbase[k] = upload(st0[k]);
             }
             const std::vector<float> qkv = randn((size_t) R * C, 1.f, rng), z = randn((size_t) R * ZV, 1.f, rng),
@@ -100,7 +101,7 @@ bool parity_seg(cudaStream_t s) {
             std::vector<SegRow> rows(R);
             for (int k = 0; k < nseg; ++k)
                 for (int j = 0; j < T[k]; ++j)
-                    rows[row0[k] + j] = SegRow{sbase[k], row0[k], j, T[k], keep[k], k, 100 + j, nullptr};
+                    rows[row0[k] + j] = SegRow{sbase[shared ? 0 : k], row0[k], j, T[k], keep[k], k, 100 + j, nullptr};
             SegRow* d_rows = upload(rows);
             auto fbuf = [&](size_t n) { float* p; CK(cudaMalloc(&p, n * 4 + 64)); CK(cudaMemset(p, 0xff, n * 4)); return p; };
             // the current kernels, one call per segment
@@ -164,6 +165,15 @@ bool parity_seg(cudaStream_t s) {
                 const std::vector<float> hs = down(h_s + r0 * C, (size_t) T[k] * C), ys = down(y_s + r0 * ZV, (size_t) T[k] * ZV);
                 ec = std::max(ec, max_err(hs.data(), c.h.data(), c.h.size()));
                 ey = std::max(ey, max_err(ys.data(), c.y.data(), c.y.size()));
+            }
+            if (shared) {
+                const auto got = down(sbase[0], NL * SF);
+                const bool changed = std::memcmp(got.data(), st0[0].data(), got.size() * sizeof(float)) != 0;
+                std::printf("shared recurrence S=%d R=%d: %s\n", nseg, R, changed ? "modified" : "unchanged");
+                d += changed;
+                // Commit advances each branch's own state; only the verify above shares the base.
+                for (SegRow& row : rows) row.gdn = sbase[row.slot];
+                CK(cudaMemcpyAsync(d_rows, rows.data(), rows.size() * sizeof(SegRow), cudaMemcpyHostToDevice, s));
             }
             // the commit: the current kernel per segment on a copy of the states against the segment kernel
             const int CNL = 2;

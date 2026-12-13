@@ -63,6 +63,7 @@ void dump_common(const CommonOptions& o) {
     put("diag_gpu_cut", o.diag_gpu_cut); put("expert_profile", o.expert_profile); put("vram_reserve_mib", o.vram_reserve_mib);
     put("vram_reserve_given", o.vram_reserve_given); put("grammar", o.grammar); put("script_filter", o.script_filter);
     put("more_samplers", o.more_samplers); put("kv_floor", o.kv_floor); put("batch", o.batch);
+    put("jev", o.jev);
     put("max_running", o.max_running); put("resident_budget_given", o.resident_budget_given); put("pool_affinity_given", o.pool_affinity_given);
     put("pool_workers_given", o.pool_workers_given); put("stop_eos", o.stop_eos); put("ram_reserve_mib", o.ram_reserve_mib);
     put("eos_ids", o.eos_ids); put("gpu", o.gpu); put("gpu_mode", o.gpu_mode);

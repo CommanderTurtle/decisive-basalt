@@ -660,7 +660,7 @@ int64_t Engine::slot_read(int b, const basalt::model::PrefillRequest& r, std::st
     read_ids_.resize((size_t) last + 1);
     for (size_t i = 0; i < read_ids_.size(); ++i) read_ids_[i] = ids32[i];
     const int64_t* ids = read_ids_.data();
-    if (mtp_on) {
+    if (mtp_on && !decision_read_) {
         mtp.set_ple_session(&view);
         if (batch_spec && !mtp.use_store(b, e)) return 1;
         const bool mtp_first = claimed;   // the slot's first admission is this read's part
@@ -669,8 +669,8 @@ int64_t Engine::slot_read(int b, const basalt::model::PrefillRequest& r, std::st
             mtp.begin_request(ids, last + 1);
         }
     }
-    if (df_on && claimed) dflash2.note_prompt(ids32, last + 1);   // its words the draft list lacks
-    if (dm_on && claimed) dmtp.note_prompt(ids32, last + 1);
+    if (df_on && !decision_read_ && claimed) dflash2.note_prompt(ids32, last + 1);   // its words the draft list lacks
+    if (dm_on && !decision_read_ && claimed) dmtp.note_prompt(ids32, last + 1);
     if (!df_rings(b, e)) return 1;
     df_read_sess = b;
     sp.should_stop = [&] { return r.stop && r.stop(); };
@@ -755,7 +755,7 @@ bool Engine::read_windows(Session& self, const int64_t* ids, int64_t a, int64_t 
         drive.d.prompt = false;
         if (!res.ok()) { e = res.message; return false; }
         if (!commit_settle(e)) return false;
-        if (mtp_on) {
+        if (mtp_on && !decision_read_) {
             // The slot owns its draft K/V even when its short read runs alone. Only a batch window switches the PLE session.
             const bool own = !self.solo_now();
             if (own) mtp.set_ple_session(bslot_ss[0][(size_t) self.slot()].get());

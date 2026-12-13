@@ -2,8 +2,11 @@
 decodes the reply is 409 busy and the engine is not told (it trims itself when RAM runs low)."""
 import http.client
 import json
+import threading
 import unittest
 
+from serve.decision.admission import Control
+from serve.decision.engine import Decisions
 from serve.tests.test_concurrency import Slots
 
 
@@ -40,6 +43,14 @@ class Trim(Slots):
         self.assertEqual((status, body["status"]), (409, "busy"))
         self.assertEqual(self.trims, 0)
         ts[0].join(15)
+
+    def test_decision_releases_trim_after_scoring(self):
+        self.svc.jev = Decisions(self.svc)
+        with self.svc.jev.lease(Control(threading.Event(), 3)):
+            self.assertEqual(self.svc.trim(wait=0)["status"], "busy")
+            self.assertEqual(self.trims, 0)
+        self.assertEqual(self.trim()[0], 200)
+        self.assertEqual(self.trims, 1)
 
 
 if __name__ == "__main__":

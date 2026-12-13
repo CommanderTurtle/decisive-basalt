@@ -188,7 +188,7 @@ Result Engine::solo_window(int b, const basalt::model::DecodeRequest& r) {
     // the block drafter's commit of the window's rows starts from the graph's taps event, beside the window's head
     solo_early_ = false;
     solo_early_err_.clear();
-    if (((df_on && !df_early_off) || dm_on) && ver.df_taps_event() != nullptr) {
+    if (!decision_read_ && ((df_on && !df_early_off) || dm_on) && ver.df_taps_event() != nullptr) {
         const int sess = solo_b_ >= 0 ? solo_b_ : 0, n = r.n_tokens;
         const int64_t pos = r.pos;
         ver.set_taps_hook([this, sess, n, pos] {
@@ -198,7 +198,9 @@ Result Engine::solo_window(int b, const basalt::model::DecodeRequest& r) {
                 solo_early_err_ = df_on ? "dflash2: the early commit failed" : "dmtp: the early commit failed";
         });
     }
-    const bool ran = ver.run(r.n_tokens, r.tokens, r.pos, win_pool_fn, win_pool_user, solo_out, e);
+    const bool prefix = decision_read_ && reading_claims.contains(b);
+    const bool ran = prefix ? ver.run_score_prefix(r.n_tokens, r.tokens, r.pos, win_pool_fn, win_pool_user, solo_out, e)
+                            : ver.run(r.n_tokens, r.tokens, r.pos, win_pool_fn, win_pool_user, solo_out, e);
     ver.set_taps_hook(nullptr);
     if (!ran || drive.d.failed) {
         if (drive.d.failed && drive.d.fail) e = drive.d.fail;
@@ -222,15 +224,15 @@ Result Engine::solo_kept(int keep) {
     solo_kept_ = keep;
     if (solo_T_ > 1 && solo_own_) solo_cum_.observe(solo_conf_, solo_T_ - 1, keep - 1);
     if (solo_rule_on_) solo_rule_.observe(solo_own_ ? solo_T_ - 1 : 0, solo_own_ ? keep - 1 : 0);
-    if (solo_rule_on_ && solo_rule_.use_top1 && solo_T_ == 1) {   // a window without drafts: the target's confidence
+    if (!decision_read_ && solo_rule_on_ && solo_rule_.use_top1 && solo_T_ == 1) {   // a window without drafts: the target's confidence
         float lp[basalt::kernels::kLogprobStride];
         if (ver.row_logprobs(0, 1, solo_out, 1, lp, true)) solo_rule_.top1 = expf(lp[3]);
     }
     // the block drafter's context takes every window's kept rows, drafted after or not
-    if (df_on && !solo_early_ && !dflash2.commit(0, solo_b_ >= 0 ? solo_b_ : 0, 0, keep, solo_pos_, ver.stream(), e))
+    if (df_on && !decision_read_ && !solo_early_ && !dflash2.commit(0, solo_b_ >= 0 ? solo_b_ : 0, 0, keep, solo_pos_, ver.stream(), e))
         return {Status::Error, e};
-    if (dm_on && !solo_early_ && !dmtp.commit(0, solo_b_ >= 0 ? solo_b_ : 0, 0, keep, solo_pos_, ver.stream(), e)) return {Status::Error, e};
-    if (!ver.commit_defer(keep, e)) return {Status::Error, e};
+    if (dm_on && !decision_read_ && !solo_early_ && !dmtp.commit(0, solo_b_ >= 0 ? solo_b_ : 0, 0, keep, solo_pos_, ver.stream(), e)) return {Status::Error, e};
+    if (decision_read_ ? (!ver.commit(keep, e) || !ver.wait_commit(e)) : !ver.commit_defer(keep, e)) return {Status::Error, e};
     return {};
 }
 

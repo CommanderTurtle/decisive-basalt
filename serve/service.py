@@ -6,7 +6,6 @@ import contextlib
 import inspect
 import threading
 import time
-from pathlib import Path
 from typing import Iterator
 
 from serve.engine.errors import EngineDied, EngineError, EngineSilent, ModelBusy
@@ -157,8 +156,28 @@ class Service(ServiceLoad, ServiceStatus, ServicePrompt, ServiceRaw, ServiceCore
               f"vision_mode={self.vision.mode} media_ms={ms:.1f}", flush=True)
         return results
 
+    def _generation_turn(self, cancel):
+        if self.jev is None:
+            return contextlib.nullcontext()
+        return self._shared_decision_turn(cancel)
+
+    @contextlib.contextmanager
+    def _shared_decision_turn(self, cancel):
+        # Chat may already have encoded an image before cancellation leaves the Jev queue.
+        try:
+            with self.jev.gate.shared(cancel):
+                yield
+        finally:
+            self.drop_embeddings(getattr(self.embeddings, "path", None))
+
     def run(self, ids, thinking, tools, max_new, sampling, cancel, force=None, session=None,
             live=None, stream_tools: bool = True, pin_session: bool = False) -> Iterator[tuple[str, object]]:
+        with self._generation_turn(cancel):
+            yield from self._run(ids, thinking, tools, max_new, sampling, cancel, force, session,
+                                 live, stream_tools, pin_session)
+
+    def _run(self, ids, thinking, tools, max_new, sampling, cancel, force=None, session=None,
+             live=None, stream_tools: bool = True, pin_session: bool = False) -> Iterator[tuple[str, object]]:
         """Yield ("event", Event) as text arrives, ("ping", None) as heartbeat, then ("done", {...}).
         `force`: the opening of the call the reply must make (see prepare). `live` (serve.live.LiveRequest): the state
         this updates, and the answer-now signal that closes the thinking at its next clean point. A request with
@@ -899,8 +918,7 @@ class Service(ServiceLoad, ServiceStatus, ServicePrompt, ServiceRaw, ServiceCore
                                 self.status.pop("tail", None)
                                 self.status.pop("tool", None)
         finally:
-            if emb:
-                Path(emb).unlink(missing_ok=True)
+            self.drop_embeddings(emb)
         last_evs = [] if parser_done else cut(parser.finish())
         if stops is not None and stops.hit is not None and finish == "length":
             finish = "stop"

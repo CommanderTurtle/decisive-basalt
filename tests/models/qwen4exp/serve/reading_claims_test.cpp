@@ -33,12 +33,14 @@ void test_read_overlaps_round() {
     });
     claimed.arrive_and_wait();            // the serving round, while the read is open
     const bool round_may_not_reclaim = !claims.empty();
+    check(claims.contains(3) && !claims.contains(0), "(a) a prompt-prefix read belongs to its own slot");
     checked.arrive_and_wait();
     read.join();
     check(first, "(a) the read's claim makes it the slot's first part");
     check(open_mid_read, "(a) a round check mid-read sees the claim");
     check(round_may_not_reclaim, "(a) round_begin may not reclaim while a read is open");
     check(claims.empty(), "(a) the finish releases the claim");
+    check(!claims.contains(3), "(a) a finished slot no longer reads a prompt prefix");
 }
 
 // (b) read_finish overlapping the serving round's checks: the round sees the read until its finish, and a later

@@ -85,7 +85,7 @@ int cache_size(Context& context) {
             (void) cudaSetDevice(d0);
         }
         (void) cudaGetLastError();
-        const int max_t = basalt::kernels::verify_window_rows(o.batch, o.spec);
+        const int max_t = basalt::kernels::verify_window_rows(o.batch, std::max(o.spec, o.jev));
         const int64_t hs = native_head.loaded()
             ? basalt::core::Verifier::hs_peer_bytes(native_head.row_bytes(), native_head.type(), n_vocab, g.n_embd, max_t,
                                                     d0, o.peer_device) : 0;
@@ -183,9 +183,9 @@ int cache_size(Context& context) {
         // the batch windows' rows: every slot's whole draft window when every expert still fits beside them, else the
         // most rows that leave them all resident, else up to the device-planned MoE tail's cap on partial-resident cards
         {
-            const int want = basalt::kernels::verify_window_rows(o.batch, o.spec);
+            const int want = basalt::kernels::verify_window_rows(o.batch, std::max(o.spec, o.jev));
             const int64_t fixed = reserve_b + ((int64_t) prefill_mib << 20) + draft_bind + late_b + first_b;
-            const int rows = auto_window_rows(o.batch, o.spec, K, batch_windows, multi_gpu,
+            const int rows = auto_window_rows(o.batch, std::max(o.spec, o.jev), K, batch_windows, multi_gpu,
                                               (int64_t) free_b - fixed, (int64_t) expert_total_bytes, window_b);
             o.window_rows = rows;
             context.window_arena_planned = (uint64_t) arena_b(rows);

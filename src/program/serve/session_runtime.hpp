@@ -60,6 +60,26 @@ public:
     /// ~Runtime's own stop_split_pipeline would join it: a use-after-free window on the error path.
     ~SessionRuntime() override { stop_split_pipeline(); }
 
+    void decision_read(bool on) override { sessions_[0]->decision_read(on); }
+    bool score_lanes_supported() const override { return sessions_[0]->decision_branches(); }
+    int score_lanes_window() const override { return sessions_[0]->decision_window(); }
+    bool expire_jev(std::string&, bool force) override {
+        if (!jev_cache.armed || (!force && !jev_cache.expired()) || batch_on() || solo_busy) return true;
+        ckd_finish();
+        sessions_[0]->decision_release();
+        std::vector<ConvCheckpoint>().swap(checks);
+        std::vector<int32_t>().swap(live);
+        std::vector<ImgKey>().swap(live_imgs);
+        live_ok = false;
+        conversations->limit_reuse(0);
+        sessions_[0]->kv_trim(0);
+        sessions_[0]->kv_room_take();
+        basalt::core::CheckpointBytes::allocator_type::release_pooled();
+        basalt::platform::release_free_heap();
+        jev_cache.clear();
+        return true;
+    }
+
     // session_engine.cpp
     int init_before_input() override;
     std::string identity_words() const;
@@ -317,6 +337,7 @@ public:
 private:
     Flow prepare_image() override;
     Flow admit_room() override;
+    Flow score() override;
     Flow decode() override;
     Flow complete_begin() override;
     Flow make_room() override;

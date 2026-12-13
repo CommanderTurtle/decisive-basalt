@@ -296,6 +296,62 @@ void SessionRequest::progress_line(const char* tag, int64_t at_pos) {
                            ms > 0.0 ? 1000.0 * (double) (at_pos - resume) / ms : 0.0);
 }
 
+Flow SessionRequest::score() {
+    using basalt::model::Status;
+    auto* s = &rt_.session();
+    const auto failed = [&](const std::string& why) {
+        std::printf("ERR Jev: %s\n", why.c_str()); return Flow::error;
+    };
+    d0 = Clock::now();
+    counts0_ = s->expert_counts();
+    consumed.assign(ids32.begin(), ids32.end() - 1);
+    p = n - 1;
+    finish = "length";
+    if (cancelled || rt_.halted()) { cancelled = true; finish = "cancel"; return Flow::proceed; }
+    const auto emit_logits = [](const std::vector<float>& values) {
+        std::printf("JLOGITS");
+        for (float v : values) std::printf(" %.9g", (double) v);
+        std::printf("\n");
+    };
+    if (!score_branches.empty()) {
+        uint64_t bytes = 0;
+        const auto r = s->decision_wave(score_branches, p, (uint64_t) vram_floor_mib() << 20, bytes, [&] { return rt_.halted(); });
+        if (rt_.halted()) { cancelled = true; finish = "cancel"; }
+        else if (r.status == Status::NotImplemented) std::printf("JFALLBACK\n");
+        else if (!r.ok()) return failed(r.message);
+        else {
+            for (const auto& b : score_branches)
+                if (b.logits.size() != b.candidates.size() || std::any_of(b.logits.begin(), b.logits.end(), [](float x) { return !std::isfinite(x); }))
+                    return failed("missing or nonfinite branch logits");
+            std::printf("JWAVE %zu %llu\nJWINDOWS %d\n", score_branches.size(), (unsigned long long) bytes, score_branches.front().windows);
+            for (const auto& b : score_branches) emit_logits(b.logits);
+        }
+    } else {
+        const int keep = 1;
+        std::vector<float> logits((size_t) rt_.n_vocab);
+        basalt::model::DecodeRequest d;
+        d.tokens = &ids32.back(); d.n_tokens = 1; d.pos = p;
+        int32_t ignored = 0;
+        d.next_token = &ignored; d.sampling = &req_sp;
+        auto r = s->kv_back(n);
+        if (r.ok() && rt_.o.batch > 0) r = s->round_begin(1);
+        if (r.ok()) r = s->decode_window(d);
+        if (r.ok()) r = s->copy_logits(0, logits.data());
+        if (r.ok()) r = s->decode_kept(&s, &keep, 1);
+        if (!r.ok()) return failed(r.message);
+        std::vector<float> values;
+        for (auto id : score_ids) {
+            if (!std::isfinite(logits[(size_t) id])) return failed("nonfinite candidate logit");
+            values.push_back(logits[(size_t) id]);
+        }
+        consumed.push_back(ids32.back()); p = n;
+        if (rt_.halted()) { cancelled = true; finish = "cancel"; }
+        else emit_logits(values);
+    }
+    std::printf("JTIME %.6f\n", std::chrono::duration<double, std::milli>(Clock::now() - d0).count());
+    return Flow::proceed;
+}
+
 Flow SessionRuntime::run_request() {
     SessionRequest request(*this);
     return request.execute();

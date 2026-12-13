@@ -179,7 +179,7 @@ bool Verifier::evict_batch_graph(int keep) {
     int victim = -1;
     uint64_t at = UINT64_MAX;
     for (const auto& kv : exec_bm_) {
-        const int r = (int) ((kv.first >> 32) & 0x7fffffffu);
+        const int r = (int) ((kv.first >> 32) & 0x3fffffffu);
         if (kv.second == nullptr || r == keep || r == last_cap_ || r == last_t_) continue;
         const auto u = bm_used_.find(r);
         const uint64_t used = u == bm_used_.end() ? 0 : u->second;
@@ -187,8 +187,11 @@ bool Verifier::evict_batch_graph(int keep) {
     }
     if (victim < 0) return false;
     (void) cudaDeviceSynchronize();
-    auto x = exec_bm_.find(bkey(victim));
-    if (x != exec_bm_.end()) { if (x->second != nullptr) cudaGraphExecDestroy(x->second); exec_bm_.erase(x); }
+    for (auto x = exec_bm_.begin(); x != exec_bm_.end();) {
+        if ((int) ((x->first >> 32) & 0x3fffffffu) != victim) { ++x; continue; }
+        if (x->second != nullptr) cudaGraphExecDestroy(x->second);
+        x = exec_bm_.erase(x);
+    }
     auto gc = commit_gm_.find(victim);
     if (gc != commit_gm_.end()) { if (gc->second != nullptr) cudaGraphExecDestroy(gc->second); commit_gm_.erase(gc); }
     auto c = commit_bm_.find(victim);

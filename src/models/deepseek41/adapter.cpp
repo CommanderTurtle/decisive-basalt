@@ -90,6 +90,10 @@ public:
 
     // A context the pack refuses is refused with the flags, before anything loads; the memory check needs the card.
     std::optional<int> finish_flags(program::CommonOptions& o) const override {
+        if (o.jev != 0) {
+            basalt::log::error("basalt deepseek41", "--jev requires a model with native decision scoring");
+            return 2;
+        }
         CacheFormat fmt = CacheFormat::Fp8;
         if (o.kv.empty()) o.kv = "fp8";
         if (!ctxp::cache_format(o.kv, fmt)) {

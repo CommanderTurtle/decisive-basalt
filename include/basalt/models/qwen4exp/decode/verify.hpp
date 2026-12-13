@@ -26,6 +26,8 @@
 #include <cstdio>
 
 #include "basalt/core/expert_source.hpp"
+#include "basalt/core/decision_schedule.hpp"
+#include <memory>
 #include "basalt/models/qwen4exp/decode/layer.hpp"
 #include "basalt/models/qwen4exp/decode/phase_sampler.hpp"
 #include "basalt/models/qwen4exp/decode/session.hpp"
@@ -240,6 +242,18 @@ public:
     bool run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool, void* user, int32_t* out, std::string& err);
     /// Row `t` of the last window's head logits (n_vocab floats) to the host, every one exact. Valid after run().
     bool copy_logits(int t, float* host) const;
+    bool copy_score_logits(int t, float* host, std::string& err);
+    // ---- Jev: probabilities require exact target rows, including screened heads ----
+    bool run_score_prefix(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool, void* user,
+                          int32_t* out, std::string& err);
+    /// One decision branch: `basalt::core::ScoreBranch` (decision_schedule.hpp), which the request fills and reads.
+    bool score_branches(std::vector<ScoreBranch>& branches, int64_t prefix, PoolMultiFn pool, void* user,
+                        uint64_t& workspace_bytes, uint64_t free_floor, std::string& err,
+                        const std::function<bool()>& cancelled = {},
+                        const std::function<bool(std::string&)>& before_window = {});
+    bool score_branches_supported() const;
+    void release_score_workspace();
+    // ---- end Jev ----
     /// Rows t0..t0+n of the last window's head: picks[t]'s log probability and the row's `top` likeliest tokens,
     /// kernels::kLogprobStride floats a row to `host` (basalt/kernels/logprobs.hpp). Valid after run().
     /// `bounded`: a screened head's rows outside its exact list stay at their upper bounds (no exact pass again), so
@@ -598,7 +612,7 @@ private:
     int last_nseg_ = 0, last_seg_slot_[basalt::kernels::kVerifyMaxT] = {}, last_seg_len_[basalt::kernels::kVerifyMaxT] = {};   ///< its segments
     std::chrono::steady_clock::time_point commit_t0_;   ///< commit_slots_begin
     std::vector<int> commit_next_keep_;                 ///< its counts, for the next stage
-    uint64_t bkey(int S) const { return (uint64_t) S << 32 | (ar_off_ ? (1ull << 63) : 0ull); }
+    uint64_t bkey(int S) const { return (uint64_t) S << 32 | (ar_off_ ? 1ull << 63 : 0) | (score_prefill_ ? 1ull << 62 : 0); }
     /// Instantiates a finished batch capture as the executable of a new key.
     bool instantiate_batch(cudaGraphExec_t& ex, cudaGraph_t graph, std::string& err, bool priority = false);
     std::vector<basalt::kernels::SamplerParams> slot_sp_;
@@ -629,6 +643,25 @@ private:
     bool batch_dm_ = false;                ///< a batch window runs the device-planned tail
     bool batch_stream_ = false;            ///< a slot's QSA K/V is streamed: batch windows resolve before attending
     void* arena_b_ = nullptr;
+    // ---- Jev: demand-sized branch views; private recurrence only for continuing windows ----
+    uint64_t batch_bytes_ = 0;
+    std::unique_ptr<Verifier> score_workspace_;
+    void* score_arena_ = nullptr;
+    uint64_t score_bytes_ = 0;
+    int64_t score_cells_ = 0;
+    bool score_recurrent_ = false;
+    bool score_prefill_ = false;
+    cudaGraphExec_t score_exec_[2][9] = {};
+    void release_score_prefix_graphs();
+    void release_score_branches();
+    cudaGraphExec_t& window_graph(int T) {
+        return score_prefill_ ? score_exec_[ar_off_ ? 1 : 0][T] : ar_off_ ? exec_nr_[T] : exec_[T];
+    }
+    SessionState* score_base_ = nullptr;
+    std::vector<SessionState> score_views_;
+    std::vector<QsaState> score_qsa_;
+    void swap_score_workspace(Verifier& other);
+    // ---- end Jev ----
     int64_t last_pos_b_[basalt::kernels::kVerifyMaxT] = {};
     bool capture_batch(int R, std::string& err);
     void collect_profile();   // --profile: add the last window's stamps to prof_sum_
