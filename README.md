@@ -2,17 +2,17 @@
 
 #### `sm120` — Nvidia Blackwell, following [jesdga95/basalt](https://github.com/jesdga95/basalt)
 ```bash
-git clone --branch feature/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
+git clone --branch feat/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
 ```
 
 #### `sm89` — Nvidia Lovelace, following [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada)
 ```bash
-git clone --branch sm_89-feature/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
+git clone --branch sm_89-feat/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
 ```
 
 #### `sm86` — Nvidia Ampere, following [dunkman/basalt-ampere](https://github.com/dunkman/basalt-ampere)
 ```bash
-git clone --branch sm_86-feature/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
+git clone --branch sm_86-feat/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
 ```
 
 <h3 align="center">
@@ -246,8 +246,8 @@ How a request names a video, and the limits: [video](docs/running.md#video).
 Thank you to everyone who has [contributed](https://github.com/jesdga95/basalt/graphs/contributors) or
 [sponsored](https://github.com/sponsors/jesdga95) the project.
 
-</details>
-
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+</details>
