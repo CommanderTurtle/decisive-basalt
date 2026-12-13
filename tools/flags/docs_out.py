@@ -14,7 +14,8 @@ from serve.flag_table import facts
 PAGES = ("docs/configuration/index.md", "docs/configuration/diagnostics.md")
 MARK = re.compile(r"<!-- flag rows: ([a-z ]+) -->")
 CELLS = {"Where": "where", "Binary": "binary", "Type, values": "type", "Default": "default", "What it does": "text"}
-WHERE = {"server": "server", "entry": "entry", "model-entry": "model entry", "command-line": "command line"}
+WHERE = {"server": "server", "entry": "entry", "model-entry": "model entry",
+         "server-entry": "server or model entry", "command-line": "command line"}
 
 
 def row_keys(cell: str) -> list[str]:
