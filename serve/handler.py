@@ -27,7 +27,9 @@ from serve.startup import RETRY_AFTER_S
 from serve.service import QUEUE_BEAT_S, Service
 from serve.util.ui_state import UIState, stream_state
 from serve.handler_body import BadBody, body_reading
+from serve.decision import assets
 from serve.decision.admission import DecisionError
+from serve.decision.transport import BodyError, decode
 from serve.handler_chat import ChatRoutes
 from serve.handler_pages import CONTROL_BODY_MAX, page_routes
 from serve.handler_raw import RawRoutes
@@ -207,7 +209,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
 
         def _foreign_page(self) -> bool:
             """Without an API key, refuse a /v1 or tokenizer POST from another site's page: its Origin must be
-            allowed (no Origin is fine) and, with one, the body must be JSON."""
+            allowed (no Origin is fine) and, with one, require JSON or an opted-in System One upload."""
             origin = self.headers.get("Origin")
             if shared.api_key or not origin:
                 return False
@@ -219,6 +221,8 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                                  f"web pages of {origin} may not use this server without an API key; start the server with --api-key KEY, "
                                  f"or add the page's host with --allowed-host (or its origin with --cors-origin)"}})
                 return True
+            if request_path(self.path) == "/v1/systemone" and assets.multipart(self.headers):
+                return False
             if not self._is_json_content_type():
                 self._json(415, {"error": {"message": "send application/json"}})
                 return True
@@ -350,6 +354,17 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+            # An early rejection can race the client's upload. Send the error first, then allow one
+            # bounded read before closing so unread bytes don't reset the connection over the reply.
+            if (400 <= code < 500 and self.command == "POST" and self.close_connection and self.watch_done is None
+                    and (self._chunked() or self.headers.get("Content-Length", "0") != "0")):
+                try:
+                    self.connection.shutdown(socket.SHUT_WR)
+                    self.connection.settimeout(0.05)
+                    self.connection.recv(65536)
+                except OSError:
+                    pass
 
         def _died(self, e) -> str:
             """An engine error's message; the restart hint applies while the server runs."""
@@ -583,20 +598,21 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
             try:
                 body_limit = CONTROL_BODY_MAX if own_what is not None else None
                 if path in DECISION_ROUTES:
-                    body_limit = DECISION_BODY_MAX
+                    body_limit = (assets.BODY_MAX if path == "/v1/systemone" and assets.enabled(self.headers)
+                                  else DECISION_BODY_MAX)
                 body = self._body(body_limit)
                 if path in DECISION_ROUTES:
-                    from serve.decision.transport import BodyError, decode
-                    try:
-                        body = decode(body, self.headers.get_all("Content-Encoding", []),
-                                      min(DECISION_BODY_MAX, shared.max_payload))
-                    except BodyError as e:
-                        raise BadBody(e.status, str(e)) from e
-                req = json.loads(body or b"{}")
+                    body = decode(body, self.headers.get_all("Content-Encoding", []), min(body_limit, shared.max_payload))
+                if path == "/v1/systemone":
+                    req, files = assets.request(body, self.headers)
+                else:
+                    req, files = json.loads(body or b"{}"), None
                 if not isinstance(req, dict):
                     raise ValueError("send a JSON object")
                 if path in DECISION_ROUTES:
                     requested = req.get("model")
+                    if path == "/v1/systemone" and requested == "jev-latest" and not router.multi:
+                        requested = None
                     router.await_model(requested)
                     self.svc = router.front if "model" not in req else router.service_for(requested)
                     if self.svc is None:
@@ -606,7 +622,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                         self._json(404, {"error": {"message": "not found"}})
                         return
                     self._json(200, self.svc.jev.run(req, self._client_cancel(), path == "/v1/systemone",
-                                                    image_access=self._image_access(),
+                                                    files=files, image_access=self._image_access(),
                                                     take_turn=lambda control: self._take_turn(control=control)))
                     return
                 if path in ("/sleep", "/wake"):
@@ -803,7 +819,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                     self._json(500, responses_error_body(str(e), "server_error", code="server_error"))
                 else:
                     self._json(500, {"error": {"type": "server_error", "message": str(e)}})
-            except BadBody as e:
+            except (BadBody, BodyError) as e:
                 self.close_connection = True
                 if path == "/v1/responses":
                     self._json(e.status, responses_error_body(str(e)))

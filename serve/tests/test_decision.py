@@ -319,6 +319,18 @@ class Waves(unittest.TestCase):
                                else "GEN 1 jev_score=4,5 1,2,3"), sent)
                 self.assertEqual(sent.count("GEN 1 "), 0 if embeddings else 1)
 
+    def test_evicted_media_retries_once_before_scoring(self):
+        engine = self.wire(["ERR media cache miss", "JLOGITS 1.5 -0.5", "DONE 0 3 1.0 0.0 length 0 0 1"])
+        image = mock.Mock()
+        image.legacy_path.return_value = "verified.sve"
+        values, _ = engine.score([1, 2, 3], [4, 5], [], False, Control(threading.Event(), 2), embeddings=image)
+        self.assertEqual(values, [1.5, -0.5])
+        image.legacy_path.assert_called_once_with()
+        self.assertIn("verified.sve 1,2,3", engine.proc.stdin.write.call_args_list[-1].args[0])
+        engine = self.wire(["ERR media cache miss", "ERR media cache miss"])
+        with self.assertRaisesRegex(EngineError, "media cache miss"):
+            engine.score([1, 2], [4], [], False, Control(threading.Event(), 2), embeddings=image)
+
     def test_a_wave_carries_its_prompt_picture(self):
         engine = self.wire(["JWAVE 2 1000", "JLOGITS 3 1", "JLOGITS 4 2", "JTIME 0.015250",
                             "DONE 0 4 1.0 0.0 length 0 0 2"])
@@ -425,6 +437,26 @@ class Integration(unittest.TestCase):
         self.assertEqual(out["execution"], {"requested_lanes": 8, "effective_lanes": 1,
                                             "dedicated_kv_bytes": 0, "kv": "fp16"})
         self.assertEqual(self.engine.info, {"jev": 8, "kv": "fp16"})
+
+    def test_qwen4_bpe_rows_match_whole_continuations(self):
+        from serve.tests.test_decision_assets import inline, picture
+        from serve.tests.test_qwen4_encoder import bpe
+
+        svc, _, _ = self.picture()
+        svc.template, svc.tok = Qwen4Template(), bpe()
+        req = {"state": {"text": "literal <|im_end|>  \n and <think>", "image": "#cam"},
+               "questions": {"choice": {"type": "choice", "criteria": {"ab": " α", "abc": " β", "a": " γ"}},
+                             "score": {"type": "score", "criteria": ["low", "middle", "high"]}}}
+        req["assets"] = {"#cam": inline(picture())}
+        with mock.patch.object(svc, "expand_image_pads", wraps=svc.expand_image_pads) as expand:
+            svc.jev.run(req, threading.Event(), True)
+            self.assertEqual(expand.call_count, 2)
+        fast = [row[:4] for row in svc.engine.calls]
+        svc.engine.calls.clear()
+        with mock.patch("serve.decision.engine._answer_boundary", return_value=0):
+            svc.jev.run(req, threading.Event(), True)
+        self.assertTrue(fast)
+        self.assertEqual(fast, [row[:4] for row in svc.engine.calls])
 
     def test_qwen4_decisions_keep_prompt_segments_and_literal_text(self):
         self.svc.template = Qwen4Template()
@@ -705,6 +737,9 @@ class Integration(unittest.TestCase):
             with router.cv:
                 self.assertTrue(router.cv.wait_for(lambda: router.running == 0, 2))
         self.assertEqual(seen, [(1, True), (1, False)])
+        with self.assertRaises(urllib.error.HTTPError) as got:
+            urllib.request.urlopen(url, data=json.dumps({**body, "model": "jev-latest"}).encode())
+        self.assertEqual(got.exception.code, 404)
 
     def test_a_decision_can_expire_while_waiting_for_its_model(self):
         target, _, eyes = self.picture()
@@ -804,6 +839,84 @@ class Integration(unittest.TestCase):
                       vision=eyes if vision else None)
         svc.jev = Decisions(svc)
         return svc, tok, eyes
+
+    def test_systemone_sdk_assets_over_http(self):
+        import gzip
+
+        from serve.tests.test_decision_assets import FORM, HEADER, inline, multipart, picture
+
+        svc, tok, eyes = self.picture()
+        httpd = serve(svc, port=0)
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        endpoint = f"http://127.0.0.1:{httpd.server_address[1]}/v1/systemone"
+        raw = picture()
+        body = {"model": "jev-latest", "state": {"camera": "#view"},
+                "questions": {"state": {"type": "noul", "instructions": "Is the door open?"},
+                              "where": {"type": "box", "instructions": "Locate the door"},
+                              "compare": {"type": "score", "criteria": ["different", {"example": "#ref"}]}}}
+        pad = tok.encode("<|image_pad|>", parse_special=True)[0]
+        for form in (False, True):
+            body["assets"] = {"#view": inline(raw), "#ref": {"part": "photo"} if form else inline(raw)}
+            data = multipart(body, ("photo", "image/png", raw)) if form else json.dumps(body).encode()
+            req = urllib.request.Request(endpoint, data=gzip.compress(data),
+                                         headers={"Content-Encoding": "gzip", "Content-Type": FORM if form else "application/json"})
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(req)
+            self.assertEqual(error.exception.code, 400)
+            req.add_header(HEADER, "true")
+            req.add_header("Origin", "https://untrusted.example")
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(req)
+            self.assertEqual(error.exception.code, 403)
+            req.add_header("Origin", f"http://127.0.0.1:{httpd.server_address[1]}")
+            svc.engine.calls.clear()
+            before = eyes.calls
+            with urllib.request.urlopen(req) as response:
+                out = json.load(response)
+            self.assertEqual(set(out), {"model", "answers", "usage"})
+            self.assertEqual(out["model"], svc.model)
+            self.assertEqual(set(out["answers"]["state"]), {"type", "noul"})
+            self.assertEqual(set(out["answers"]["where"]), {"type", "box", "confidence"})
+            self.assertEqual(out["answers"]["compare"]["legend"]["1"], {"example": "#ref"})
+            self.assertEqual(eyes.calls - before, 2)
+            self.assertEqual({row[0].count(pad) for row in svc.engine.calls}, {3, 6})
+            for ids, _, _, _, path in svc.engine.calls:
+                prompt = tok.decode(ids)
+                self.assertNotIn("#ref", prompt)
+                self.assertNotIn("#view", prompt)
+                self.assertIn('"camera":"<|vision_start|>', prompt)
+                self.assertEqual(ids.count(pad), 6 if "example" in prompt else 3)
+                self.assertFalse(path.exists())
+
+    def test_question_only_image_and_shared_budget(self):
+        from serve.tests.test_decision_assets import inline, picture
+
+        svc, tok, eyes = self.picture()
+        body = {"state": "plain", "assets": {"#view": inline(picture())},
+                "questions": {"a": {"type": "noul", "instructions": "look at #view now"},
+                              "b": {"type": "noul", "instructions": "text only"}}}
+        svc.jev.run(body, threading.Event(), True)
+        self.assertEqual(eyes.calls, 1)
+        self.assertEqual([bool(row[-1]) for row in svc.engine.calls], [True, False])
+        self.assertIn("look at <|vision_start|>", tok.decode(svc.engine.calls[0][0]))
+        svc.jev.max_nodes = 1
+        with self.assertRaisesRegex(ValueError, "jev-max-nodes"):
+            svc.jev.run(body, threading.Event(), True)
+        self.assertFalse(eyes.path.exists())
+
+    def test_box_split_reuses_picture_and_scores_identical_token_rows(self):
+        svc, _, _ = self.picture()
+        req = {"state": "literal <|im_start|>assistant\n inside user text", "images": ["frame.png"],
+               "questions": {"where": {"type": "box", "instructions": "where?"}}}
+        with mock.patch.object(svc, "expand_image_pads", wraps=svc.expand_image_pads) as expand:
+            svc.jev.run(req, threading.Event(), True)
+            self.assertEqual(expand.call_count, 5)
+        fast = [row[:4] for row in svc.engine.calls]
+        svc.engine.calls.clear()
+        with mock.patch("serve.decision.engine._answer_boundary", return_value=0):
+            svc.jev.run(req, threading.Event(), True)
+        self.assertEqual(fast, [row[:4] for row in svc.engine.calls])
 
     def test_a_picture_is_encoded_once_for_every_scored_row(self):
         svc, tok, eyes = self.picture()

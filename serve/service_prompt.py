@@ -205,7 +205,7 @@ class ServicePrompt:
             ids = self.expand_image_pads(ids, [r for r in results if isinstance(r, int)])
         return self._fit(ids, kwargs, max_new)
 
-    def vision_encode(self, sources: list[str], image_access=None) -> list[int]:
+    def vision_encode(self, sources: list[str | bytes], image_access=None) -> list[int]:
         """Encode a decision's images once using the same policy and media budget as chat."""
         if not sources:
             return []

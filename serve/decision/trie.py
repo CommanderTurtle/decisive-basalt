@@ -78,8 +78,10 @@ class Trie:
 
 
 def common_size(left, right):
-    n = 0
-    while n < min(len(left), len(right)) and left[n] == right[n]:
+    n, limit = 0, min(len(left), len(right))
+    while n + 512 <= limit and left[n:n + 512] == right[n:n + 512]:
+        n += 512
+    while n < limit and left[n] == right[n]:
         n += 1
     return n
 
