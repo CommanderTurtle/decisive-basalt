@@ -412,6 +412,34 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual((m.read("dflash2"), m.read("mtp/draft_vocab")), (bytes(range(64)), b"\1" * 16))
         self.assertEqual((new["dflash2"], new["mtp"]), (meta["dflash2"], None))
 
+    def test_sections_from_slim_legacy_pack_keeps_both_drafters(self):
+        import legacy_pack
+        import test_legacy_pack
+
+        path, _ = test_legacy_pack.make_pack(self.t)
+        legacy_pack.add_legacy_pack(self.args(into=path, undo_dir=self.t / "undo"), self.fail)
+        adapted = ModelFile(str(path))
+        meta = json.loads(adapted.read("meta"))
+        meta["gguf_kv"]["tokenizer.ggml.tokens"] = TOKENS
+        slim = self.t / "slim.basalt"
+        w = ModelWriter(str(slim))
+        for name in ("mtp/dense", "mtp/dense.index", "dflash2"):
+            w.add_bytes(name, adapted.read(name))
+        w.add_bytes("mtp/experts", b"\0" * 64)
+        w.add_bytes("meta", json.dumps(meta).encode())
+        w.close()
+        convert.convert(self.args(sections_from=str(slim), mmproj=None, compat_bf16=True))
+        out = self.model()
+        self.assertEqual(json.loads(out.read("meta"))["dflash2"], meta["dflash2"])
+        self.assertEqual(out.read("dflash2"), adapted.read("dflash2"))
+        self.assertEqual(out.read("mtp/dense"), adapted.read("mtp/dense"))
+        expected = H.read_table(adapted.read("hc8"))
+        actual = H.read_table(out.read("hc8"))
+        mix = [n for n in expected if n.startswith("mtp.") and ".input_mix_weight_" in n]
+        self.assertEqual(len(mix), 6)
+        for name in mix:
+            self.assertEqual(actual[name], expected[name], name)
+
     def test_sections_from_dry_run_matches_real_build(self):
         import pack_vision
         self.vision = pack_vision.vision_sections

@@ -66,8 +66,6 @@ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
         // 8-bit copies (hc8)
         if (!basalt::core::hc_fp8_read(model_file, merr)) return fatal_start_error(o.model + ": " + merr);
         const bool hc_fp8 = basalt::core::hc_fp8_loaded();
-        if (basalt::core::kCudaCC < 89 && hc_fp8)
-            return fatal_start_error(o.model + ": hc_fp8 requires sm_89 or higher; use an hc8 pack on Ampere");
         if (srcs.dense.empty() || srcs.dense_index.empty() || (!hc_fp8 && srcs.hc8.empty()) ||
             (!dense_pack && (srcs.experts.empty() || srcs.experts_layout.empty()))) {
             return fatal_start_error(o.model + (dense_pack ? " lacks the dense, dense.index or hc8 section"

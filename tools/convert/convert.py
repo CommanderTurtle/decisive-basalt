@@ -182,7 +182,7 @@ import qwen4moe_spec as Q4  # noqa: E402
 import tiktoken_tokenizer as TT  # noqa: E402
 from model_file import TENSOR_ALIGN, ModelFile  # noqa: E402
 from convert_job import (DryWriter, Job, MTP_LAYER_SECTIONS, die, fingerprint, mtp_lost_matrices,  # noqa: E402
-                         mtp_lost_note, source_record)
+                         check_drafter_source, mtp_lost_note, source_record)
 from convert_splice import (add_dense_i8, add_dspark, check_dspark, dspark_record, splice_dense_i8,  # noqa: E402
                             splice_experts_mxfp8, splice_head_i8, splice_mtp, splice_one_copy, splice_ple)
 from convert_sources import from_checkpoint, from_exl3, requant_dense  # noqa: E402
@@ -287,6 +287,7 @@ def convert(a) -> None:
             die("--sections-from supplies the drafter and vision sections; do not combine it with "
                 "--mtp-source, --mtp-dense, --draft-vocab, --mmproj, --dspark or --no-vision")
         base_meta = json.loads(base.read("meta"))
+        check_drafter_source(base, base_meta)
     mmproj = Path(a.mmproj) if a.mmproj else None
     side = [Path(x) for x in (a.draft_vocab, a.mtp_dense) if x]
     if vision and base is None:
@@ -618,8 +619,7 @@ def main():
     ap.add_argument("--undo-dir", metavar="DIR", help="with --into: a new directory for what --roll-back restores")
     ap.add_argument("--roll-back", action="store_true", help="with --into and --undo-dir: restore the pack as it was")
     ap.add_argument("--legacy-pack", action="store_true",
-                    help="with --into PACK --undo-dir DIR: upgrade an older pack's GGUF dense projections to Q8_0 (or "
-                         "refuse if unconvertible); see tools/convert/legacy_pack.py")
+                    help="with --into PACK --undo-dir DIR: adapt a stock Qwen4 pack to HC8 and Q8_0, preserving DFlash 2")
     ap.add_argument("--out", help="the .basalt file to write")
     ap.add_argument("--mtp-source", metavar="DIR", help="the drafter's BF16 tensors written by tools/convert/mtp_fetch.py fetch")
     ap.add_argument("--mtp-dense", metavar="FILE", help="a tuned (self-distilled) mtp/dense section to embed (needs --mtp-source)")

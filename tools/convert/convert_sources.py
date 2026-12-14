@@ -21,7 +21,7 @@ import model_sections as S  # noqa: E402
 import qwen4moe_spec as Q4  # noqa: E402
 from model_file import TENSOR_ALIGN, ModelFile, ModelWriter, Stream  # noqa: E402
 from convert_job import (Job, MTP_LAYER_SECTIONS, die, fingerprint, mtp_lost_matrices, mtp_lost_note,  # noqa: E402
-                         source_record)
+                         check_drafter_source, source_record)
 
 
 QWEN = A.for_architecture("qwen4exp")
@@ -78,6 +78,8 @@ def from_checkpoint(a) -> None:
         die(f"missing input: {src}")
     base = ModelFile(str(src)) if src is not None else None
     base_meta = json.loads(base.read("meta")) if base is not None else {}
+    if base is not None:
+        check_drafter_source(base, base_meta)
     q6k = not a.dense_q8_0
     try:
         ck = C.Checkpoint(a.checkpoint)
@@ -366,6 +368,8 @@ def from_exl3(a) -> None:
         die(f"missing input: {src}")
     base = ModelFile(str(src)) if src is not None else None
     base_meta = json.loads(base.read("meta")) if base is not None else {}
+    if base is not None:
+        check_drafter_source(base, base_meta)
     q6k = not a.dense_q8_0
     try:
         ck = E.Exl3Checkpoint(a.exl3)

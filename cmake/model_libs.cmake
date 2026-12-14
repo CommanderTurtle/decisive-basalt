@@ -73,8 +73,11 @@ if(_qwen4exp_cuobjdump)
   # qwen4exp and the shared CUDA archives it links into basalt. The linked-binary test checks coverage.
   set(_qwen4exp_kernel_archives
     core kernels kernels_tile window_gemm fp8_tma mmq
-    prefill_i8 prefill_q8 prefill_fp4 prefill_mxfp8 vision_cuda
+    prefill_i8 prefill_q8 prefill_fp4 vision_cuda
     model_qwen4exp_kernels model_qwen4exp_hc_fp8_mix model_qwen4exp_prefill model_qwen4exp_moe_fused)
+  if(BASALT_CUDA_CC GREATER_EQUAL 89)
+    list(APPEND _qwen4exp_kernel_archives prefill_mxfp8)
+  endif()
   set(_qwen4exp_stack_inputs)
   foreach(_archive IN LISTS _qwen4exp_kernel_archives)
     list(APPEND _qwen4exp_stack_inputs "$<TARGET_FILE:${_archive}>")

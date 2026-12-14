@@ -22,7 +22,7 @@ Measured on the earlier `v0.7.2-ada.6` base, standalone on a single NVIDIA RTX 3
 - **Peak coding throughput:** `UD-IQ3_XXS` reaches **301 t/s** on coding prompts with DFlash 2 while staying 100% resident in 24 GB VRAM alongside 65K context and dynamic vision.
 - **Ampere (`sm_86`) notes & limitations:**
   - Standard GGUF-converted packs (`UD-IQ3_XXS`, `UD-Q3_K_XL`, `UD-Q4_K_M`, `Q8_0`, etc.) and NVFP4 (`fp4_dense` / `moe_fp4` via FP16 MMA) are supported on `sm_86`.
-  - Packs relying on hardware FP8 tensor cores (`hc_fp8`, `fp8_a8_gemm`, `prefill fp8`, or `mxfp8`) require Ada/Blackwell (`sm_89+`).
+  - E4M3 prefill and Qwen4 `hc_fp8` decode use FP16 tensor cores with FP32 accumulation on Ampere. Block-scaled `mxfp8` still requires `sm_89+`.
   - For mixed Ada/Blackwell main GPU + Ampere peer tiers, build with `-DCMAKE_CUDA_ARCHITECTURES=89 -DPEER_AMPERE=ON` (also upstream in `KurrynDev13/Basalt-Ada`).
   - The **`ampere-sm86`** branch is the default branch of this repo; **`main`** tracks `KurrynDev13/Basalt-Ada`.
 
@@ -32,7 +32,7 @@ Measured on the earlier `v0.7.2-ada.6` base, standalone on a single NVIDIA RTX 3
 - **Hybrid `k8v4` paged KV streaming:** `--kv k8v4 --kv-resident` to fit long context on 8 GB to 24 GB cards.
 - **MTP expert LRU cache:** RAM-backed MTP experts with a hot VRAM LRU cache on `<= 16 GiB` GPUs.
 - **Memory trim (`POST /v1/trim` & `TRIM`):** Working-set and conversation trim command plus trim-before-stop grace window at RAM critical on Windows.
-- **Legacy pack backfill (`--legacy-pack`) & converter guards:** `tools/convert/convert.py --legacy-pack`, `--compat-bf16` Q8_0 projections, `--ignore-meta`, and `dflash2/data` compatibility.
+- **Legacy pack backfill (`--legacy-pack`) & converter guards:** HC8 conversion with stock DFlash 2 and repackable MTP weights, `--compat-bf16` Q8_0 projections and `--ignore-meta`.
 
 ## Requirements
 
@@ -76,7 +76,16 @@ bin/basalt doctor
 ```
 
 For a single Ampere card, use a [GGUF-converted Qwen4 pack](docs/model-file/qwen4-35b-a3b.md) with `hc8`.
-The published Qwen4 NVFP4 pack also uses `hc_fp8` for its hyper-connections, which requires `sm_89` or newer.
+When upgrading from v0.7.2, replace `--kv q4_0` with `--kv nvfp4` (or set `"kv": "nvfp4"` in the config).
+This changes the KV cache, not the expert quantization.
+
+Qwen4 packs with `hc_fp8` (including STQ) can run directly on Ampere. To build an **HC8** pack from GGUF
+experts, adapt a **fresh copy** of the original pack before using it as a `--sections-from` base. Older adapters
+changed DFlash 2 metadata and could leave placeholder MTP weights. Keep the new undo directory until verified.
+
+```sh
+python3 tools/convert/convert.py --legacy-pack --into copy.basalt --undo-dir copy.undo
+```
 
 Put the settings in `basalt_config.json`:
 

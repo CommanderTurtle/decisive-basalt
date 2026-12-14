@@ -142,6 +142,19 @@ class Job:
         self._report("hc8", len(data), time.time() - t)
 
 
+def check_drafter_source(base: ModelFile, meta: dict, fail=die) -> None:
+    """Earlier Ampere adapters rewrote DFlash 2 or aliased every missing MTP matrix to byte zero."""
+    df = meta.get("dflash2") or {}
+    if df.get("section") == "dflash2/data" and "target_layer_ids" in df and "target_layers" not in df:
+        fail(f"{base.path}: obsolete DFlash 2 layout; rerun --legacy-pack on the original, unadapted pack")
+    if "mtp/dense.index" not in base.sections:
+        return
+    rows = [line.split() for line in base.read("mtp/dense.index").decode().splitlines()]
+    at_zero = [f for f in rows if len(f) == 6 and f[4] == "0" and not f[0].startswith("#")]
+    if len(at_zero) > 1 and any(f[1] == "bf16" and ".input_mix_weight_" in f[0] for f in at_zero):
+        fail(f"{base.path}: overlapping MTP placeholders; rerun --legacy-pack on the original, unadapted pack")
+
+
 def mtp_lost_matrices(base: ModelFile, base_meta: dict) -> list[str]:
     """The MTP layer's hyper-connection matrices BASE holds only in hc_fp8 (a --one-copy pack strips them from mtp/dense),
     which --sections-from does not copy: without them the MTP layer cannot run."""
