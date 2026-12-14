@@ -223,15 +223,7 @@ __device__ __forceinline__ void uq_mma(int (&d)[4], const uint32_t (&a)[4], uint
                  : "r"(a[0]), "r"(a[1]), "r"(a[2]), "r"(a[3]), "r"(b0), "r"(b1));
 }
 __device__ __forceinline__ void uq_mma(float (&d)[4], const uint32_t (&a)[4], uint32_t b0, uint32_t b1) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 890
-    asm volatile("mma.sync.aligned.m16n8k32.row.col.f32.e4m3.e4m3.f32 {%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, "
-                 "{%0,%1,%2,%3};\n"
-                 : "+f"(d[0]), "+f"(d[1]), "+f"(d[2]), "+f"(d[3])
-                 : "r"(a[0]), "r"(a[1]), "r"(a[2]), "r"(a[3]), "r"(b0), "r"(b1));
-#else
-    (void) d; (void) a; (void) b0; (void) b1;
-    __trap();
-#endif
+    basalt::kernels::e4m3::mma_scaled(d[0], d[1], d[2], d[3], a[0], a[1], a[2], a[3], b0, b1);
 }
 // The weight row staged as column g (0..31) of a block's tile: a warp's 16 columns are its two 8-column MMA tiles, and
 // tile db column c holds d = 4 (c / 2) + 2 db + c % 2, so the lane that owns columns 2 q, 2 q + 1 of both tiles holds
@@ -322,7 +314,7 @@ __global__ void __launch_bounds__(256, 2) gr_up_mix_q_kernel(const int8_t* __res
         for (int rh = 0; rh < 2; ++rh) {
             const int64_t t = t0 + wm * 32 + mt * 16 + rh * 8 + g;
             if (t >= T) continue;
-            const float sa = ls[t];
+            const float sa = ls[t] * (F8 ? basalt::kernels::e4m3::kProductScale : 1.0f);
             const float4 r4 = *reinterpret_cast<const float4*>(rs + t * HC);
             const float rsc[HC] = {r4.x, r4.y, r4.z, r4.w};
             // the column order of the weight rows (um_col) puts four adjacent columns d in one lane's accumulators

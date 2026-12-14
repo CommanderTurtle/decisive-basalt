@@ -186,7 +186,7 @@ class MtpLostTest(unittest.TestCase):
     def pack(self, path, index_rows, hc_tensors):
         w = ModelWriter(str(path))
         w.add_bytes("mtp/dense", b"\0" * 64)
-        w.add_bytes("mtp/dense.index", "".join(f"{n} bf16 1 8 0 16\n" for n in index_rows).encode())
+        w.add_bytes("mtp/dense.index", "".join(f"{n} bf16 1 8 {i * 16} 16\n" for i, n in enumerate(index_rows)).encode())
         meta = {"format": 2, "name": "base"}
         if hc_tensors is not None:
             meta["hc_fp8"] = {"tensors": {n: {} for n in hc_tensors}}
