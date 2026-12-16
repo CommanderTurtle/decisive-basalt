@@ -182,6 +182,8 @@ if(BUILD_TESTING)
     tests/models/qwen4exp/kernels/dec_moe_parity_window.cpp)
   target_include_directories(dec_moe_parity PRIVATE ${_gpu_include_directories})
   target_link_libraries(dec_moe_parity PRIVATE model_qwen4exp_kernels artifact ggml_quants ${_gpu_runtime_target})
+  basalt_cpu_test(NAME dec_moe_formats_a3b_kq COMMAND dec_moe_parity --a3b-kq --formats-only)
+  basalt_cpu_test(NAME dec_moe_formats_a3b_gsq COMMAND dec_moe_parity --a3b-gsq --formats-only)
   basalt_gpu_test(NAME dec_moe_parity_nvfp4 COMMAND dec_moe_parity --nvfp4)   # synthetic experts: no GGUF needed
   basalt_gpu_test(NAME dec_moe_parity_a3b COMMAND dec_moe_parity --a3b)   # the same at Qwen4-35B-A3B's widths, peer kernel included
   basalt_gpu_test(NAME dec_moe_parity_a3b_mxfp8 COMMAND dec_moe_parity --a3b-mxfp8)   # MXFP8 experts at Qwen4-35B-A3B's widths, peer kernel included

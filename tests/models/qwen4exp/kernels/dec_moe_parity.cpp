@@ -5,7 +5,7 @@
 //     build/dec_moe_parity --a3b [--bench]       (the same NVFP4 experts at Qwen4-35B-A3B's widths: 2048 wide, 512-wide
 //                                                 experts, 256 experts top-8, windows of 1..32 rows; the fused VRAM check
 //                                                 at windows of up to kVerifyDmMaxRows rows, and a two-card window of every width up to them)
-//     build/dec_moe_parity --a3b-kq [--bench]    (Qwen4-35B-A3B's widths with the K-quant pairs of the Unsloth files, CUDA0's tail only)
+//     build/dec_moe_parity --a3b-kq | --a3b-gsq [--bench | --formats-only]   (K-quant and i-quant layer mixes)
 //     build/dec_moe_parity --kq [--bench]        (synthetic Q4_K / Q5_K / Q6_K gate/up with Q5_1 / Q8_0 down, and
 //                                                 IQ2_XXS / IQ2_S / IQ3_XXS / IQ4_XS gate/up with Q5_0 down, and
 //                                                 IQ2_S / IQ3_XXS / IQ3_S gate/up with Q5_1 down, no GGUF)
@@ -18,7 +18,7 @@
 //   window      (two cards) 48 rings through the peer kernel: the peer rows vs native_expert_grouped on the peer
 //   peers       two further peers: the route's kinds, every ring and doorbell (one launch, split, glue) vs a CPU
 //               reference, and the combine reading their rows as it reads the first peer's
-// All bitwise. The mixed i-quant / Q5_1 pairs, and NVFP4 at 2048 x 512, also check group width, the row a
+// All bitwise. The mixed i-quant / Q5_1 pairs and the 2048 x 512 K-quant, i-quant and NVFP4 cases also check group width, the row a
 // token lands in, and a dequantized CPU reference (max absolute and relative error).
 // --bench adds: the VRAM share's grouped call (us, GB/s of expert bytes), and per ring on CUDA0 the route + wait
 // with and without peer entries, alone and behind the VRAM call (what CUDA0 waits for the peer).
@@ -32,10 +32,12 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "usage: dec_moe_parity <shard1.gguf> [layer,layer,...] [--bench | --stress N [--stress-dup] [--stress-torn] "
                      "[--stress-seed N] [--stress-warm PCT]]\n       dec_moe_parity --nvfp4 [--bench | --stress N]\n       dec_moe_parity --a3b [--bench]\n"
                      "       dec_moe_parity --a3b-mxfp8 [--bench]\n"
+                     "       dec_moe_parity --a3b-kq | --a3b-gsq [--bench | --formats-only]\n"
                      "       dec_moe_parity --kq [--bench]\n");
         return 2;
     }
     bool bench = false;
+    bool formats_only = false;
     int stress_n = 0;
     bool stress_dup = false, stress_torn = false;
     unsigned stress_seed = 4242u;
@@ -43,6 +45,7 @@ int main(int argc, char** argv) {
     std::vector<int> layers;
     for (int i = 2; i < argc; ++i) {
         if (std::strcmp(argv[i], "--bench") == 0) { bench = true; continue; }
+        if (std::strcmp(argv[i], "--formats-only") == 0) { formats_only = true; continue; }
         if (std::strcmp(argv[i], "--stress") == 0 && i + 1 < argc) { stress_n = std::atoi(argv[++i]); continue; }
         if (std::strcmp(argv[i], "--stress-dup") == 0) { stress_dup = true; continue; }
         if (std::strcmp(argv[i], "--stress-torn") == 0) { stress_torn = true; continue; }
@@ -54,6 +57,7 @@ int main(int argc, char** argv) {
     }
     const bool a3b_kq = std::strcmp(argv[1], "--a3b-kq") == 0;
     const bool a3b_gsq = std::strcmp(argv[1], "--a3b-gsq") == 0;
+    if (formats_only && (!(a3b_kq || a3b_gsq) || argc != 3)) return 2;
     const bool a3b_mx8 = std::strcmp(argv[1], "--a3b-mxfp8") == 0;
     const bool a3b = a3b_kq || a3b_gsq || a3b_mx8 || std::strcmp(argv[1], "--a3b") == 0;
     const bool nvfp4 = (a3b && !a3b_kq && !a3b_gsq && !a3b_mx8) || std::strcmp(argv[1], "--nvfp4") == 0;
@@ -62,10 +66,6 @@ int main(int argc, char** argv) {
     const bool synth = nvfp4 || a3b_mx8 || kq;
     std::unique_ptr<basalt::GgufFile> gguf_p;
     if (!synth) gguf_p = std::make_unique<basalt::GgufFile>(argv[1]);
-    int ndev = 0;
-    ck(cudaGetDeviceCount(&ndev), "device count");
-    const bool two = ndev >= 2;
-    std::printf("dec_moe_parity: %d device(s)%s\n", ndev, two ? " (window test on device 1)" : "");
     // the layers' formats; by default the first layer of each pair
     std::vector<std::pair<int, int>> fmt(64, {-1, -1});
     std::vector<int> auto_layers;
@@ -73,16 +73,23 @@ int main(int argc, char** argv) {
     if (a3b_mx8) { fmt[0] = {46, 46}; auto_layers.push_back(0); layers.clear(); }
     if (a3b_gsq) {   // representative GSQ-RCO i-quant down pairs at Qwen4-35B-A3B geometry
         fmt[0] = {18, 18}; fmt[1] = {16, 17}; fmt[2] = {21, 21}; fmt[3] = {22, 22}; fmt[4] = {19, 16};
-        auto_layers = {0, 1, 2, 3, 4}; stress_n = 0;
+        fmt[5] = {29, 21}; fmt[6] = {17, 21};
+        // UD-IQ3_XXS layers 0-23, 24-31 and 32-39. One gap disables the tail for the entire model.
+        fmt[7] = {GGML_TYPE_IQ3_XXS, GGML_TYPE_IQ3_S};
+        fmt[8] = {GGML_TYPE_IQ4_XS, GGML_TYPE_Q4_K};
+        fmt[9] = {GGML_TYPE_IQ3_S, GGML_TYPE_IQ4_XS};
     } else if (a3b_kq) {   // the pairs of Unsloth's Qwen4-35B-A3B Q4_K_M / Q4_K_XL / Q6_K / Q8_0 files
         fmt[0] = {12, 13}; fmt[1] = {23, 13}; fmt[2] = {12, 14}; fmt[3] = {13, 14}; fmt[4] = {14, 14}; fmt[5] = {8, 8};
-        auto_layers = {0, 1, 2, 3, 4, 5}; stress_n = 0;
+        fmt[6] = {12, 12}; fmt[7] = {13, 13}; fmt[8] = {13, 12};
     } else if (kq) {
         fmt[0] = {12, 7}; fmt[1] = {12, 8}; fmt[2] = {13, 8}; fmt[3] = {8, 8}; fmt[4] = {14, 8};
         fmt[5] = {16, 6}; fmt[6] = {22, 6}; fmt[7] = {18, 6}; fmt[8] = {23, 6};
         fmt[9] = {21, 8}; fmt[10] = {23, 8};
         fmt[11] = {22, 7}; fmt[12] = {18, 7}; fmt[13] = {21, 7};
-        auto_layers = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13}; stress_n = 0;
+    }
+    if (kq) {
+        for (int l = 0; l < (int) fmt.size(); ++l) if (fmt[l].first >= 0) auto_layers.push_back(l);
+        stress_n = 0;
     }
     for (int l = 0; !synth && l < 64; ++l) {
         const basalt::GgufFile& gguf = *gguf_p;
@@ -95,6 +102,21 @@ int main(int argc, char** argv) {
         if (!seen) auto_layers.push_back(l);
     }
     if (layers.empty()) layers = auto_layers;
+    if (formats_only) {
+        for (int l : layers) {
+            const auto [gt, dt] = fmt[l];
+            for (bool peer : {false, true}) {
+                if (K::dec_moe_formats_ok(gt, dt, H, FF, -1, peer)) continue;
+                std::fprintf(stderr, "missing decode pair %d/%d (peer=%d)\n", gt, dt, (int) peer);
+                ++g_fail;
+            }
+        }
+        return layers.empty() || g_fail ? 1 : 0;
+    }
+    int ndev = 0;
+    ck(cudaGetDeviceCount(&ndev), "device count");
+    const bool two = ndev >= 2;
+    std::printf("dec_moe_parity: %d device(s)%s\n", ndev, two ? " (window test on device 1)" : "");
     if (stress_n > 0) {   // the first listed layer only
         if (!two || fmt[layers[0]].first < 0) { std::fprintf(stderr, "--stress: two cards and a layer with experts\n"); return 2; }
         stress(gguf_p.get(), layers[0], fmt[layers[0]].first, fmt[layers[0]].second, stress_n, stress_dup, stress_torn, stress_seed,
@@ -221,7 +243,7 @@ int main(int argc, char** argv) {
             }
             const bool iq_ref = kq && dt == GGML_TYPE_Q5_1 &&
                                 (gt == GGML_TYPE_IQ2_S || gt == GGML_TYPE_IQ3_XXS || gt == GGML_TYPE_IQ3_S);
-            if (d == 0 && (iq_ref || (nvfp4 && a3b))) {
+            if (d == 0 && (iq_ref || a3b_kq || a3b_gsq || (nvfp4 && a3b))) {
                 const auto xq = down(static_cast<const uint8_t*>(dv[d].xq), (size_t) MT * H / 32 * 36);
                 check_iq_q5_reference(L, blobs, xq, G, b, l, dv[d].blob);
 
