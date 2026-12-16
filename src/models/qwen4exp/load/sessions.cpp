@@ -45,7 +45,7 @@ int64_t elastic_kv_floor(Context& context) {
     const bool split_same = *context.split_same;
     const int64_t kv_base = o.batch > 0 ? basalt::core::kElasticKvBaseBatch : basalt::core::kElasticKvBase;
     // (a dense model has no expert cache to give the unbacked cells' VRAM to: its K/V is backed whole)
-    return o.serve && !split_same && !g.dense() && o.kv_resident == 0 && !o.vram_elastic &&
+    return o.serve && !split_same && !g.dense() && !o.vram_elastic &&
            o.max_context > kv_base ? kv_base : 0;
 }
 
@@ -260,9 +260,11 @@ int sessions(Context& context) {
         std::vector<int> devs;
         ~KvReservoirGuard() { for (const int d : devs) basalt::core::KvArena::set_card_reservoir(d, nullptr); }
     } kv_reservoir_guard;
-    if (o.kv_floor != 0 && (kv_floor <= 0 || !basalt::core::vmm::supported())) {
-        basalt::log::info("basalt kv", "qwen4exp: --kv-pool %s: every session's KV is allocated whole at start and held, so "
-                             "the floor is held already", basalt::core::kv_floor_text(o.kv_floor).c_str());
+    if (o.kv_floor != 0 && (kv_floor <= 0 || o.kv_resident > 0 || !basalt::core::vmm::supported())) {
+        basalt::log::info("basalt kv", "qwen4exp: --kv-pool %s: %s, so "
+                             "the floor is held already", basalt::core::kv_floor_text(o.kv_floor).c_str(),
+                             o.kv_resident > 0 ? "streamed KV uses fixed VRAM pools"
+                                               : "every session's KV is allocated whole at start and held");
     } else if (o.kv_floor != 0) {
         for (size_t k = 0; k <= stages.size(); ++k) {
             const int dev = k == 0 ? 0 : stages[k - 1]->dev;
@@ -422,8 +424,9 @@ int sessions(Context& context) {
                 const int res_mib = (n_slots <= 1 && !o.vram_reserve_given)
                     ? std::min(o.vram_reserve_mib, kSmallReserveMib) : o.vram_reserve_mib;
                 const uint64_t reserve_b = (uint64_t) std::max(res_mib, 0) << 20;
-                const int want = basalt::kernels::verify_window_rows(n_slots, o.spec);
-                const int rows = std::min(want, std::max({o.spec, std::min(n_slots, basalt::kernels::kVerifyHostMaxT), 2}));
+                const int width = std::max(o.spec, o.jev);
+                const int want = basalt::kernels::verify_window_rows(n_slots, width);
+                const int rows = std::min(want, std::max({width, std::min(n_slots, basalt::kernels::kVerifyHostMaxT), 2}));
                 StagePostCache spc;
                 if (o.serve) {
                     spc.verify_arena = basalt::core::Verifier::arena_bytes(stage_wt, g, stage_ss, stage_head, rows);

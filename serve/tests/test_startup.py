@@ -223,8 +223,16 @@ class BackgroundChecks(unittest.TestCase):
 
     def a(self, **kw):
         base = dict(gpu=None, gpu_mode=None, gpu_share=None, mock_engine=False, model="/m/x.basalt", engine_bin="/e/basalt",
-                    config="c.json", vision="off", alias="X", skipped=[], grammar=True, debug=False)
+                    config="c.json", vision="off", alias="X", skipped=[], grammar=True, debug=False, jev=0)
         return mock.Mock(**{**base, **kw})
+
+    def test_jev_lanes_reach_single_and_pool_plans(self):
+        for mode, planner in ((None, "model_plan"), ("pool", "pool_plans")):
+            for lanes in (0, 8):
+                with self.subTest(mode=mode, lanes=lanes), mock.patch.object(server, planner) as plan:
+                    server.plan_of(self.a(gpu_mode=mode, jev=lanes), ["--batch", "1"], ["--spec", "0"])
+                    expected = ["--batch", "1", "--spec", "0"] + (["--jev", "8"] if lanes else [])
+                    self.assertEqual(plan.call_args.args[3], expected)
 
     def test_a_failed_engine_plan_is_a_model_error_not_an_exit(self):
         with mock.patch.object(server, "model_plan", side_effect=ValueError("no card")):

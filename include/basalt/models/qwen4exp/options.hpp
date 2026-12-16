@@ -8,9 +8,11 @@
 namespace basalt::models::qwen4exp {
 
 struct Options : CommonOptions {
-    /// The forms the pack's weights are in, from its sections (engine_run): the prompt path's readers and buffers follow them.
+    /// The forms the pack's weights are in, from its sections and its tensors' types (engine_run): the prompt path's
+    /// readers and buffers follow them.
     bool native_dense = false;   ///< the dense projections are native GGUF blocks (no int8 copy)
     bool hc_bf16 = false;        ///< the hyper-connection matrices are BF16 (no int8 or FP8 copy)
+    bool bf16_dense = false;     ///< a dense projection is a BF16 matrix (the prompt path's BF16 products need their buffer)
     /// The verifier's window rows, decided when the expert cache is sized (cache_size): the batch slots' whole draft
     /// windows (kernels::verify_window_rows) when that leaves every expert resident, else the most rows that do; 0
     /// before the decision.
@@ -67,6 +69,9 @@ struct Options : CommonOptions {
     /// Opt-in: the expert cache in physical segments (CUDA virtual memory management), so the serve loop's
     /// `VRAM <reserve_mib>` command can give part of it back to other programs and take it again.  Off: one cudaMalloc.
     bool vram_elastic = false;
+    /// --release-vram-commit, Windows: decommit the eviction backing WDDM charges to the commit for every GPU allocation,
+    /// once loaded and between requests (platform/vram_backing.hpp says what it risks).
+    bool release_vram_commit = false;
     int64_t vram_segment_mib = model::flag_default::vram_segment_mib;
     /// Batched prompt processing in chunks of this many tokens (0 = the token path).
     int64_t prefill_chunk = 0;

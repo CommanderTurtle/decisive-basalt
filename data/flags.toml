@@ -204,6 +204,9 @@ vram-segment-mib.help_in = "vram-elastic"
 vram-segment-mib.doc = {type = "MiB, at least 64", default = "512", text = "Flash-Next only. Segment size for `vram-elastic`."}
 jev.flag = {value = "N", type = "custom", models = ["qwen4exp"]}
 jev.help = "--serve: decision lane limit, 0..8 (default 0: off), independent of chat slots"
+release-vram-commit.flag = {models = ["qwen4exp"]}
+release-vram-commit.help = "--serve, Windows: give back the system commit WDDM charges for every GPU allocation (its eviction backing)\nonce loaded and between requests; if another program then pushes the engine's VRAM out, the engine can hang"
+release-vram-commit.doc = {type = "switch", default = "off", text = "Flash-Next only, Windows. Give back the system commit WDDM charges for every GPU allocation (its eviction backing) once the model is loaded and between requests. If another program then pushes the engine's VRAM out, the engine can hang."}
 max-running.flag = {value = "N", type = "int", min = 0, default = 0, except = ["ernie55", "glm5next"]}
 max-running.help = "--serve: the most requests that run at once (default 1; vLLM's max_num_seqs;\n1 is the same as leaving it out).\nThe slots come from the model's KV pool, made beside one conversation of the\nwhole --max-context, and the batch windows are sized for N: more costs more\nmemory at start. A model of one slot takes no slot flag"
 prompt-cache-every.flag = {value = "N", type = "i64", min = 0, default = 16384, models = ["qwen4exp"]}
@@ -271,6 +274,9 @@ cvec-mode.doc = {type = "`add`, `project`", default = "`add`", text = "Flash-Nex
 cvec-dir.flag = {value = "per-layer|single:L", type = "custom", default = "per-layer", models = ["qwen4exp"]}
 cvec-dir.help = "each layer's own direction (default) or layer L's everywhere (project)"
 cvec-dir.doc = {type = "`per-layer`, `single:L`", default = "`per-layer`", text = "Flash-Next only. Each layer's own direction, or layer L's everywhere."}
+ablate.flag = {value = "FILE", type = "string", models = ["qwen4exp"]}
+ablate.help = "project the post-MoE residual stream away from an external direction bank\n(a controlvector GGUF of direction.<layer> unit rows).\nOff by default"
+ablate.doc = {type = "file", default = "off", text = "Flash-Next and Qwen4-35B-A3B: a `controlvector` GGUF of `direction.<layer>` unit rows at layers 1 to the last (layer 0 carries none), projected out of the stream after the FFN write (`h <- h - (h.v) v`)."}
 prefill.flag = {value = "CHUNK", type = "custom", default = "auto", models = ["qwen4exp"]}
 prefill.help = "batched prompt processing in chunks of CHUNK tokens (default auto); auto = the fewest\nequal chunks of at most 16384 tokens (32768 for packs whose expert blobs\nexceed 1.5 MiB, such as NVFP4), within\nwhat the expert cache can lend (with --resident-experts the lent slots the\nRAM copy backs, else 8192); auto:N (8192, 16384, 32768 or 65536; another N is\nrounded down to one of them, at least 8192) sets the ceiling"
 prefill.doc = {type = "`auto`, `auto:N` (N = 8192, 16384, 32768 or 65536; another N rounds down to one of them, at least 8192), or tokens", default = "`auto`", text = "Flash-Next only. Prompt chunk size."}
@@ -488,6 +494,9 @@ vision-exe.doc = {type = "path", default = "none", text = "The sidecar encoder e
 media-cache.flag = {action = "switch", scope = "entry"}
 media-cache.help = "reuse in-memory image embeddings with --vision dynamic when the engine supports it"
 media-cache.doc = {type = "switch", default = "off", text = "With `vision` `dynamic`: an image seen before is sent to the engine as the embeddings it still holds, not encoded again, when the engine supports it."}
+vision-cache-mib.flag = {value = "N", type = "int", default = 1024, scope = "entry"}
+vision-cache-mib.help = "disk cache budget in MiB for encoded vision embeddings (default 1024)"
+vision-cache-mib.doc = {type = "integer (MiB)", default = "`1024`", text = "Disk cache retention budget in MiB for encoded vision embeddings (`SVE1` files under the temp `basalt-vision-*` folder) for both `dynamic` and sidecar encoders. Raising it avoids re-encoding earlier images in long multi-image histories; with `media-cache` on, retained embeddings also stay in RAM."}
 image-url-host.flag = {value = "HOST[:PORT]", type = "image-url-host", action = "append"}
 image-url-host.help = "let requests from other machines name http(s) image URLs on exactly this host (repeatable; without a port, 80 and 443). A name must resolve to public addresses; an IP address is taken as written. Requests from this machine need no flag"
 image-url-host.doc = {type = "`HOST` or `HOST:PORT`, repeatable", default = "none", text = "Allow `http(s)` image URLs on this host from other machines. [image sources](image-sources.md)"}

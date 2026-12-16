@@ -206,15 +206,20 @@ def check_settings(a, file_engine: list[str], cli_engine: list[str]) -> None:
             fail(str(e))
 
 
+def jev_words(a) -> list[str]:
+    return ["--jev", str(a.jev)] if a.jev else []
+
+
 def plan_of(a, file_engine: list[str], cli_engine: list[str]):
     """The engine's gpu plan for a model (see model_plan), or the ValueError it gave; None for a model with no engine to
     ask. It runs the engine, so the models' plans are asked for at once."""
     if not pack_model(a) or a.mock_engine:
         return None
     try:
+        words = file_engine + cli_engine + jev_words(a)
         if gpu_text(a.gpu_mode) == "pool":
-            return pool_plans(a.engine_bin, a.model, a.gpu, file_engine + cli_engine)
-        return model_plan(a.engine_bin, a.model, a.gpu, file_engine + cli_engine, a.gpu_mode, a.gpu_share)
+            return pool_plans(a.engine_bin, a.model, a.gpu, words)
+        return model_plan(a.engine_bin, a.model, a.gpu, words, a.gpu_mode, a.gpu_share)
     except ValueError as e:
         return e
 
@@ -386,9 +391,9 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
         if cfg.get("vision"):
             mode = cfg["vision"].get("mode")
             if mode == "dynamic":
-                vision = EngineVision({**cfg["vision"], "media_cache": a.media_cache})
+                vision = EngineVision({**cfg["vision"], "media_cache": a.media_cache, "cache_mib": a.vision_cache_mib})
             else:
-                vision = Vision(cfg["vision"], log=cfg.get("log"), env=vision_env(env, mode), start=not multi)
+                vision = Vision({**cfg["vision"], "cache_mib": a.vision_cache_mib}, log=cfg.get("log"), env=vision_env(env, mode), start=not multi)
         if a.lazy and not multi:
             print(tagged("model", "unloaded, the first request loads it"), flush=True)
         has_grammar = known is not None and "--grammar" in known
@@ -398,7 +403,7 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
         if a.jev:
             if known is None or "--jev" not in known:
                 raise ModelError("--jev requires rebuilding the Basalt binary with this checkout")
-            gwords += ["--jev", str(a.jev)]
+            gwords += jev_words(a)
         if not more_samplers and more_samplers_on(sampling_defaults):
             raise ModelError("--more-samplers is off: a default that sets " + ", ".join(more_samplers_on(sampling_defaults))
                              + " needs --more-samplers on")

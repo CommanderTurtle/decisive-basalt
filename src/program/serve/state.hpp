@@ -194,6 +194,8 @@ public:
     virtual size_t spill_to_disk(bool at_exit, size_t limit) = 0;
     virtual bool park_idle_engine(std::string& e) = 0;
     virtual void kv_ceiling_note() {}   // a model with an elastic KV sends its ceiling again when it moves
+    virtual void vram_commit_sweep() {}   // a model on Windows gives back the commit its GPU allocations are charged
+
     // ---- Jev: what the model answers for a scoring request; a model that cannot score takes the defaults ----
     virtual bool expire_jev(std::string&, bool = false) { return true; }   // release what the scoring request borrowed
     virtual void decision_read(bool) {}
@@ -480,6 +482,7 @@ public:
         // rows, then the turn checkpoint at the prompt's last token when `pend_check`
         std::vector<int32_t> pend;
         bool pend_check = false;
+        double pend_read_ms = 0.0;   ///< ms spent reading deferred prompt tokens (w.reading), reported on BDONE
         // the decode gap warnings (decode_gaps.hpp): the gap from this slot's previous emit.  Admission does
         // `sl = BSlot{}`, which resets these: the first window after admission is never judged
         bool gap_armed = false;

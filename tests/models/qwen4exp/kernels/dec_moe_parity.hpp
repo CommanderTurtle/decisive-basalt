@@ -131,8 +131,16 @@ inline std::vector<uint8_t> mxfp8_blobs(const K::NativeExpertLayout& L, int nx, 
 // down): random bytes, then finite small fp16 block scales (the first two halves of a Q4_K / Q5_K / Q5_1 block, the
 // first half of the others; IQ3_S / IQ4_XS keep d in the block's first two bytes)
 inline void kq_fix_scales(uint8_t* p, size_t bytes, int type, std::mt19937& rng) {
-    const size_t bs = type == 12 ? 144 : type == 13 ? 176 : type == 14 ? 210 : type == 7 ? 24 : type == 6 ? 22
-                    : type == 16 ? 66 : type == 22 ? 82 : type == 18 ? 98 : type == 21 ? 110 : type == 23 ? 136 : 34;
+    if (type == 29) {   // IQ1_M: no block d header; packed upper scale nibbles sit at offsets 48..55 (56 B/block)
+        for (size_t o = 0; o + 56 <= bytes; o += 56)
+            for (int j = 0; j < 8; ++j) p[o + 48 + j] = (uint8_t) (0x20u + (rng() & 0x1Fu));
+        return;
+    }
+    const size_t bs = ggml_type_size((ggml_type) type);
+    if (!bs || bytes % bs != 0) {
+        std::fprintf(stderr, "invalid expert block span: type %d, %zu bytes\n", type, bytes);
+        std::exit(1);
+    }
     std::uniform_int_distribution<int> ex(2, 5), man(0, 1023);
     for (size_t o = 0; o + bs <= bytes; o += bs) {
         if (type == 14) {   // Q6_K: the fp16 scale ends the block

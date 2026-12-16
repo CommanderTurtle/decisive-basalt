@@ -15,7 +15,7 @@ Jev uses the Qwen4Exp scorer (Qwen4 and Qwen3.8-Flash-Next). On a mixed-model se
 to override the server default, and leave it at `0` for other architectures. A request's `model` selects the
 configured scorer; omitting it selects the first model.
 
-The engine requires a version 2 `.basalt` pack. An existing version 1 pack can be migrated with upstream's
+The engine reads version 2 and version 3 `.basalt` packs. A version 1 pack can be migrated with upstream's
 [pack migration](../../tools/migrations/README.md), preserving its weights and quantization.
 
 ## Runtime and settings

@@ -49,9 +49,10 @@ bool Prefill::Run::Chunk::qsa(const core::LayerView& v) {
         // filled (a native first product fills none: they round the FP16 rows themselves) and stay FP32 (their rows
         // are small)
         if (!dense_proj(m.gemm, g.native_dense, v, m.mixed_h, T, {{"attn_q.weight", wq, m.Qfb}, {"attn_k.weight", wk, m.Kb},
-                                                                  {"attn_v.weight", wv, m.Vb}}, err, i8::Epilogue::StoreBF16) ||
+                                                                  {"attn_v.weight", wv, m.Vb}}, err, i8::Epilogue::StoreBF16,
+                        m.mixed_bf) ||
             !(idx_i8 ? dense_proj(m.gemm, false, v, g.native_dense ? m.mixed_h : nullptr, T, {{"indexer.q_proj.weight", wiq, m.q_idx},
-                                                                 {"indexer.k_proj.weight", wik, m.idx_raw}}, err)
+                                                                 {"indexer.k_proj.weight", wik, m.idx_raw}}, err, i8::Epilogue::Store, nullptr)
                      : indexer_bf16()))
             return false;
         norm_rope(m.Kb, 512, 256, m.Kb, 512, 256, (const float*) wkn->data, T, 2, 256, EPS, p0,
@@ -60,12 +61,15 @@ bool Prefill::Run::Chunk::qsa(const core::LayerView& v) {
         if (idx_i8 && !g.native_dense) {
             if (!dense_proj(m.gemm, false, v, m.mixed_h, T,
                             {{"attn_q.weight", wq, m.Qf}, {"attn_k.weight", wk, m.Kc}, {"attn_v.weight", wv, m.Vc},
-                             {"indexer.q_proj.weight", wiq, m.q_idx}, {"indexer.k_proj.weight", wik, m.idx_raw}}, err))
+                             {"indexer.q_proj.weight", wiq, m.q_idx}, {"indexer.k_proj.weight", wik, m.idx_raw}}, err,
+                            i8::Epilogue::Store, m.mixed_bf))
                 return false;
         } else if (!dense_proj(m.gemm, g.native_dense, v, m.mixed_h, T,
-                               {{"attn_q.weight", wq, m.Qf}, {"attn_k.weight", wk, m.Kc}, {"attn_v.weight", wv, m.Vc}}, err) ||
+                               {{"attn_q.weight", wq, m.Qf}, {"attn_k.weight", wk, m.Kc}, {"attn_v.weight", wv, m.Vc}}, err,
+                               i8::Epilogue::Store, m.mixed_bf) ||
                    !(idx_i8 ? dense_proj(m.gemm, false, v, m.mixed_h, T, {{"indexer.q_proj.weight", wiq, m.q_idx},
-                                                                          {"indexer.k_proj.weight", wik, m.idx_raw}}, err)
+                                                                          {"indexer.k_proj.weight", wik, m.idx_raw}}, err,
+                                                                        i8::Epilogue::Store, nullptr)
                             : indexer_bf16())) {
             return false;
         }
@@ -87,11 +91,17 @@ bool Prefill::Run::Chunk::qsa(const core::LayerView& v) {
                   host_w, staged ? &m.stage : nullptr);
     } else if (st.kv_hybrid) {   // K8V4: K INT8 unrotated, V rotated Q4_0 (only V and the output rotate)
         basalt::kernels::fwht256_inplace_cuda(m.Vc, T * 2, m.cs);
+        const basalt::kernels::KvHostPools hk = basalt::kernels::kv_hybrid_k_host(st.host);
+        const basalt::kernels::KvHostPools hv = basalt::kernels::kv_hybrid_v_host(st.host);
+        const basalt::kernels::KvHostPools sk = staged ? basalt::kernels::kv_hybrid_k_host(m.stage)
+                                                       : basalt::kernels::KvHostPools{};
+        const basalt::kernels::KvHostPools sv = staged ? basalt::kernels::kv_hybrid_v_host(m.stage)
+                                                       : basalt::kernels::KvHostPools{};
         kv_append(m.Kc, m.Kc, T, p0, st.page_table, s.page_size, nullptr, nullptr,
-                  st.k_q, st.k_q, st.k_scale, st.k_scale, m.cs, nullptr,   // mode 0: no host mirror
-                  staged ? &m.stage : nullptr);
+                  st.k_q, st.k_q, st.k_scale, st.k_scale, m.cs, st.host.present() ? &hk : nullptr,
+                  staged ? &sk : nullptr);
         basalt::kernels::kv_append_q4(st.v_q4, st.v_q4, st.page_table, p0, T, m.Vc, m.Vc, s, m.cs,
-                                      nullptr, staged ? &m.stage : nullptr);
+                                      st.host.present() ? &hv : nullptr, staged ? &sv : nullptr);
     } else {
         if (st.kv_rot) {   // rotated K and V (kv_q4.hpp), the queries below too, the output back
             basalt::kernels::fwht256_inplace_cuda(m.Kc, T * 2, m.cs);
@@ -295,7 +305,7 @@ bool Prefill::Run::Chunk::qsa(const core::LayerView& v) {
     }
     // the o-projection: from the plane the attention filled (rows_i8), else from its FP16 rows
     if (!dense_proj(m.gemm, g.native_dense, v, rows_i8 ? nullptr : m.attn_h, T, {{"attn_output.weight", wo, m.bo}}, err,
-                    i8::Epilogue::StoreBF16))
+                    i8::Epilogue::StoreBF16, nullptr))
         return false;
     ++qsa_index;
     return true;

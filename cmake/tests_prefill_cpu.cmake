@@ -54,6 +54,12 @@ if(BUILD_TESTING)
     basalt_gpu_test(NAME prefill_layout_${_mode} COMMAND prefill_layout_test ${_mode})
     set_tests_properties(prefill_layout_${_mode} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   endforeach()
+  # the prompt path's product against a resident BF16 projection (a pack's QSA K/V) against bf16_w rounded and a
+  # double-precision CPU product, rows bitwise at any chunk width
+  add_executable(prefill_bf16_proj_test tests/models/qwen4exp/prefill/prefill_bf16_proj_test.cpp)
+  target_link_libraries(prefill_bf16_proj_test PRIVATE model_qwen4exp_prefill ${_gpu_runtime_target})
+  basalt_gpu_test(NAME prefill_bf16_proj_test COMMAND prefill_bf16_proj_test --no-bench)
+  set_tests_properties(prefill_bf16_proj_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
   # MMQ for the K-quant experts against the FP16 dequant + cuBLAS path and a double-precision reference (--bench: timings)
   add_executable(prefill_mmq_iq1s_test tests/cuda/prefill_mmq_iq1s_test.cpp)
   target_link_libraries(prefill_mmq_iq1s_test PRIVATE model_qwen4exp_prefill mmq kernels ${_gpu_runtime_target})
@@ -182,6 +188,8 @@ if(BUILD_TESTING)
     tests/models/qwen4exp/kernels/dec_moe_parity_window.cpp)
   target_include_directories(dec_moe_parity PRIVATE ${_gpu_include_directories})
   target_link_libraries(dec_moe_parity PRIVATE model_qwen4exp_kernels artifact ggml_quants ${_gpu_runtime_target})
+  basalt_cpu_test(NAME dec_moe_formats_a3b_kq COMMAND dec_moe_parity --a3b-kq --formats-only)
+  basalt_cpu_test(NAME dec_moe_formats_a3b_gsq COMMAND dec_moe_parity --a3b-gsq --formats-only)
   basalt_gpu_test(NAME dec_moe_parity_nvfp4 COMMAND dec_moe_parity --nvfp4)   # synthetic experts: no GGUF needed
   basalt_gpu_test(NAME dec_moe_parity_a3b COMMAND dec_moe_parity --a3b)   # the same at Qwen4-35B-A3B's widths, peer kernel included
   basalt_gpu_test(NAME dec_moe_parity_a3b_mxfp8 COMMAND dec_moe_parity --a3b-mxfp8)   # MXFP8 experts at Qwen4-35B-A3B's widths, peer kernel included

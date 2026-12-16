@@ -275,8 +275,10 @@ public:
         }
         return staged + core::ExpertTier::least_free(m_.tier_spec(card_), tier_reserve());
     }
+    bool ensure_staging(std::string& err);
     bool ensure_tier(std::string& err);
 
+    bool prepare_tier_staging(std::string& err) override { return ensure_staging(err); }
     core::ExpertTier* expert_tier(std::string& err) override { return ensure_tier(err) ? tier_.get() : nullptr; }
     void stage_rows(int T, const float* x, void* stream) override;
 

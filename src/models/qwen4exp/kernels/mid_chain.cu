@@ -651,6 +651,9 @@ void MID_FN(mid_chain_init)() {
     MidDev& d = mid_dev();
     if (d.checked) return;
     d.checked = true;
+#if BASALT_CUDA_CC < 90
+    return;
+#endif
     int dev = 0, optin = 0, sms = 0;
     cudaGetDevice(&dev);
     cudaDeviceGetAttribute(&optin, cudaDevAttrMaxSharedMemoryPerBlockOptin, dev);
@@ -754,6 +757,8 @@ void MID_FN(mid_chain)(const MidChainArgs& a, void* stream) {
     }
 #else
     (void) stream;
+    basalt::log::error("basalt", "mid_chain: requires sm_90+ TMA");
+    std::exit(1);
 #endif
 }
 

@@ -548,8 +548,8 @@ private:
     void rank_ahead();
     bool adapt();
     void xq_settle();
-    bool xq_round();
-    bool xq_advance(bool wait);
+    bool xq_round(bool defer_copies = false);
+    bool xq_advance(bool wait, bool defer_copies = false);
     bool xq_drain();
     void save_profile(const char* why);
     void make_view(basalt::core::SessionState& v, int b, size_t stage = 0);
@@ -564,6 +564,8 @@ private:
     basalt::program::KvCeiling kv_ceiling_fit();
     int64_t kv_ceiling();
     void kv_ceiling_note();
+    void vram_commit_sweep();
+    size_t vram_sweep_used = 0;   // the device's used memory at the last commit sweep
     bool move_routed_below(int64_t first, const char* why, std::string& e,
                            const std::vector<serve_loans::LentEntry>* lent_out = nullptr);
     bool kv_drain(std::string& e);

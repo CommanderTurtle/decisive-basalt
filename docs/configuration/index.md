@@ -166,6 +166,7 @@ namespace, supply its `namespace` alongside its `name`. The server offers only t
 | `resident-cpu-experts` | engine | switch | off (implied by `resident-experts`) | Flash-Next only. With `mmap-experts`: keep RAM-resident experts in ordinary RAM. |
 | `vram-elastic` | engine | switch | off | Flash-Next only. Hold the expert cache in segments so `POST /v1/vram` can lend VRAM between requests ([queued while a request runs](../running.md#lending-vram-post-v1vram)). |
 | `vram-segment-mib` | engine | MiB, at least 64 | 512 | Flash-Next only. Segment size for `vram-elastic`. |
+| `release-vram-commit` | engine | switch | off | Flash-Next only, Windows. Give back the system commit WDDM charges for every GPU allocation (its eviction backing) once the model is loaded and between requests. If another program then pushes the engine's VRAM out, the engine can hang. |
 | `ple-io` | engine | `direct`, `ram` | `direct` | Qwen4-35B-A3B, DeepSeek and Hy4-flash (the models with an n-gram table). `direct`: rows are read from the SSD in 4 KiB reads, so the table takes no RAM of its own; `ram`: the whole table is locked in RAM at start (in transparent huge pages where the system gives them), which reads its rows faster and takes the RAM. A rotational disk needs `ram`. On Linux the GPU driver holds the lock, so the process's locked-memory limit (`ulimit -l`, systemd `LimitMEMLOCK`) does not cap it. |
 | `ple-row-cache` | engine | rows | 1048576 (`0` = off) | Qwen4-35B-A3B. Bounded cache of fetched n-gram rows, 90 bytes each. |
 | `ple-inflight` | engine | integer, at least 1 | 256 | Qwen4-35B-A3B. Outstanding SSD reads of the n-gram table with `ple-io direct`. |
@@ -251,6 +252,7 @@ Each idle batch slot keeps its own conversation in RAM outside the `conversation
 | `vision` | entry | `off`, `dynamic`, `cpu`, GPU number | `off` | Image input. A GPU number runs a sidecar on that card (a slice of its expert cache). `cpu` is slow. Needs a model with a vision projector. 32 MiB and 64 megapixels per image. [running](../running.md#vision---vision) |
 | `vision-exe` | entry | path | none | The sidecar encoder executable of a GPU-number or `cpu` `vision`. Default: `basalt-vision` (with the engine's suffix, `.exe` on Windows) beside the engine binary. |
 | `media-cache` | entry | switch | off | With `vision` `dynamic`: an image seen before is sent to the engine as the embeddings it still holds, not encoded again, when the engine supports it. |
+| `vision-cache-mib` | entry | integer (MiB) | `1024` | Disk cache retention budget in MiB for encoded vision embeddings (`SVE1` files under the temp `basalt-vision-*` folder) for both `dynamic` and sidecar encoders. Raising it avoids re-encoding earlier images in long multi-image histories; with `media-cache` on, retained embeddings also stay in RAM. |
 | `image-url-host` | server | `HOST` or `HOST:PORT`, repeatable | none | Allow `http(s)` image URLs on this host from other machines. [image sources](image-sources.md) |
 | `image-dir` | server | directory, repeatable | none | Allow image files under this directory from other machines. [image sources](image-sources.md) |
 | `image-remote-only` | server | switch | off | Treat this machine's requests as remote too. [image sources](image-sources.md) |
@@ -272,3 +274,28 @@ A split or a peer's prompt stage keeps it on every card: each stage applies the 
 | `control-vector-layer-range` | engine | `A B` | 1 to last layer | Flash-Next only. Layers it applies to, inclusive. |
 | `cvec-mode` | engine | `add`, `project` | `add` | Flash-Next only. `add`: h += s v. `project`: h -= s (h.v) v. |
 | `cvec-dir` | engine | `per-layer`, `single:L` | `per-layer` | Flash-Next only. Each layer's own direction, or layer L's everywhere. |
+
+## Refusal-direction bank
+
+An external GGUF of unit directions applied to the post-MoE residual stream after the FFN write, at the layers the
+model's bank names: Flash-Next and Qwen4-35B-A3B take layers 1 through the last as eligible, steering only the ones the
+bank carries a direction for (layer 0 carries none, and a zero row stays unsteered). It changes the model's output; no
+bank is loaded unless the setting is given, and switching banks needs a restart.
+
+<!-- flag rows: engine -->
+| Setting | Where | Type, values | Default | What it does |
+| --- | --- | --- | --- | --- |
+| `ablate` | engine | file | off | Flash-Next and Qwen4-35B-A3B: a `controlvector` GGUF of `direction.<layer>` unit rows at layers 1 to the last (layer 0 carries none), projected out of the stream after the FFN write (`h <- h - (h.v) v`). |
+
+For Flash-Next and Qwen4-35B-A3B, both served by the qwen4exp adapter, the engine validates the bank:
+`general.architecture` must be `controlvector`, the `controlvector.model_hint` (when present) must be `qwen4exp`, and
+every `direction.<layer>` name must carry a whole layer number, with at most one tensor per eligible layer. The value
+checks apply to the eligible layers — 1 through the last, the rows that are actually steered: every such tensor must be
+F32 of the model's width, its values must be finite, and each row is renormalized in float64 to a unit direction before
+upload. A tensor for layer 0 or a layer past the model is ignored; its values are never read. A layer the bank carries
+no direction for, and a zero row, stay unsteered. A bank is refused unless at least one eligible row is nonzero: no
+tensor for a layer in 1 to the last, or every eligible row zero, fails to load with a clear error rather than steering
+nothing. An Inkling 2 `maya.ablate` bank is refused with a clear error (its format is a separate bank).
+
+Bank provenance: the Flash-Next bank is Huihui's abliterated direction bank; the Qwen4-35B-A3B bank is derived from
+`alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF`. Each bank keeps its own license.

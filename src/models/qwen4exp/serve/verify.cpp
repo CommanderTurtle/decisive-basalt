@@ -1,5 +1,6 @@
 // src/models/qwen4exp/serve/verify.cpp - verify operations for the persistent engine.
 #include "basalt/core/gpu_mem_info.hpp"
+#include "basalt/platform/vram_backing.hpp"
 #include "basalt/models/qwen4exp/shared_names.hpp"
 #include "engine.hpp"
 #include "../cli/kv_batch.hpp"
@@ -185,8 +186,10 @@ int Engine::init_verify() {
         basalt::log::warn("basalt serve", "verify window arena %.1f MiB, the expert cache was sized for %.1f MiB",
                           (double) ver.arena_held() / 1048576.0, (double) window_arena_planned / 1048576.0);
     if (df_on) {   // the windows and the prompt chunks write the block drafter's taps
-        ver.set_dflash2_taps(dflash2.taps(0), dflash2.tap_ld(), dflash2.config().targets);
-        sp.set_dflash2_taps(dflash2.taps(1), dflash2.tap_ld(), basalt::core::Dflash2Drafter::kTapRows, dflash2.config().targets);
+        const bool tap_hc_mean = !dflash2.config().causal;
+        ver.set_dflash2_taps(dflash2.taps(0), dflash2.tap_ld(), dflash2.config().targets, tap_hc_mean);
+        sp.set_dflash2_taps(dflash2.taps(1), dflash2.tap_ld(), basalt::core::Dflash2Drafter::kTapRows,
+                            dflash2.config().targets, tap_hc_mean);
     }
     if (dm_on) {   // the DMTP drafter's taps take the same wiring (the two block drafters never load together)
         ver.set_dmtp_taps(dmtp.taps(0), dmtp.tap_ld(), dmtp.config().targets);
@@ -275,6 +278,18 @@ int Engine::capture_windows() {
             basalt::log::error("basalt serve", "capturing the dmtp draft graphs failed: %s", err.c_str());
             return 1;
         }
+    }
+    if (o.release_vram_commit && basalt::platform::vram_backing_supported()) {
+        std::string why;
+        if (!basalt::platform::restore_vram_backing_on_suspend(why))
+            basalt::log::warn("basalt", "%s; a sleep may lose the VRAM", why.c_str());
+        const basalt::platform::BackingSweep sweep = basalt::platform::release_vram_backing();
+        size_t free_b = 0, total_b = 0;
+        if (basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess) vram_sweep_used = total_b - free_b;
+        else (void) cudaGetLastError();
+        basalt::log::info("basalt serve", "VRAM commit: %.2f GiB of VRAM backing given back to the commit (%llu regions; "
+                          "%.2f GiB kept, it holds pages)", (double) sweep.released_bytes / 1073741824.0,
+                          (unsigned long long) sweep.released_regions, (double) sweep.kept_bytes / 1073741824.0);
     }
     ple_table.rearm_keepalive();   // a long load must not lapse the SSD keep-alive window before the first request
     std::printf("INFO %s\n", basalt::program::spill_words(tier_spill).c_str());   // experts only the file holds
