@@ -1,5 +1,5 @@
 // Written by tools/flags/gen.py from data/flags.toml: edit the table and run it again.
-// table sha256 982a174d10d256a2a69b2a3c375cbfef38006884566129d9d1efd113782a3b9d
+// table sha256 cbb67aded5dd3520b9a31ab074780dd3aa4948f03988262b12618cc39158ad4b
 // models sha256 27409313a9addd8fc6878fe9d43672ffdec8bb84d9696dfe6da0c7adc59bfab1
 //
 // BASALT_FLAG(id, name, kind, common, eq, models, min_models, min, choices, error, area)
@@ -94,9 +94,11 @@ BASALT_FLAG(mtp_window, "--mtp-window", I64, false, false, 0x1, 0x0, 0, "", "", 
 BASALT_FLAG(no_capture, "--no-capture", Switch, false, false, 0x1, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(no_pool, "--no-pool", Switch, false, false, 0x1, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(no_prompt_skip, "--no-prompt-skip", Switch, false, false, 0x2, 0x0, 0, "", "", "basalt")
+BASALT_FLAG(no_prompt_split, "--no-prompt-split", Switch, false, false, 0x1, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(peer_adapt_swaps, "--peer-adapt-swaps", Int, false, false, 0x1, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(peer_exclusive, "--peer-exclusive", Switch, false, false, 0x1, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(peer_reserve_mib, "--peer-reserve-mib", Int, true, false, 0x0, 0x0, 0, "", "", "basalt")
+BASALT_FLAG(plan_reclaim_mib, "--plan-reclaim-mib", Custom, true, false, 0x0, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(ple_delay_us, "--ple-delay-us", F64, false, false, 0x1, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(ple_inflight, "--ple-inflight", Int, false, false, 0x1, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(ple_io, "--ple-io", String, false, false, 0x13, 0x0, 0, "", "", "basalt")
@@ -124,7 +126,7 @@ BASALT_FLAG(rope_scale, "--rope-scale", F64, false, false, 0xd, 0x0, 0, "", "", 
 BASALT_FLAG(rope_scaling, "--rope-scaling", String, false, false, 0xd, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(route_prior, "--route-prior", Custom, false, false, 0x53, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(route_tail_skip, "--route-tail-skip", Custom, false, false, 0x53, 0x0, 0, "", "", "basalt")
-BASALT_FLAG(script_filter, "--script-filter", Choice, true, false, 0x0, 0x0, 0, "auto|ban-cjk|off", "--script-filter: auto, ban-cjk or off", "basalt")
+BASALT_FLAG(script_filter, "--script-filter", Choice, true, false, 0x0, 0x0, 0, "auto|ban-cjk|ban-latin|off", "--script-filter: auto, ban-cjk, ban-latin or off", "basalt")
 BASALT_FLAG(seed, "--seed", Custom, true, false, 0x0, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(serve, "--serve", Switch, true, false, 0x0, 0x0, 0, "", "", "basalt")
 BASALT_FLAG(shared_expert_arena, "--shared-expert-arena", String, false, false, 0x1, 0x0, 0, "", "", "basalt")
