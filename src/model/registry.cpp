@@ -21,6 +21,11 @@ std::map<std::string, std::unique_ptr<ModelAdapter>>& table() {
     return t;
 }
 
+std::map<std::string, std::string>& aliases() {   // alias -> the architecture of the adapter that answers to it
+    static std::map<std::string, std::string> a;
+    return a;
+}
+
 // BASALT_KNOWN_MODELS (every model Basalt ships) and BASALT_BUILT_MODELS (the ones this build holds) are comma lists
 // that cmake/models.cmake bakes in.
 std::vector<std::string> models_of(const std::string& csv) {
@@ -41,14 +46,22 @@ void register_adapter(std::unique_ptr<ModelAdapter> a) {
     table()[name] = std::move(a);
 }
 
+void register_alias(const std::string& alias, const std::string& arch) { aliases()[alias] = arch; }
+
 const ModelAdapter* find_adapter(const std::string& arch) {
-    const auto it = table().find(arch);
-    return it == table().end() ? nullptr : it->second.get();
+    const auto named = table().find(arch);
+    if (named != table().end()) return named->second.get();
+    const auto alias = aliases().find(arch);
+    if (alias == aliases().end()) return nullptr;
+    const auto target = table().find(alias->second);
+    return target == table().end() ? nullptr : target->second.get();
 }
 
 std::vector<std::string> adapter_names() {
     std::vector<std::string> v;
     for (const auto& kv : table()) v.push_back(kv.first);
+    for (const auto& kv : aliases())
+        if (table().count(kv.second) != 0) v.push_back(kv.first);
     return v;
 }
 

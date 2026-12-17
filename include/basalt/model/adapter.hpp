@@ -657,7 +657,10 @@ public:
 /// Registry of adapters by architecture name. Registration is explicit (`models::register_builtin_models()`
 /// from the program's main), so linking order never decides what exists.
 void register_adapter(std::unique_ptr<ModelAdapter> a);
-/// Null when no adapter has that architecture.
+/// Makes `alias` (a `general.architecture` a pack keeps from its source file) find the adapter registered under `arch`.
+/// The adapter keeps its own `arch()`, so what is looked up by that name, flags included, is the same for both.
+void register_alias(const std::string& alias, const std::string& arch);
+/// Null when no adapter has that architecture, or answers to it as an alias.
 const ModelAdapter* find_adapter(const std::string& arch);
 std::vector<std::string> adapter_names();
 /// Why no adapter serves `arch`: a Basalt model this build left out (what the build holds and the option that adds

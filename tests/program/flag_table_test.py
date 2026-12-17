@@ -51,6 +51,16 @@ CASES = [
     ("-", ["--ple-io", "ram"], 2, "unknown argument: --ple-io"),
     ("-", ["--max-running", "2"], None, "max_running=2"),                             # a flag of every model but two
     ("ernie55", ["--max-running", "2"], 2, "unknown argument: --max-running"),
+    # a pack converted from a release's GGUF is found by that file's architecture name: the same flags as the Basalt name
+    ("glm5next", ["--spec", "2"], None, "spec=2"),
+    ("glm5-next", ["--spec", "2"], None, "spec=2"),
+    ("glm5next", ["--max-running", "2"], 2, "unknown argument: --max-running"),
+    ("glm5-next", ["--max-running", "2"], 2, "unknown argument: --max-running"),
+    ("glm5next", ["--kv", "fp8"], 2, "unknown argument: --kv"),
+    ("glm5-next", ["--kv", "fp8"], 2, "unknown argument: --kv"),
+    ("hy4flash", ["--kv", "fp8"], None, 'kv="fp8"'),
+    ("hy_v4_flash", ["--kv", "fp8"], None, 'kv="fp8"'),
+    ("hy_v4_flash", ["--rope-scale", "2.5"], 2, "unknown argument: --rope-scale"),
     ("-", ["--list-flags"], 2, "unknown argument: --list-flags"),                     # read before the flags, alone
     ("-", ["--max-new"], 2, "--max-new needs a value"),
 ]

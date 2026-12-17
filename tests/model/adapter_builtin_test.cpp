@@ -64,7 +64,8 @@ int main(int argc, char** argv) {
 #ifdef BASALT_MODEL_HY4FLASH
     expect("hy4flash", true);
     // and under the architecture its test pack (made from the AngelSlim GGUF) carries
-    check(model::find_adapter("hy_v4_flash") != nullptr, "hy4flash also answers to hy_v4_flash");
+    check(model::find_adapter("hy_v4_flash") != nullptr && model::find_adapter("hy_v4_flash") == model::find_adapter("hy4flash"),
+          "hy4flash also answers to hy_v4_flash, as the same adapter");
     ++built;
 #else
     expect("hy4flash", false);
@@ -87,7 +88,8 @@ int main(int argc, char** argv) {
 #ifdef BASALT_MODEL_GLM5NEXT
     expect("glm5next", true);
     // and under the architecture a pack converted from the release's GGUF keeps in its gguf_kv
-    check(model::find_adapter("glm5-next") != nullptr, "glm5next also answers to glm5-next");
+    check(model::find_adapter("glm5-next") != nullptr && model::find_adapter("glm5-next") == model::find_adapter("glm5next"),
+          "glm5next also answers to glm5-next, as the same adapter");
     ++built;
 #else
     expect("glm5next", false);

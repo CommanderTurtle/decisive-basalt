@@ -91,9 +91,9 @@ int main() {
     check(a != nullptr, "make_adapter() returns an adapter");
     if (!a) return 1;
     check(std::strcmp(a->arch(), glm5next::kArch) == 0, "the adapter answers for the Basalt id");
-    check(model::find_adapter(glm5next::kGgufArch) != nullptr,
-          "and registers itself under the GGUF's own architecture name");
     model::register_adapter(std::move(a));
+    check(model::find_adapter(glm5next::kGgufArch) == model::find_adapter(glm5next::kArch),
+          "and the GGUF's own architecture name finds that same adapter");
     const model::ModelAdapter& ad = *model::find_adapter(glm5next::kArch);
 
     // What the start reads: the split function, the tokens, and the cards the model asks for.
