@@ -153,12 +153,19 @@ bool hc_fp8_place(WeightTable& wt, int64_t lb, int64_t le, uint8_t* at, LoadPlan
     for (Job& j : jobs) {
         j.out = (uint16_t*) p;
         p += (uint64_t) j.rows * j.cols * 2;
+        // the row is in the table from here: the layout check reads the table after this call and before the
+        // plan's steps run; the kernel below fills the bytes once the reads have landed
+        if (!wt.add_bf16(j.name, j.cols, j.rows, j.out)) {
+            err = "hc_fp8: " + j.name + " is in the dense pool too";
+            cudaFree(bf16);
+            if (scratch_owned) cudaFree(scratch);
+            return false;
+        }
     }
     int dev = 0;
     cudaGetDevice(&dev);
-    WeightTable* wtp = &wt;
     const uint64_t bf16_mib = bf16_bytes >> 20;
-    reads.after_reads([jobs, bf16, scratch, scratch_owned, dev, wtp, bf16_mib](std::string& serr) -> bool {
+    reads.after_reads([jobs, scratch, scratch_owned, dev, bf16_mib](std::string& serr) -> bool {
         cudaSetDevice(dev);
         for (const Job& j : jobs) {
             basalt::kernels::hc8_e4m3_to_bf16(j.codes, j.scales, j.out, j.rows, j.cols, nullptr);
@@ -172,11 +179,6 @@ bool hc_fp8_place(WeightTable& wt, int64_t lb, int64_t le, uint8_t* at, LoadPlan
             serr = "hc_fp8: the BF16 materialisation did not complete";
             return false;
         }
-        for (const Job& j : jobs)
-            if (!wtp->add_bf16(j.name, j.cols, j.rows, j.out)) {
-                serr = "hc_fp8: " + j.name + " is in the dense pool too";
-                return false;
-            }
         if (scratch_owned) cudaFree(scratch);
         basalt::log::info("basalt hc_fp8", "BF16 hyper-connection matrices materialised from the pack's E4M3 rows, "
                                             "%llu MiB of VRAM",
