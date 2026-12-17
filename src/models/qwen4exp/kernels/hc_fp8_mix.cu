@@ -297,6 +297,12 @@ bool hc_fp8_mix_has(const void* w) {
 }
 
 bool hc_fp8_mix_read(const HcFusedArgs& a, void* stream_) {
+#if BASALT_CUDA_CC < 89
+    // mma_fp8_e4m3 has no form below sm_89 (it is empty there): the read would return wrong rows in silence
+    (void) a; (void) stream_;
+    basalt::log::error("basalt", "hc_fp8 read requires sm_89 or higher");
+    std::exit(1);
+#else
     const cudaStream_t stream = (cudaStream_t) stream_;
     Read r{};
     Mode mode{};
@@ -309,6 +315,7 @@ bool hc_fp8_mix_read(const HcFusedArgs& a, void* stream_) {
     if (a.xq != nullptr) native_quantize_q8_1(a.mixed, a.xq, a.n_embd, a.T, stream);
     FP8_TMA_CUDA_CHECK(cudaGetLastError());
     return true;
+#endif  // BASALT_CUDA_CC < 89
 }
 
 namespace hc_fp8_mix_internal {
