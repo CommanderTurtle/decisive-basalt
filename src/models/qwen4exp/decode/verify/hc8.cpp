@@ -106,17 +106,16 @@ bool hc_fp8_place(WeightTable& wt, int64_t lb, int64_t le, uint8_t* at, LoadPlan
     // sm_86: there are no FP8 tensor cores, and for a pack whose hc rows are E4M3 only (the hc_fp8 section) those
     // rows are the matrices' only form - the path above would reach its first FP8 entry and refuse the pack. The
     // reads are the same; once they have landed the codes decode exactly into a BF16 form (the row-scale product
-    // rounds once), and the table takes BF16 rows: the prefill BF16 projection and the decode BF16 read take over,
-    // and no FP8 entry is ever reached. The E4M3 scratch is freed after the decode when this call allocated it.
-    // The draft layer's copies keep the registered E4M3 form (hc_fp8_draft): the BF16 mix read covers them.
+    // rounds once), and the table takes BF16 rows: the prefill BF16 projection takes them, and no FP8 entry is
+    // reached.  The E4M3 copies stay resident and registered as on the sm_89+ side - the decode read looks a copy
+    // up by the row's data pointer, so it is registered under the BF16 buffer - and its BF16 mix read runs them.
+    // The draft layer's copies keep their own registration (hc_fp8_draft).
     uint8_t* scratch = at;
-    bool scratch_owned = false;
     if (scratch == nullptr && bytes > 0 && cudaMalloc((void**) &scratch, bytes) != cudaSuccess) {
         cudaGetLastError();
         err = "hc_fp8: no room for " + std::to_string(bytes >> 20) + " MiB of FP8 hyper-connection matrices";
         return false;
     }
-    scratch_owned = scratch != nullptr && scratch != at;
     struct Job {
         std::string name;
         int64_t rows, cols;
@@ -145,7 +144,6 @@ bool hc_fp8_place(WeightTable& wt, int64_t lb, int64_t le, uint8_t* at, LoadPlan
     uint8_t* bf16 = nullptr;
     if (cudaMalloc((void**) &bf16, bf16_bytes) != cudaSuccess) {
         cudaGetLastError();
-        if (scratch_owned) cudaFree(scratch);
         err = "hc_fp8: no room for the BF16 hyper-connection matrices";
         return false;
     }
@@ -154,18 +152,18 @@ bool hc_fp8_place(WeightTable& wt, int64_t lb, int64_t le, uint8_t* at, LoadPlan
         j.out = (uint16_t*) p;
         p += (uint64_t) j.rows * j.cols * 2;
         // the row is in the table from here: the layout check reads the table after this call and before the
-        // plan's steps run; the kernel below fills the bytes once the reads have landed
+        // plan's steps run; the kernel below fills the bytes once the reads have landed.  The E4M3 copy is
+        // registered under the BF16 buffer - the row's data pointer, what the decode read looks up by.
         if (!wt.add_bf16(j.name, j.cols, j.rows, j.out)) {
             err = "hc_fp8: " + j.name + " is in the dense pool too";
-            cudaFree(bf16);
-            if (scratch_owned) cudaFree(scratch);
             return false;
         }
+        basalt::kernels::hc_fp8_mix_register(j.out, j.codes, j.scales);
     }
     int dev = 0;
     cudaGetDevice(&dev);
     const uint64_t bf16_mib = bf16_bytes >> 20;
-    reads.after_reads([jobs, scratch, scratch_owned, dev, bf16_mib](std::string& serr) -> bool {
+    reads.after_reads([jobs, dev, bf16_mib](std::string& serr) -> bool {
         cudaSetDevice(dev);
         for (const Job& j : jobs) {
             basalt::kernels::hc8_e4m3_to_bf16(j.codes, j.scales, j.out, j.rows, j.cols, nullptr);
@@ -179,7 +177,6 @@ bool hc_fp8_place(WeightTable& wt, int64_t lb, int64_t le, uint8_t* at, LoadPlan
             serr = "hc_fp8: the BF16 materialisation did not complete";
             return false;
         }
-        if (scratch_owned) cudaFree(scratch);
         basalt::log::info("basalt hc_fp8", "BF16 hyper-connection matrices materialised from the pack's E4M3 rows, "
                                             "%llu MiB of VRAM",
                           (unsigned long long) bf16_mib);
