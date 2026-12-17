@@ -225,9 +225,14 @@ int main() {
             CHECK_STR(check_gpu_modes(two, "Hy4-flash", hy4, ada), "gpu-mode peer: GPU 1 (RTX 4060 Ti) is sm_89; Hy4-flash runs peer on " + kOurs + " cards");
         }
         CHECK_STR(check_gpu_modes(two, "Qwen3.8-Flash-Next", GpuModes{4, 8, 0, true}, ada), "");
-        // an sm_86 peer (a -DPEER_AMPERE=ON build) is refused by the same models
+        // an sm_86 peer (a -DPEER_AMPERE=ON build) is refused by the same models; on a standalone sm_86 build it is
+        // this build's own arch, so every peer-capable model allows it
         const std::vector<GpuCard> ampere = {card(0, "RTX 5090", kOursMajor, kOursMinor, 1792, 32), card(1, "RTX 3090", 8, 6, 936, 24)};
-        CHECK_STR(check_gpu_modes(two, "Hy4-flash", hy4, ampere), "gpu-mode peer: GPU 1 (RTX 3090) is sm_86; Hy4-flash runs peer on " + kOurs + " cards");
+        if constexpr (basalt::core::kCudaCC == 86) {
+            CHECK_STR(check_gpu_modes(two, "Hy4-flash", hy4, ampere), "");
+        } else {
+            CHECK_STR(check_gpu_modes(two, "Hy4-flash", hy4, ampere), "gpu-mode peer: GPU 1 (RTX 3090) is sm_86; Hy4-flash runs peer on " + kOurs + " cards");
+        }
         CHECK_STR(check_gpu_modes(two, "Qwen3.8-Flash-Next", GpuModes{4, 8, 0, true}, ampere), "");
     }
     // The same cards with the slower one first.
@@ -343,7 +348,7 @@ int main() {
         CHECK_STR(basalt::core::cuda_cc_package_hint(8, 9, 120), "");
         CHECK_STR(basalt::core::cuda_cc_package_hint(8, 9, 121), "");
         CHECK_STR(basalt::core::cuda_cc_package_hint(10, 0, 120), "");
-        if constexpr (basalt::core::kCudaCC != 89) {
+        if constexpr (basalt::core::kCudaCC >= 120) {
             const std::vector<GpuCard> v = {card(0, "RTX Spark N1X", 12, 1 - kOursMinor, 273, 128), card(1, "RTX 5090", 12, kOursMinor, 1792, 32)};
             const std::string other = kOursMinor == 0 ? integrated : discrete;
             CHECK_STR(pick("", v).error, "gpu 0: GPU 0 (RTX Spark N1X) is " + other);
