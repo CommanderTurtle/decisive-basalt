@@ -666,6 +666,14 @@ void run(const Product& p, void* stream) {
     basalt::log::error("basalt", "prefill mxfp8 requires sm_120+ block-scaled MMA");
     std::exit(1);
 }
+void quantize_rows(const float*, const int32_t*, int64_t, int64_t, int64_t, void*, void*) {
+    basalt::log::error("basalt", "prefill mxfp8 requires sm_89 or higher");
+    std::exit(1);
+}
+void swiglu_clamped_quantize(const float*, const float*, int64_t, int64_t, float, void*, void*) {
+    basalt::log::error("basalt", "prefill mxfp8 requires sm_89 or higher");
+    std::exit(1);
+}
 #endif  // BASALT_CUDA_CC >= 89
 
 }  // namespace basalt::prefill::mxfp8
