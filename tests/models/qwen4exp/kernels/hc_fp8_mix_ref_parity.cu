@@ -520,6 +520,10 @@ int main_(int argc, char** argv) {
         else if (a == "--compare" && i + 1 < argc) compare = argv[++i];
         else if (a == "--reps" && i + 1 < argc) reps = std::max(1, std::atoi(argv[++i]));
     }
+#if BASALT_CUDA_CC < 89
+    std::printf("hc_fp8_mix_ref_parity: the FP8 mix path requires sm_89 or higher; skipped\n");
+    return 77;
+#endif
     int n = 0;
     cudaDeviceProp prop{};
     if (cudaGetDeviceCount(&n) != cudaSuccess || n == 0 || cudaGetDeviceProperties(&prop, 0) != cudaSuccess ||

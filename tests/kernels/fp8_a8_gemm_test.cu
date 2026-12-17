@@ -225,6 +225,10 @@ static int stress_count(const char* s) {
 }
 
 int main(int argc, char** argv) {
+#if BASALT_CUDA_CC < 89
+    std::printf("fp8_a8_gemm_test: the FP8 GEMM path requires sm_89 or higher; skipped\n");
+    return 77;
+#endif
     bool bench = false, tiers = false, stress_given = false, bad_args = false;
     int stress = 100;
     for (int i = 1; i < argc; ++i) {
