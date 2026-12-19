@@ -14,7 +14,7 @@ from serve.flag_table import facts
 PAGES = ("docs/configuration/index.md", "docs/configuration/diagnostics.md")
 MARK = re.compile(r"<!-- flag rows: ([a-z ]+) -->")
 CELLS = {"Where": "where", "Binary": "binary", "Type, values": "type", "Default": "default", "What it does": "text"}
-WHERE = {"server": "server", "entry": "entry", "model-entry": "model entry",
+WHERE = {"server": "server", "entry": "entry or engine", "model-entry": "entry only",
          "server-entry": "server or model entry", "command-line": "command line"}
 
 
@@ -32,7 +32,7 @@ def where_cell(section: str, flag: dict) -> str:
     """Where a setting is given, when the entry's doc does not say: the config file's place for a server option."""
     if section == "server":
         return WHERE[flag.get("scope", "server")]
-    return f"engine (`{flag['value']}`)" if flag.get("form") == "optional" else "engine"
+    return f"entry or engine (`{flag['value']}`)" if flag.get("form") == "optional" else "entry or engine"
 
 
 def cells_of(line: str) -> list[str]:
