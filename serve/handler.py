@@ -27,7 +27,7 @@ from serve.security import host_allowed, host_names_for, key_matches, origin_all
 from serve.service import LOG_FIRST_LINES, LOG_MAX_LINES, Service, _debug_req
 from serve.api.structured import anthropic_format, check_format
 from serve.util.text import stop_strings
-from serve.decision import assets
+from serve.decision import assets, spotlight
 from serve.decision.admission import DecisionError
 from serve.decision.transport import BodyError, decode
 
@@ -197,8 +197,14 @@ def make_handler(svc: Service):
             self.end_headers()
 
         def _json(self, code, obj):
-            body = json.dumps(obj, ensure_ascii=False).encode()
+            ranking = self.path.split("?")[0].rstrip("/") == spotlight.PATH
+            if ranking:
+                obj, headers = spotlight.response(code, obj, None)
+            body = json.dumps(obj, ensure_ascii=False, separators=(",", ":") if ranking else None).encode()
             self.send_response(code)
+            if ranking:
+                for key, value in headers.items():
+                    self.send_header(key, value)
             self.send_header("Content-Type", "application/json")
             if self.path.split("?")[0].rstrip("/") in ("/decision", "/v1/decision", "/v1/systemone"):
                 self.send_header("Cache-Control", "no-store")
@@ -230,6 +236,17 @@ def make_handler(svc: Service):
 
         def do_GET(self):
             path = self.path.split("?")[0].rstrip("/")
+            if path == spotlight.PATH:
+                if not self._authorized():
+                    return
+                status, message = spotlight.access([svc])
+                if status != 204:
+                    return self._json(status, {"error": {"message": message}})
+                self.send_response(204)
+                self.send_header("Cache-Control", "no-store")
+                self._cors()
+                self.end_headers()
+                return
             if path.startswith("/fonts/"):
                 name = path[len("/fonts/"):]
                 f = ROOT / "serve" / "web" / "fonts" / name
@@ -346,6 +363,14 @@ def make_handler(svc: Service):
                     self._json(503, {"error": {"type": "server_error", "message": str(e)}})
                 return
             try:
+                if path == spotlight.PATH:
+                    req = spotlight.unpack(self._body(spotlight.BODY_MAX), self.headers, spotlight.BODY_MAX)
+                    requested = spotlight.model(req, False)
+                    if svc.jev is None or (requested is not None and requested not in svc.served_names()):
+                        return self._json(404, {"error": {"message": "select a model with --jev enabled"}})
+                    cancel = threading.Event()
+                    self._watch_client(cancel)
+                    return self._json(200, spotlight.run(svc.jev, req, cancel, lambda _: svc.jev))
                 if path in ("/decision", "/v1/decision", "/v1/systemone"):
                     limit = assets.BODY_MAX if path == "/v1/systemone" and assets.enabled(self.headers) else 4 << 20
                     body = decode(self._body(limit), self.headers.get_all("Content-Encoding", []), limit)

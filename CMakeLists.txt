@@ -447,6 +447,7 @@ endif()
 # ids, so a tokenizer is never on one side of a logit comparison.
 # The prompt path: batched prompt processing (tensor-core GEMMs through cuBLAS).
 add_library(prefill STATIC src/prefill/gemm.cu src/prefill/kernels.cu src/prefill/gdn_chunked.cu
+  src/prefill/spotlight.cu
   src/prefill/lifecycle.cpp
   src/prefill/layout.cpp
   src/prefill/projection.cpp
@@ -963,6 +964,11 @@ add_executable(qsa_seg_parity tests/kernels/qsa_seg_parity.cpp)
 target_include_directories(qsa_seg_parity PRIVATE ${_gpu_include_directories})
 target_link_libraries(qsa_seg_parity PRIVATE kernels ${_gpu_runtime_target})
 basalt_gpu_test(NAME qsa_seg_parity COMMAND qsa_seg_parity 20)
+add_executable(spotlight_parity tests/kernels/spotlight_parity.cpp)
+target_include_directories(spotlight_parity PRIVATE src ${_gpu_include_directories})
+target_link_libraries(spotlight_parity PRIVATE prefill kernels ${_gpu_runtime_target})
+basalt_gpu_test(NAME spotlight_parity COMMAND spotlight_parity)
+set_tests_properties(spotlight_parity PROPERTIES SKIP_RETURN_CODE 77)
 add_executable(ple_win_parity tests/kernels/ple_win_parity.cpp)
 target_include_directories(ple_win_parity PRIVATE ${_gpu_include_directories})
 target_link_libraries(ple_win_parity PRIVATE kernels ${_gpu_runtime_target})

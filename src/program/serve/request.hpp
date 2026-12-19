@@ -2,6 +2,7 @@
 #pragma once
 
 #include "state.hpp"
+#include "basalt/core/spotlight.hpp"
 
 namespace basalt::program::serve {
 
@@ -32,6 +33,7 @@ private:
     bool req_bias_present{};
     // ---- Jev: candidate logits, checkpoints and exact-root refresh ----
     std::vector<int64_t> score_ids{}, score_frontiers{};
+    basalt::core::Spotlight spotlight{};
     std::vector<basalt::core::Verifier::ScoreBranch> score_branches{};
     bool score_fresh{};
     Flow score();

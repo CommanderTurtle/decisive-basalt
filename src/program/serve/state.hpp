@@ -233,6 +233,7 @@ private:
     bool live_ok{};
     // ---- Jev: target-only checkpoints can extend beyond the untouched draft cache ----
     bool jev_scoring{};
+    int spotlight_depth() const;
     int64_t jev_draft_prefix = -1;
     basalt::core::DecisionCacheDeadline jev_cache{};
     bool expire_jev(std::string& e, bool force = false);

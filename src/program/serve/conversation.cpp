@@ -604,12 +604,12 @@ int Runtime::init_conversations() {
         std::fflush(stdout);
     };
     sp.on_chunk = [&](const float* R_rows, int64_t T, int64_t p0, std::string& e) -> bool {
-        std::vector<int32_t> nxt((size_t) T);
-        for (int64_t t = 0; t < T; ++t) nxt[(size_t) t] = (int32_t) cur[(size_t) (p0 + t + 1)];
-        // batched through the prompt path when it can (one GPU: a layer split's drafter is on the last stage)
-        const bool draft = mtp_on && !jev_scoring;
-        const bool batched = draft && !multi_gpu && sp.draft_kv(mtp, R_rows, nxt.data(), T, p0, e);
-        if (!e.empty() || (draft && !batched && !mtp.prefill(R_rows, nxt.data(), T, p0, e))) return false;
+        if (mtp_on && !jev_scoring) {   // the Spotlight probe itself is in the chunk: it has no next token
+            std::vector<int32_t> nxt((size_t) T);
+            for (int64_t t = 0; t < T; ++t) nxt[(size_t) t] = (int32_t) cur[(size_t) (p0 + t + 1)];
+            const bool batched = !multi_gpu && sp.draft_kv(mtp, R_rows, nxt.data(), T, p0, e);
+            if (!e.empty() || (!batched && !mtp.prefill(R_rows, nxt.data(), T, p0, e))) return false;
+        } else if (!e.empty()) return false;
         // progress for the server window: PP <position reached> <prompt tokens> <ms> <fresh tokens/s>
         const int64_t done = p0 + T;
         pp_reached = done;

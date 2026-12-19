@@ -1,5 +1,6 @@
 // src/program/serve/protocol.cpp - protocol operations for the persistent engine.
 #include "state.hpp"
+#include "basalt/core/spotlight.hpp"
 
 namespace basalt::program::serve {
 
@@ -253,6 +254,12 @@ int Runtime::init_protocol() {
     return 0;
 }
 
+int Runtime::spotlight_depth() const {
+    if (!o.jev || multi_gpu || !stages.empty() || g.n_head != 24 || g.n_head_kv != 2 ||
+        g.head_dim != 256 || g.qsa_interval != 4) return 0;
+    return basalt::core::Spotlight::max_depth(g.n_layers);
+}
+
 int Runtime::announce() {
     // what the server's Monitor tab shows (the server skips unknown lines until READY)
     {
@@ -316,6 +323,7 @@ int Runtime::announce() {
     if (o.jev > 0) {
         std::printf("INFO jev=%d jev_lanes=%d jev_window=%d jev_sequence=1\n", o.jev,
                     ver.score_branches_supported() ? std::min(o.jev, ver.max_t()) : 1, ver.max_t());
+        if (spotlight_depth() > 0) std::printf("INFO spotlight=%d\n", spotlight_depth());
     }
     // ---- end Jev ----
     // a request whose heartbeat (tokens, prompt chunks, verify windows) stops for this long is stuck on a flag nobody

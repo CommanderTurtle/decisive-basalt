@@ -33,6 +33,21 @@ Flow Request::score() {
         finish = "cancel";
         return Flow::proceed;
     }
+    if (spotlight.layers) {
+        const auto& weights = spotlight.scores;
+        if (weights.size() != (size_t) (spotlight.end - spotlight.begin) ||
+            std::any_of(weights.begin(), weights.end(), [](float x) { return !std::isfinite(x) || x < 0; })) {
+            std::printf("ERR missing or invalid Spotlight readout\n");
+            return Flow::next;
+        }
+        p = n;
+        consumed.clear();   // a depth-limited read is never a conversation prefix
+        finish = "length";
+        std::printf("JATTN");
+        for (float weight : weights) std::printf(" %.9g", (double) weight);
+        std::printf("\nJTIME %.6f\n", std::chrono::duration<double, std::milli>(Clock::now() - d0).count());
+        return Flow::proceed;
+    }
     const int32_t token = (int32_t) ids.back();
     int32_t ignored = 0;
     runtime_.drive.d.failed = false;

@@ -3303,11 +3303,13 @@ class RestartWindow(unittest.TestCase):
                 try:
                     self.assertEqual(eng.max_context, 4096)
                     self.assertEqual(eng.known_ctx, 4096)
+                    eng.info.update(spotlight=36, jev=4, jev_sequence=1)
                     fail.touch()                          # the next start exits before READY, the one after works
                     eng.proc.kill()
                     eng.proc.wait(10)
                     eng.restart()
                     self.assertFalse(fail.exists(), "the failing start never ran")
+                    self.assertFalse({"spotlight", "jev", "jev_sequence"} & eng.info.keys())
                     self.assertTrue(eng.alive())
                     self.assertEqual(eng.max_context, 4096)
                     self.assertFalse(eng.starting)

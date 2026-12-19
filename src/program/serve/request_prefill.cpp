@@ -116,7 +116,7 @@ Flow Request::read_prompt() {
         int64_t first_to = 0;
         for (const int64_t to : {root_at, turn_at, n - 1})
             if (to > read_from) { first_to = to; break; }
-        runtime_.sp.set_ple_warm(ids.data(), read_from, first_to, n - 1);
+        runtime_.sp.set_ple_warm(ids.data(), read_from, spotlight.layers ? n : first_to, n - 1);
     }
     at = read_from;
     // the last window of the last windowed part carries the last prompt token too: the first generated
@@ -129,7 +129,12 @@ Flow Request::read_prompt() {
     const int64_t standard_stops[]{root_at, turn_at, n - 1};
     std::span<const int64_t> stops(standard_stops);
     std::vector<int64_t> score_stops;
-    if (!score_ids.empty()) {
+    if (spotlight.layers) {
+        // The final token supplies the query. Never checkpoint or resume this partial layer stack.
+        if (at != 0) { std::printf("ERR Spotlight cannot reuse a prefix\n"); return Flow::next; }
+        score_stops.push_back(n);
+        stops = score_stops;
+    } else if (!score_ids.empty()) {
         score_stops.push_back(n - 1);
         score_stops.insert(score_stops.end(), score_frontiers.begin(), score_frontiers.end());
         std::sort(score_stops.begin(), score_stops.end());
@@ -140,9 +145,9 @@ Flow Request::read_prompt() {
     for (const int64_t to : stops) {
         if (to <= at) continue;
         runtime_.err.clear();
-        const bool win = windows_ok(at, to);
+        const bool win = !spotlight.layers && windows_ok(at, to);
         // ---- Jev: expert exchanges finish before the prompt path borrows their slots ----
-        if (!score_ids.empty() && !win && !runtime_.xq_drain()) {
+        if (runtime_.jev_scoring && !win && !runtime_.xq_drain()) {
             std::printf("ERR an adaptive refill failed\n"); return Flow::error;
         }
         // ---- end Jev ----
@@ -155,7 +160,8 @@ Flow Request::read_prompt() {
             std::printf("ERR refilling a lent slot failed: %s\n", runtime_.err.c_str());
             return Flow::error;
         }
-        const SplitPlan split = split_plan(at, to, win ? "a windowed read" : resumed_chunk > 0 ? "a resumed chunked read" : nullptr);
+        const SplitPlan split = spotlight.layers ? SplitPlan{} :
+            split_plan(at, to, win ? "a windowed read" : resumed_chunk > 0 ? "a resumed chunked read" : nullptr);
         const int64_t split_c = split.chunk;
         if (!win && !lend(to - at, runtime_.err, split_c, split.head)) {
             std::printf("ERR lending the prompt path its slots failed: %s\n", runtime_.err.c_str());
@@ -170,8 +176,9 @@ Flow Request::read_prompt() {
         };
         if (win && !ov_window()) { std::printf("ERR %s\n", runtime_.err.c_str()); return Flow::error; }
         runtime_.ov_post_done = false;
-        runtime_.ov_post = [&, to]() -> bool {
-            if ((to == turn_at || to == root_at || !score_ids.empty()) && !runtime_.checkpoint_at(to, nullptr, false, source_at(to))) return false;
+        const bool checkpoint = !spotlight.layers && (to == turn_at || to == root_at || !score_ids.empty());
+        runtime_.ov_post = [&, to, checkpoint]() -> bool {
+            if (checkpoint && !runtime_.checkpoint_at(to, nullptr, false, source_at(to))) return false;
             // the lent slots get their experts back here, beside the windows; the table follows on the main thread
             for (PfPart& p : runtime_.pf_parts) {
                 if (p.lent.empty()) continue;
@@ -182,7 +189,7 @@ Flow Request::read_prompt() {
             ov_copied = true;
             return true;
         };
-        runtime_.pp_part_ckpt = (to == turn_at || to == root_at) ? to : -1;
+        runtime_.pp_part_ckpt = checkpoint && (to == turn_at || to == root_at) ? to : -1;
         bool split_ran = true;
         bool sp_ok = win ? (rto <= at || read_windows(at, rto, runtime_.err))
                    : split_c > 0 ? read_split(at, to, split, split_ran, runtime_.err)
@@ -195,6 +202,16 @@ Flow Request::read_prompt() {
         runtime_.pp_part_ckpt = -1;
         if (sp_ok && win && !ov_window()) { std::printf("ERR %s\n", runtime_.err.c_str()); return Flow::error; }
         if (!sp_ok) {
+            runtime_.ov_post = nullptr;
+            if (spotlight.no_room) {
+                std::string refill_err;
+                if (!refill(refill_err)) {
+                    std::printf("ERR refilling a lent slot failed: %s\n", refill_err.c_str());
+                    return Flow::error;
+                }
+                std::printf("ERR %s\n", runtime_.err.c_str());
+                return Flow::next;
+            }
             if (yielded_at < 0 && (batch_fatal || !(runtime_.stop_req.load() || runtime_.stdin_lost.load() || runtime_.ram_stop.load()))) {
                 basalt::log::error("basalt serve", "%s", runtime_.err.c_str());
                 std::printf("ERR %s\n", runtime_.err.c_str());
@@ -212,7 +229,7 @@ Flow Request::read_prompt() {
         at = to;
         resumed_chunk = 0;   // the later parts are planned as the read they continue planned them
         runtime_.ov_post = nullptr;
-        if ((to == turn_at || to == root_at || !score_ids.empty()) && !runtime_.ov_post_done && !runtime_.checkpoint_at(to, nullptr, !in_slot && !runtime_.batch_on(), source_at(to))) {
+        if (checkpoint && !runtime_.ov_post_done && !runtime_.checkpoint_at(to, nullptr, !in_slot && !runtime_.batch_on(), source_at(to))) {
             std::printf("ERR saving a conversation checkpoint failed%s\n", runtime_.ckpt_why.c_str());
             return Flow::error;
         }

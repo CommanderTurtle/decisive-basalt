@@ -10,10 +10,23 @@
 namespace basalt::prefill {
 using namespace detail;
 
-bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err) {
+bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err, core::Spotlight* probe) {
     err.clear();
-    Run run(*this, tokens, n, pos0, err);
-    return run.execute();
+    Run run(*this, tokens, n, pos0, err, probe);
+    if (!probe) return run.execute();
+    if (!tokens || pos0 || n < 2 || n > 8192 || next_ || run.LB || !run.first_stage || run.LE > stage_le_ ||
+        run.g.qsa_interval != 4 || run.g.n_head != 24 || run.g.n_head_kv != 2 || run.g.head_dim != 256) {
+        err = "Spotlight: expected a fresh prompt on one full model stage";
+        return false;
+    }
+    run.spotlight = std::make_unique<SpotlightTap>(*probe);
+    if (!run.spotlight->init((int) n, (int) run.g.n_head, false, run.single_chunk, run.cs, err)) return false;
+    if (run.execute() && run.spotlight->finish(err)) return true;
+    // A cancelled chunk joins its issuer on unwind, but Run::finish did not wait for the
+    // copies. Drain before the prompt path gives the cache slots back to the decoder.
+    for (cudaStream_t stream : {run.m.cs, run.m.copy, run.m.cpu_s})
+        if (stream) (void) cudaStreamSynchronize(stream);
+    return false;
 }
 
 bool Prefill::Run::execute() {
@@ -65,6 +78,7 @@ bool Prefill::Run::Chunk::execute() {
     if (!start_stream()) return false;
     m.ahead_layer[0] = m.ahead_layer[1] = m.guess_layer = -1;
     for (int64_t l = LB; l < LE; ++l) {
+        if (run.spotlight && owner.should_stop && owner.should_stop()) { err = "cancelled"; return false; }
         if (!layer(l)) return false;
     }
     return true;

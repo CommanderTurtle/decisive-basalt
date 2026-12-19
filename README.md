@@ -53,6 +53,7 @@ A model is one file: weights, tokenizer, MTP drafter, expert profile and vision 
 ## Docs
 
 - [Configuration](docs/configuration/index.md): every setting.
+- [Jev developer guide](docs/configuration/decisions.md) · [System One examples](docs/configuration/decisions/system-one.md) · [Spotlight ranking](docs/configuration/spotlight.md).
 - [Running](docs/running.md): parallel requests, prompt chunks, memory floors, image input.
 - [basalt-probe](docs/probe.md): measures the machine, the cold decode speed, and suggests values.
 - [The .basalt model file](docs/model-file.md): the layout, and building a pack yourself (including NVFP4).

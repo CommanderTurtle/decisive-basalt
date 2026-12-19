@@ -13,7 +13,7 @@ Flow Request::execute() {
     } scope{runtime_};
     if (const Flow flow = parse(); flow != Flow::proceed) return flow;
     // ---- Jev: discard only checkpoints whose draft state was never prepared ----
-    runtime_.jev_scoring = !score_ids.empty();
+    runtime_.jev_scoring = spotlight.layers || !score_ids.empty();
     if (!runtime_.expire_jev(runtime_.err, !runtime_.jev_scoring)) {
         std::printf("ERR %s\n", runtime_.err.c_str()); return Flow::error;
     }
