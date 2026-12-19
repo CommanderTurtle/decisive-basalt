@@ -6,6 +6,7 @@
 namespace basalt::program::serve {
 
 std::vector<int64_t> Request::part_stops() const {
+    if (spotlight.layers) return {n};
     if (score_ids.empty()) return {root_at, media_prefix_at, media_at, turn_at, n - 1};
     // ---- Jev: stop at exact shared-token frontiers, inside the existing checkpoint budget ----
     std::vector<int64_t> stops{n - 1};

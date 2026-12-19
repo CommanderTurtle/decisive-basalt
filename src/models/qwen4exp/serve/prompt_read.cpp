@@ -527,6 +527,10 @@ bool PromptRead::read(int64_t a0, int64_t b0, const std::function<void(int64_t)>
     basalt::prefill::Prefill& head = rt_.multi_gpu ? rt_.stages.back()->sp : rt_.sp;
     // the drafter's K/V of each chunk's rows, which the prompt path hands over after the chunk
     const auto on_chunk = [this, &head](const float* R_rows_in, int64_t T, int64_t p0, std::string& ce) -> bool {
+        if (spotlight_) {   // the probe has no next token and there is no drafter state to advance
+            if (progress_) progress_(p0 + T);
+            return true;
+        }
         const float* R_rows = R_rows_in;
         std::vector<int32_t> nxt((size_t) T);
         for (int64_t t = 0; t < T; ++t) nxt[(size_t) t] = ids[(size_t) (p0 + t + 1)];
@@ -612,7 +616,8 @@ bool PromptRead::read(int64_t a0, int64_t b0, const std::function<void(int64_t)>
         return true;
     };
     head.on_chunk = on_chunk;
-    const SplitPlan split = split_plan(a0, b0, rt_.read_no_split_ ? "the read has pictures or the slot's own position table" : nullptr);
+    const SplitPlan split = spotlight_ ? SplitPlan{} :
+        split_plan(a0, b0, rt_.read_no_split_ ? "the read has pictures or the slot's own position table" : nullptr);
     bool ok = lend(b0 - a0, e, split.chunk, split.head);
     bool ran = true;
     if (ok) {
@@ -633,7 +638,7 @@ bool PromptRead::read_part(int64_t a0, int64_t b0, std::string& e) {
     // no window runs meanwhile, so the CPU pool is free: it takes its share of the streamed experts
     const bool lend_pool = !rt_.multi_gpu && !rt_.o.no_pool;
     if (lend_pool) { rt_.sp.set_cpu_pool(&rt_.pool); rt_.sp.set_cpu_share(rt_.o.prefill_cpu_share); }
-    const bool ok = rt_.sp.run(ids + a0, b0 - a0, a0, e);
+    const bool ok = rt_.sp.run(ids + a0, b0 - a0, a0, e, spotlight_);
     if (lend_pool) rt_.sp.set_cpu_pool(nullptr);
     return ok;
 }

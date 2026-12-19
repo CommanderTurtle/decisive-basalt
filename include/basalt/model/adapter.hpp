@@ -7,6 +7,7 @@
 
 #include "basalt/core/checkpoint_regions.hpp"
 #include "basalt/core/decision_schedule.hpp"
+#include "basalt/core/spotlight.hpp"
 #include "basalt/core/window_clock.hpp"
 #include "basalt/core/decode_host_timing.hpp"
 #include "basalt/core/window_parts.hpp"
@@ -188,6 +189,7 @@ struct PrefillRequest : PrefillCallbacks {
     int next_n = 0;                      ///< count of tokens at next_tokens (0: none)
     const PrefillImageSpan* images = nullptr; ///< optional: sorted image blocks inside [pos, pos + n_tokens)
     int n_images = 0;                    ///< count of image blocks in `images`
+    core::Spotlight* spotlight = nullptr;  ///< optional fresh, depth-limited read; its state cannot continue a conversation
 };
 
 /// Model-owned per-conversation state (recurrent state, KV, windows).
@@ -379,6 +381,8 @@ public:
     /// client scores its branches separately; neither declining nor scoring a wave consumes the prefix.
     virtual int decision_window() const { return 0; }
     virtual bool decision_branches() const { return false; }
+    /// Maximum Spotlight depth for this model and cache layout (zero: unsupported).
+    virtual int spotlight_depth() const { return 0; }
     virtual void decision_read(bool) {}
     virtual void decision_release() {}
     virtual Result decision_wave(std::vector<core::ScoreBranch>&, int64_t, uint64_t, uint64_t&, const std::function<bool()>&) {

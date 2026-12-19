@@ -74,6 +74,21 @@ bool Prefill::Run::Chunk::qsa(const core::LayerView& v) {
         norm_rope(m.Kc, 512, 256, m.Kc, 512, 256, (const float*) wkn->data, T, 2, 256, EPS, p0,
                   basalt::kernels::rope_scaling(), m.cs);
     }
+    const auto norm_queries = [&] {
+        if (m.qsa_bf16)
+            norm_rope(m.Qfb, NH * 512, 512, m.qb, ZV, 256, (const float*) wqn->data, T, NH, 256, EPS, p0,
+                      basalt::kernels::rope_scaling(), m.cs);
+        else
+            norm_rope(m.Qf, NH * 512, 512, m.q, ZV, 256, (const float*) wqn->data, T, NH, 256, EPS, p0,
+                      basalt::kernels::rope_scaling(), m.cs);
+    };
+    if (run.spotlight) {
+        // The cache may rotate K in place; compare Q and K in the same basis before it does.
+        norm_queries();
+        const void* keys = m.qsa_bf16 ? (const void*) m.Kb : m.Kc;
+        const void* queries = m.qsa_bf16 ? (const void*) m.qb : m.q;
+        if (!run.spotlight->observe((int) qsa_index, (int) p0, (int) T, keys, queries, err)) return false;
+    }
     // KV streaming: this layer's cells [0, p0) come in from the host copy to the staging pool, and the
     // chunk's cells go to the host copy, the staging pool, and the VRAM slots of resident blocks
     const bool staged = st.kv_mode == 1;
@@ -149,12 +164,7 @@ bool Prefill::Run::Chunk::qsa(const core::LayerView& v) {
     // in its prologue and the output back in its epilogue and runs the gate itself, so q stays UNROTATED here.
     const bool fused = st.kv_fp4 && !st.kv_hybrid;
     // q from q_full's q halves, normed and rotated
-    if (m.qsa_bf16)
-        norm_rope(m.Qfb, NH * 512, 512, m.qb, ZV, 256, (const float*) wqn->data, T, NH, 256, EPS, p0,
-                  basalt::kernels::rope_scaling(), m.cs);
-    else
-        norm_rope(m.Qf, NH * 512, 512, m.q, ZV, 256, (const float*) wqn->data, T, NH, 256, EPS, p0,
-                  basalt::kernels::rope_scaling(), m.cs);
+    if (!run.spotlight) norm_queries();
     // nothing reads m.q between here and the attention calls below (m.q_idx is a separate buffer)
     if (st.kv_rot && !fused) basalt::kernels::fwht256_inplace_cuda(m.q, T * NH, m.cs);
     norm_rope(m.q_idx, IDXQ, IDXD, m.q_idx, IDXQ, IDXD, (const float*) wiqn->data, T, 4, IDXD, EPS, p0,

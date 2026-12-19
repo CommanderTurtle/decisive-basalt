@@ -71,7 +71,7 @@ Command line `--name`; the Where column says which config block takes it.
 | --- | --- | --- | --- | --- |
 | `model` | entry only | path | required | The `.basalt` file: weights, tokenizer, chat template, drafter, vision projector and default sampling. |
 | `alias` | entry only | string | name in the file | The model name the API reports. |
-| `jev` | server or model entry | 0..8 | 0 | Enable [Jev decisions](decisions.md) with this many lanes on Qwen4Exp. Zero disables scoring. |
+| `jev` | server or model entry | 0..8 | 0 | Enable [Jev decisions](decisions.md) and [Spotlight](spotlight.md) on Qwen4Exp. Sets Jev lanes. Zero disables scoring. |
 | `jev-max-pending` | server | 0..256 | 16 | Waiting decisions beside the active caller. |
 | `jev-timeout` | server | seconds | 300 | Decision queue and scoring deadline. |
 | `jev-max-nodes` | server | 1..65536 | 8192 | Divergent nodes per request. |

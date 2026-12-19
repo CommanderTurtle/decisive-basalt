@@ -95,7 +95,7 @@ def relay_auto_flags(line: str) -> bool:
 # its log, such as a device-side trap message.
 PROTOCOL_LINES = (AUTO_FLAGS, "INFO ", "CONV ", "READY", "T ", "P ", "PP ", "PL ", "PT ", "RESUME ", "REUSED ", "DONE", "ERR",
                   "PROMPT ", "PMATCH ", "BADM ", "BWAIT ", "BT ", "BP ", "BDONE ", "YIELDED ", "VRAM ", "TRACE ", "CACHE ", "ENC ", "VIDEO ",
-                  "JLOGITS ", "JWAVE ", "JTIME ", "JWINDOWS ", "JFALLBACK") + CONSOLE_LINES
+                  "JLOGITS ", "JATTN ", "JWAVE ", "JTIME ", "JWINDOWS ", "JFALLBACK") + CONSOLE_LINES
 
 
 def log_unparsed(line: str, log) -> None:

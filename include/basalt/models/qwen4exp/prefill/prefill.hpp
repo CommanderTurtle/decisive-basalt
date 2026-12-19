@@ -24,7 +24,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace basalt::core { class PeerExperts; }
+namespace basalt::core { class PeerExperts; struct Spotlight; }
 namespace basalt::kernels::cpu { class ExpertPool; }
 
 namespace basalt::prefill {
@@ -146,7 +146,7 @@ public:
 
     /// Positions [pos0, pos0 + n) holding `tokens`; `ss.ple_prev` must be the two tokens before pos0 (oldest
     /// first, -1 for none) and is advanced to the last two of these.
-    bool run(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err);
+    bool run(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err, core::Spotlight* spotlight = nullptr);
 
     /// For the next `run` (which must start at `run_pos0`): once its first chunk's n-gram rows have landed, the rows of
     /// `tokens[from, to)` (the prompt's later parts) are read into the row cache on a thread, so the runs that read
@@ -243,7 +243,7 @@ private:
     friend struct PrefillFusedRefusalTest;   // drives Run, Chunk and Experts directly, for the refusal test
     // Stage-1 pipeline: intermediate stages return after handing their chunk to
     // the direct successor. The public run() drains the chain once at prompt end.
-    bool run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err);
+    bool run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err, core::Spotlight* spotlight = nullptr);
     bool drain_pipeline(std::string& err);
 
     kernels::cpu::ExpertPool* cpu_pool_ = nullptr;

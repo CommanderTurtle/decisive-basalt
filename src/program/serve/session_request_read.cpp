@@ -134,7 +134,7 @@ Flow SessionRequest::read_to(int64_t to) {
     if (at == read_from)
         for (next_block_ = 0; next_block_ < blocks_.size() && blocks_[next_block_].at < at;) ++next_block_;
     const int fw = rt_.session().prompt_fold_window();
-    if (score_ids.empty() && fw > 1 && to > at && n - 1 - at <= kWindowReadMax &&
+    if (!runtime_.jev_scoring && fw > 1 && to > at && n - 1 - at <= kWindowReadMax &&
         next_block_ >= blocks_.size() && ppl == nullptr) {
         // The slot reads the remaining text in batch windows, stopping at its turn checkpoint before the reply header.
         const bool batch = batch_first || (runtime_.slot0_solo() && runtime_.admit_slot == 0);
@@ -283,9 +283,11 @@ Flow SessionRequest::read_to(int64_t to) {
             pr.tokens = ids32.data() + at;
             pr.n_tokens = (int) (end - at);
             pr.pos = at;
-            pr.total_tokens = (int) (n - 1 - at);
+            const int64_t read_end = spotlight.layers ? n : n - 1;
+            if (spotlight.layers) pr.spotlight = &spotlight;
+            pr.total_tokens = (int) (read_end - at);
             pr.rows_after = to - end;
-            pr.more = end < n - 1;
+            pr.more = end < read_end;
             if (gs.next_n > 0) {
                 pr.next_tokens = ids32.data() + end;
                 pr.next_n = gs.next_n;
@@ -351,6 +353,7 @@ Flow SessionRequest::read_to(int64_t to) {
             return Flow::next;
         }
         if (!r.ok()) {
+            if (spotlight.layers) rt_.session().end_prompt();
             basalt::log::error("basalt serve", "%s", r.message.c_str());
             std::printf("ERR %s\n", r.message.c_str());
             return Flow::error;

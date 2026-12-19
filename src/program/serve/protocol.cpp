@@ -536,6 +536,7 @@ int Runtime::announce() {
     if (o.jev > 0 && score_lanes_window() > 0) {
         std::printf("INFO jev=%d jev_lanes=%d jev_window=%d jev_sequence=1\n", o.jev,
                     score_lanes_supported() ? std::min(o.jev, score_lanes_window()) : 1, score_lanes_window());
+        if (spotlight_depth() > 0) std::printf("INFO spotlight=%d\n", spotlight_depth());
     }
     // ---- end Jev ----
     {   // the build's commit, and the processors that share each L3 cache (the console's load per CCD)

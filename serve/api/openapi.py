@@ -255,6 +255,17 @@ def _schemas() -> dict:
             "schema": {"type": "object", "description": "Named finite fields to score for each context."},
             "mode": {"enum": ["auto", "tree", "greedy"]}, "tree_max": {"type": "integer"},
             "cache_prompt": {"type": "boolean"}}},
+        "SpotlightRequest": {"type": "object", "required": ["items", "questions"], "properties": {
+            "model": {"type": "string", "default": "whiskers-latest"},
+            "thinking": {"type": "string", "enum": ["low", "med", "high", "max"], "default": "med"},
+            "state": {"type": "object"}, "source": {"type": "string"},
+            "items": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+            "questions": {"type": "object", "minProperties": 1, "maxProperties": 32, "additionalProperties": {
+                "type": "object", "required": ["probe"], "properties": {"probe": {"type": "string", "minLength": 1}}}}}},
+        "SpotlightResponse": {"type": "object", "required": ["answers", "usage"], "properties": {
+            "answers": {"type": "object", "additionalProperties": {"type": "object", "required": ["scores"],
+                "properties": {"scores": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}}}}},
+            "usage": {"type": "object", "required": ["input_tokens"], "properties": {"input_tokens": {"type": "integer"}}}}},
         "SystemOneRequest": {"type": "object", "required": ["state", "questions"], "properties": {
             "model": {"type": "string"}, "state": {"type": ["string", "object", "array", "null"]},
             "questions": {"type": "object", "minProperties": 1, "maxProperties": 32},
@@ -298,7 +309,16 @@ def _paths() -> dict:
                 "encoding": {"request": {"contentType": "application/json"}}}
         return {"post": out}
 
+    errors = {str(code): {"description": "Spotlight error", "content": {"application/json": {"schema": {
+        "type": "object", "properties": {"error": {"type": "string"}, "message": {"type": "string"}}}}}}
+        for code in (400, 401, 403, 404, 413, 415, 429, 499, 500, 503, 504)}
     return {
+        "/v1/spotlight": {
+            "get": {"tags": ["Decisions"], "operationId": "spotlightAccess", "summary": "check Spotlight access",
+                    "responses": {"204": {"description": "access granted"}, "401": errors["401"], "404": errors["404"]}},
+            "post": post("Decisions", "spotlight", "rank items by probe attention", "SpotlightRequest",
+                         {"responses": {**errors, "200": {"description": "one score per item and probe, in input order",
+                             "content": {"application/json": {"schema": _ref("SpotlightResponse")}}}}})},
         "/decision": decision("decision"),
         "/v1/decision": decision("v1Decision"),
         "/v1/systemone": decision("systemOne", systemone=True),

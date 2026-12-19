@@ -306,8 +306,8 @@ Flow SessionRequest::score() {
     };
     d0 = Clock::now();
     counts0_ = s->expert_counts();
-    consumed.assign(ids32.begin(), ids32.end() - 1);
-    p = n - 1;
+    if (!spotlight.layers) consumed.assign(ids32.begin(), ids32.end() - 1);
+    p = spotlight.layers ? n : n - 1;
     finish = "length";
     if (cancelled || rt_.halted()) { cancelled = true; finish = "cancel"; return Flow::proceed; }
     const auto emit_logits = [](const std::vector<float>& values) {
@@ -315,7 +315,15 @@ Flow SessionRequest::score() {
         for (float v : values) std::printf(" %.9g", (double) v);
         std::printf("\n");
     };
-    if (!score_branches.empty()) {
+    if (spotlight.layers) {
+        const auto& weights = spotlight.scores;
+        if (weights.size() != (size_t) (spotlight.end - spotlight.begin) ||
+            std::any_of(weights.begin(), weights.end(), [](float x) { return !std::isfinite(x) || x < 0; }))
+            return failed("missing or invalid Spotlight readout");
+        std::printf("JATTN");
+        for (float weight : weights) std::printf(" %.9g", (double) weight);
+        std::printf("\n");
+    } else if (!score_branches.empty()) {
         uint64_t bytes = 0;
         const auto r = s->decision_wave(score_branches, p, (uint64_t) vram_floor_mib() << 20, bytes, [&] { return rt_.halted(); });
         if (rt_.halted()) { cancelled = true; finish = "cancel"; }

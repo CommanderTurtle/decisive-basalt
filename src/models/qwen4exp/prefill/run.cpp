@@ -14,10 +14,18 @@
 namespace basalt::prefill {
 using namespace detail;
 
-bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err) {
+bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err, core::Spotlight* spotlight) {
     err.clear();
-    Run run(*this, tokens, n, pos0, err);
-    const bool ok = run.execute();
+    Run run(*this, tokens, n, pos0, err, spotlight);
+    if (spotlight) {
+        if (pos0 || n < 2 || n > 8192 || next_ || run.LB || run.LE > stage_le_ || run.g.qsa_interval != 4) {
+            err = "Spotlight: the probe needs one fresh prompt on a full model stage";
+            return false;
+        }
+        run.spotlight = std::make_unique<SpotlightTap>(*spotlight);
+        if (!run.spotlight->init((int) n, (int) run.g.n_head, run.m.qsa_bf16, run.single_chunk, run.cs, err)) return false;
+    }
+    const bool ok = run.execute() && (!run.spotlight || run.spotlight->finish(err));
     if (!ok) {
         // Early return skips Run::finish(); Chunk has already unwound and joined the
         // issuer thread while Run's OnDevice guard is still active. Drain all prefill
