@@ -78,7 +78,7 @@ Example override for systemone's baseURL in Oh-My-Pi (`models.yml`):
 
 # Basalt-Ampere (`sm_86`)
 
-**Basalt-Ampere** is the community NVIDIA Ampere (`sm_86` — RTX 3090, RTX 3080, RTX A6000, etc.) fork of [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada) (`134b43880`, based on Basalt v0.7.3), built on upstream [Basalt](https://github.com/jesdga95/basalt). It is a local 3-tier inference engine (VRAM, system RAM, and NVMe SSD) for large language models: **Qwen3.8-Flash-Next**, **DeepSeek-V4.1-Flash**, **Qwen3.8-27B**, **Qwen4-35B-A3B**, **Qwen3.6-35B-A3B**, **Hy4-flash**, **Inkling 2 Mini**, **ERNIE-5.5-Flash**, **Gemma 4**, and **GLM-5.3-Flash** — select all 10 model families with `-DCMAKE_CUDA_ARCHITECTURES=86 -DBASALT_MODELS=all`. The built-in server speaks the OpenAI and Anthropic APIs.
+**Basalt-Ampere** is the community NVIDIA Ampere (`sm_86` — RTX 3090, RTX 3080, RTX A6000, etc.) fork of [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada) (`d3fd97d13`, based on Basalt v0.9.0 development sources), built on upstream [Basalt](https://github.com/jesdga95/basalt). It is a local 3-tier inference engine (VRAM, system RAM, and NVMe SSD) for large language models: **Qwen3.8-Flash-Next**, **DeepSeek-V4.1-Flash**, **Qwen3.8-27B**, **Qwen4-35B-A3B**, **Qwen3.6-35B-A3B**, **Hy4-flash**, **Inkling 2 Mini**, **ERNIE-5.5-Flash**, **Gemma 4**, **GLM-5.3-Flash**, and **Mistral 5 Nano** — select all listed models with `-DCMAKE_CUDA_ARCHITECTURES=86 -DBASALT_MODELS=all`. The built-in server speaks the OpenAI and Anthropic APIs.
 
 Thanks to **Sudoeste** for suggesting publishing standalone `sm_86` as its own fork!
 
@@ -100,7 +100,7 @@ Measured on the earlier `v0.7.2-ada.6` base, standalone on a single NVIDIA RTX 3
 - **Peak coding throughput:** `UD-IQ3_XXS` reaches **301 t/s** on coding prompts with DFlash 2 while staying 100% resident in 24 GB VRAM alongside 65K context and dynamic vision.
 - **Ampere (`sm_86`) notes & limitations:**
   - Standard GGUF-converted packs (`UD-IQ3_XXS`, `UD-Q3_K_XL`, `UD-Q4_K_M`, `Q8_0`, etc.) and NVFP4 (`fp4_dense` / `moe_fp4` via FP16 MMA) are supported on `sm_86`.
-  - E4M3 prefill and Qwen4 `hc_fp8` decode use FP16 tensor cores with FP32 accumulation on Ampere. Block-scaled `mxfp8` still requires `sm_89+`.
+  - E4M3 prefill, including `mxfp8`, and Qwen4 `hc_fp8` decode use FP16 tensor cores with FP32 accumulation on Ampere.
   - For mixed Ada/Blackwell main GPU + Ampere peer tiers, build with `-DCMAKE_CUDA_ARCHITECTURES=89 -DPEER_AMPERE=ON` (also upstream in `KurrynDev13/Basalt-Ada`).
   - The **`ampere-sm86`** branch is the default branch of this repo; **`main`** tracks `KurrynDev13/Basalt-Ada`.
 
@@ -147,11 +147,18 @@ cmake --build build
 ```
 
 Then check the machine. `basalt doctor` names each missing piece (driver, GPU, cuBLAS, Python packages) in one line with
-its fix, and `basalt serve` runs the same checks before it starts:
+its fix, and `basalt serve` runs the same checks before it starts. The Windows archive needs the CUDA 13 cuBLAS DLLs at
+run time — `cublas64_13.dll` and `cublasLt64_13.dll` — beside `basalt.exe` or on `PATH`; `doctor` names the cuBLAS DLL
+it could not load:
 
 ```sh
 bin/basalt doctor
 ```
+
+On Windows, run `.\bin\basalt.exe doctor` from PowerShell.
+
+If you serve from a config file, run `bin/basalt doctor --config basalt_config.json` with the same file.
+This checks the configured host, port and model paths. A bare `doctor` checks the default port 8080.
 
 For a single Ampere card, use a [GGUF-converted Qwen4 pack](docs/model-file/qwen4-35b-a3b.md) with `hc8`.
 When upgrading from v0.7.2, replace `--kv q4_0` with `--kv nvfp4` (or set `"kv": "nvfp4"` in the config).
@@ -196,6 +203,7 @@ $body = '{"model":"qwen4","messages":[{"role":"user","content":"Reply with the w
 ```
 
 See [configuration](docs/configuration/index.md) and [example configurations](docs/configuration/examples.md) for other context sizes and multi-GPU setups.
+The server's own API reference is at `/openapi.json`, rendered as Swagger UI at `/docs` and ReDoc at `/redoc` ([api](docs/api.md)).
 
 ## Models
 
@@ -210,6 +218,7 @@ See [configuration](docs/configuration/index.md) and [example configurations](do
 | [Inkling 2 Mini](docs/models/inkling2.md) | 1M | DSpark | yes | [Hugging Face](https://huggingface.co/jesdga/Inkling-2-Mini-Basalt) | [precision](docs/precision/inkling2.md) |
 | [ERNIE-5.5-Flash](docs/models/ernie55.md) | 1M | DSpark | no | [Hugging Face](https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt) | [precision](docs/precision/ernie55.md) |
 | [Gemma 4](docs/models/gemma4.md) | 262K | assistant drafter | 26B A4B and 31B | [Hugging Face](https://huggingface.co/jesdga/Gemma-4-Basalt) | [precision](docs/precision/gemma4.md) |
+| [Mistral 5 Nano](docs/models/mistral5.md) | 1M | MTP | yes | [Hugging Face](https://huggingface.co/jesdga/Mistral-5-Nano-Basalt) | [precision](docs/precision/mistral5.md) |
 | [GLM-5.3-Flash](docs/models/glm-5-3-flash.md) | the pack's own | next-n, off by default | no | [convert from Unsloth's GGUFs](docs/models/glm-5-3-flash.md#pack) | [precision](docs/models/glm-5-3-flash.md#against-the-bf16-reference) |
 
 Every model reads documents (PDF, text), and its drafter is on by default unless the table says otherwise.
@@ -220,20 +229,20 @@ All models compared, with each one's context limit, flags and cards: [models](do
 
 ## Video
 
-Qwen4-35B-A3B, Qwen3.8-Flash-Next and Qwen3.8-27B read video; DeepSeek, Hy4-flash, Inkling 2 Mini, ERNIE-5.5-Flash, Gemma 4 and GLM-5.3-Flash do not. A video is named like an image in a chat message, and needs
+Qwen4-35B-A3B, Qwen3.8-Flash-Next and Qwen3.8-27B read video; DeepSeek, Hy4-flash, Inkling 2 Mini, ERNIE-5.5-Flash, Gemma 4, GLM-5.3-Flash and Mistral 5 Nano do not. A video is named like an image in a chat message, and needs
 `--vision` and FFmpeg on the machine. Flash-Next decodes frames on the GPU with NVDEC; the 27B decodes them on the CPU.
 How a request names a video, and the limits: [video](docs/running.md#video).
 
 ## Documentation
 
 - **About:** [what Basalt is and who makes it](docs/about.md).
-- **Run:** [running](docs/running.md), [configuration](docs/configuration/index.md), [models and the router](docs/configuration/models.md),
+- **Run:** [running](docs/running.md), [metrics for sizing](docs/metrics.md), [configuration](docs/configuration/index.md), [models and the router](docs/configuration/models.md),
   [sampling](docs/configuration/sampling.md), [image sources](docs/configuration/image-sources.md),
   [documents](docs/configuration/documents.md),
   [diagnostics](docs/configuration/diagnostics.md), [platforms](docs/platforms.md).
 - **Models:** [models](docs/models/index.md), [Flash-Next](docs/models/qwen38-flash-next.md), [DeepSeek](docs/models/deepseek41.md),
   [Qwen3.8-27B](docs/models/qwen38-27b.md), [Qwen4-35B-A3B](docs/models/qwen4-35b-a3b.md), [Qwen3.6-35B-A3B](docs/models/qwen36-35b-a3b.md), [Hy4-flash](docs/models/hy4-flash.md), [Inkling 2 Mini](docs/models/inkling2.md),
-  [ERNIE-5.5-Flash](docs/models/ernie55.md), [Gemma 4](docs/models/gemma4.md),
+  [ERNIE-5.5-Flash](docs/models/ernie55.md), [Gemma 4](docs/models/gemma4.md), [Mistral 5 Nano](docs/models/mistral5.md),
   [the `.basalt` file](docs/model-file.md), [file format changes](docs/basalt-file-changelog.md).
 - **Quality:** [precision](docs/precision/index.md), [method](docs/precision/quality-suite.md).
 - **Build and develop:** [building](docs/building.md), [adding a model](docs/architecture/adding-a-model.md), [community runs](docs/community.md),
@@ -244,11 +253,11 @@ How a request names a video, and the limits: [video](docs/running.md#video).
 
 - **Upstream:** [Basalt](https://github.com/jesdga95/basalt) by Jesús Gulfo (`jesdga95`) and [contributors](https://github.com/jesdga95/basalt/graphs/contributors).
 - **Basalt-Ada contributors:** [KurrynDev13](https://github.com/KurrynDev13), [BenjaminBilbro](https://github.com/BenjaminBilbro), [briancappello](https://github.com/briancappello), [dunkman](https://github.com/dunkman), [akodoreign](https://github.com/akodoreign), [damien1141](https://github.com/damien1141), [chenwenqing550-source](https://github.com/chenwenqing550-source), [yusrmuttaqien](https://github.com/yusrmuttaqien), [raph559](https://github.com/raph559), and [BrilZliaN](https://github.com/BrilZliaN).
-- **Code:** [Strata](https://github.com/Niko1221/Strata), the project Basalt forks (MIT); [Infernix](https://github.com/Wallawalla47/Infernix)
+- **Code:** [Strata](https://github.com/Niko1221/Strata) (MIT), where Basalt started; [Infernix](https://github.com/Wallawalla47/Infernix)
   (Ian Ranson and contributors, Apache-2.0), whose kernels are adapted; [ggml and llama.cpp](https://github.com/ggml-org/llama.cpp)
   (MIT); and [NInfer](https://github.com/Neroued/ninfer) (Neroued and contributors, Apache-2.0), whose FP8, int8 and expert
   kernels are adapted. Licences: [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
-- **Models:** [Qwen](https://huggingface.co/Qwen), [DeepSeek](https://huggingface.co/deepseek-ai), [Tencent](https://huggingface.co/tencent) (Hy4-flash), Thinking Machines Lab (Inkling 2 Mini), [Baidu](https://huggingface.co/baidu) (ERNIE-5.5-Flash) and [Google](https://huggingface.co/google) (Gemma 4), under the licences on their cards;
+- **Models:** [Qwen](https://huggingface.co/Qwen), [DeepSeek](https://huggingface.co/deepseek-ai), [Tencent](https://huggingface.co/tencent) (Hy4-flash), Thinking Machines Lab (Inkling 2 Mini), [Baidu](https://huggingface.co/baidu) (ERNIE-5.5-Flash) [Google](https://huggingface.co/google) (Gemma 4) and [Mistral AI](https://huggingface.co/mistralai) (Mistral 5 Nano), under the licences on their cards;
   [Unsloth](https://huggingface.co/unsloth)'s GGUFs; [NVIDIA](https://huggingface.co/nvidia)'s NVFP4 checkpoints;
   [QUASAR-QAT](https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4)'s NVFP4 27B (Apache-2.0); [z-lab](https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2)'s DFlash 2 drafter.
 

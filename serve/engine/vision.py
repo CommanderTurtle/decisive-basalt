@@ -16,7 +16,6 @@ from typing import NamedTuple
 
 from serve.engine import lifeline
 from serve.engine.image_source import VIDEO, ImageSources, load_image
-from serve.engine.process import frame_pipes
 from serve.util.console import tagged
 
 # Reads of the encoder's pipe have a timeout: a read that never returns would hold the request turn for good.
@@ -45,6 +44,18 @@ def _unlink_quietly(path: Path) -> None:
         pass
 
 
+def _enc_path(path) -> str:
+    """Quote a path the sidecar's ENC line would otherwise split: the sidecar reads \\ and \" escapes."""
+    text = os.fspath(path)
+    if not isinstance(text, str):
+        raise TypeError("encoder paths must be text")
+    if "\r" in text or "\n" in text or "\0" in text:
+        raise ValueError("encoder paths cannot contain CR, LF or NUL")
+    if not any(ch.isspace() or ch == '"' for ch in text):
+        return text
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def model_plan(engine_bin: str, path: str, value, words: list[str], mode=None, share=None) -> dict:
     """The engine's choice for the gpu, gpu-mode and gpu-share settings (`basalt --gpu-plan`) for a model with its flags: the
     cards, main first, as "devices" (their CUDA_VISIBLE_DEVICES spelling) and "cards", the "mode" and the "shares", plus the
@@ -70,9 +81,10 @@ def model_plan(engine_bin: str, path: str, value, words: list[str], mode=None, s
 
 
 def flag_refused(engine_bin: str, path: str, group: list[str]) -> bool:
-    """Whether the model in the file `path` has no such flag; `group` is the flag and its values."""
+    """Whether the model refuses the flag. Trailing help exits after parsing the group, before GPU planning."""
+    # Keep dry-run mode even if an incomplete group consumes the help argument as its value.
     try:
-        run = subprocess.run([engine_bin, "--model", path, *group, "--gpu-plan"], capture_output=True, text=True,
+        run = subprocess.run([engine_bin, "--model", path, "--gpu-plan", *group, "--help"], capture_output=True, text=True,
                              encoding="utf-8", errors="replace", timeout=60)
     except (OSError, subprocess.SubprocessError):
         return False
@@ -221,6 +233,8 @@ class Vision:
         self.lock = threading.Lock()
         self.cache: dict[str, tuple[Path, int, int, str]] = {}  # LRU cache: file, image tokens, bytes, publish digest
         self.cache_bytes = 0
+        cache_mib = cfg.get("cache_mib")
+        self.cache_limit_bytes = (max(1, int(cache_mib)) << 20) if cache_mib is not None else None
         self.media_cache = bool(cfg.get("media_cache", False))
         self._verified_blobs: dict[str, bytes] = {}
         self._media_handles: dict[str, str] = {}
@@ -284,6 +298,8 @@ class Vision:
             self.proc = None
 
     def _start(self):
+        from serve.engine.process import frame_pipes  # keep the server dependencies out of config parsing
+
         args, log, env = self.spawn
         t0 = time.time()
         proc = lifeline.popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log or subprocess.DEVNULL,
@@ -613,7 +629,7 @@ class Vision:
             self.stopped = True
             return ""
         try:
-            self.proc.stdin.write(f"ENC {img} {out}\n")
+            self.proc.stdin.write(f"ENC {_enc_path(img)} {_enc_path(out)}\n")
             self.proc.stdin.flush()
         except (OSError, ValueError):                   # pipe broken: the sidecar stopped
             self.stopped = True
@@ -680,8 +696,11 @@ class Vision:
             self.videos.pop(key, None)
 
     def _evict(self) -> None:
+        limit = getattr(self, "cache_limit_bytes", None)
+        if limit is None:
+            limit = VISION_CACHE_BYTES
         for k in [k for k in self.cache if k not in self.pinned]:
-            if self.cache_bytes <= VISION_CACHE_BYTES:
+            if self.cache_bytes <= limit:
                 break
             getattr(self, "_media_handles", {}).pop(k, None)
             getattr(self, "_verified_blobs", {}).pop(k, None)
@@ -731,6 +750,8 @@ class EngineVision(Vision):
         self.lock = threading.Lock()
         self.cache: dict[str, tuple[Path, int, int, str]] = {}
         self.cache_bytes = 0
+        cache_mib = cfg.get("cache_mib")
+        self.cache_limit_bytes = (max(1, int(cache_mib)) << 20) if cache_mib is not None else None
         self.media_cache = bool(cfg.get("media_cache", False))
         self._verified_blobs: dict[str, bytes] = {}
         self._media_handles: dict[str, str] = {}
@@ -900,6 +921,8 @@ def child_env(cfg: dict) -> dict:
     if gpu_list(cfg):                              # number cards as nvidia-smi does
         env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"      # CUDA's default order differs
         env["CUDA_VISIBLE_DEVICES"] = ",".join(str(i) for i in gpu_list(cfg))
+    if cfg.get("ram_table_share"):
+        env["BASALT_RAM_TABLE_SHARE"] = str(cfg["ram_table_share"])
     return env
 
 

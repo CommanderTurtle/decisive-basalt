@@ -88,6 +88,7 @@ public:
     /// waited for (finish, close).
     bool arm(const kernels::NativeExpertLayout& L, const float* x, int64_t n_tok, int64_t k, int64_t grid_groups,
              std::string& err);
+    bool preload_kernels(std::string& err);  // load launch() kernels on this device while no window runs
     bool raise(int64_t layer, const int32_t* ids, const int32_t* kind, std::string& err);
     /// open_plain: `n` scratch slots of `bytes` each, for experts the card computes for one share without holding them.
     bool open_scratch(int n, uint64_t bytes, std::string& err);
@@ -191,6 +192,7 @@ public:
     /// Keeps (layer, expert) in its slot (adapt does not evict it) until `reassign` takes the slot: its bytes are
     /// being copied out.
     void hold(int64_t layer, int64_t expert) { hold_[(size_t) (layer * n_expert_ + expert)] = 1; }
+    void unhold(int64_t layer, int64_t expert) { hold_[(size_t) (layer * n_expert_ + expert)] = 0; }
     /// Copies (layer, expert)'s bytes from the peer's slot into `dst` on device 0 (queued on `stream`).
     bool copy_to(int64_t layer, int64_t expert, uint8_t* dst, cudaStream_t stream, std::string& err);
     /// PEER_PROMOTE: `in` of `layer` moved to the primary, which gave up `out` of `lout` (`blob`: its bytes in host
