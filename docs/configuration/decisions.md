@@ -1,24 +1,74 @@
 # Jev decisions
 
-Finite decisions use the resident model's target logits rather than generated text. Add one setting to the
-existing config, keeping its model and engine blocks:
+Ask the loaded Qwen4Exp model to choose among allowed answers. The engine scores tokens directly;
+there is no generated response to parse. The model is your local pack, not a hosted Jev model.
 
-```json
-{ "server": { "jev": 1 } }
+| Send | Route | Read |
+| --- | --- | --- |
+| One state with named questions, optionally including images | `POST /v1/systemone` | `answers` keyed by question ID |
+| One schema for one or more text inputs | `POST /v1/decision` or `POST /decision` | `results` in input order |
+| Rank items using an attention probe | [`POST /v1/spotlight`](spotlight.md) | Scores in input order |
+
+[Quick start](#quick-start) · [System One](decisions/system-one.md) · [Finite fields](#finite-fields) ·
+[Settings](#runtime-and-settings) · [Limits and HTTP errors](#limits-and-http-errors) · [Status and controls](#status-and-controls)
+
+## Quick start
+
+[Build](../building.md) the engine from this checkout and start it with a Qwen3.8-Flash-Next or
+Qwen4-35B-A3B pack. Substitute your pack path. Jev is off by default; `--jev 1` enables solo scoring.
+
+```sh
+bin/basalt serve model.basalt --jev 1
 ```
 
-Rebuild the native binary and run `bin/basalt serve --config basalt_config.json` as usual. The command-line
-equivalent is `--jev 1`; `--jev 0` overrides the file and disables it. Omission and `0` keep Jev off. Put its settings under `server`,
-where the API lives; the server enables the native `--jev` capability itself.
+From a second terminal, ask for a yes probability. The examples use the default loopback address
+without an API key. If you set one, add `Authorization: Bearer KEY` or `x-api-key: KEY`.
 
-Jev uses the Qwen4Exp scorer (Qwen4 and Qwen3.8-Flash-Next). On a mixed-model server, set `jev` in individual `models` entries
-to override the server default, and leave it at `0` for other architectures. A request's `model` selects the
-configured scorer; omitting it selects the first model.
+```sh
+curl -sS http://127.0.0.1:8080/v1/systemone \
+  -H 'Content-Type: application/json' \
+  -d '{"state":"I was billed twice.","questions":{"duplicate":{"type":"noul","instructions":"Does the message report a duplicate charge?"}}}'
+```
 
-The engine reads version 2 and version 3 `.basalt` packs. A version 1 pack can be migrated with upstream's
-[pack migration](../../tools/migrations/README.md), preserving its weights and quantization.
+Read `answers.duplicate.noul` as the probability of **yes**, not the probability of whichever answer won.
+For example, `0.08` means a strong no. Use the [System One reference](decisions/system-one.md)
+for Choice, Score, Noul and Box, or [finite fields](#finite-fields) for a batch of messages.
+
+<details>
+<summary>Enable Jev in a config file or select one model on a shared server</summary>
+
+In an existing v2 config, add `"jev": 1` to `server` or to an individual `models` entry, not `engine`.
+Here only `triage` accepts decisions:
+
+```json
+{
+  "version": 2,
+  "server": {"jev": 0},
+  "models": [
+    {"model": "qwen.basalt", "alias": "triage", "jev": 4},
+    {"model": "other.basalt", "alias": "chat"}
+  ]
+}
+```
+
+Start with `bin/basalt serve --config basalt_config.json`. An entry overrides the server default;
+`--jev 0` overrides the file for all models. Leave Jev disabled on other architectures.
+Send `"model": "triage"` in the request. Omit `model` to use the first model. Check the selected
+name with `GET /v1/models`.
+
+The engine reads version 2 and 3 `.basalt` packs. [Migrate older packs](../../tools/migrations/README.md)
+without changing the weights or quantization.
+
+</details>
 
 ## Runtime and settings
+
+`jev` is a decision lane limit from 0 to 8. It does not set the chat concurrency (`max-running`),
+divide the context, or load a second model. Start at 1. Allow more lanes if several questions
+or contexts share a long prefix; check the actual batch size in `timings.largest_batch`.
+
+<details>
+<summary>How Jev shares weights, memory and time with chat</summary>
 
 | Setting or component | Interaction |
 | --- | --- |
@@ -33,11 +83,9 @@ The engine reads version 2 and version 3 `.basalt` packs. A version 1 pack can b
 | Sampling and grammar | Chat settings remain unchanged. Decision rows use allowed-token probabilities, independently of chat temperature, top-k, penalties, relaxed drafting and output grammar. |
 | Vision | With `vision` on, SystemOne accepts SDK `assets` or the local `images` list. `/v1/decision` contexts stay text. |
 
-`jev` is a numeric decision lane limit, `0..8`, separate from `max-running`. `1` uses the solo target scorer with
-zero dedicated GPU KV storage. Higher values allow independent suffixes to advance together through native batch
-windows. Native `INFO` reports the supported lanes and row capacity; responses report the actual largest wave.
-Jev requests up to eight rows within the verifier capacity shared with chat. This sizes target scratch
-without changing the chat speculation length, chat slots or context division. No second model is loaded.
+Native `INFO` reports the supported lanes and row capacity. The solo path reserves no GPU KV
+for branches. Additional lanes can advance independent suffixes through batch windows with up to
+eight rows of target scratch, without changing chat speculation length.
 
 Compatible rows fork from their longest shared prefix. Each suffix consumes its own token rows, advancing across
 as many bounded windows as needed. Resident unrotated FP16 and INT8 KV support these waves. Other KV layouts and
@@ -66,7 +114,9 @@ establish their fresh prefix in a separate transaction.
 Forced single-token edges need no target score. Prefix checkpoints remain
 bounded by the existing host cache budget; the branch KV prefix is copied, rather than copy-on-write mapped.
 
-Advanced settings are optional:
+</details>
+
+These optional settings belong in `server`, not in the request body:
 
 | Server setting | Default | Range | Meaning |
 | --- | --- | --- | --- |
@@ -77,37 +127,44 @@ Advanced settings are optional:
 
 Disconnects and deadlines remove queued callers; shared work stops when no unfinished caller still needs it.
 Native continuing waves check `STOP` between windows and drain the reply. An engine that fails to stop within ten seconds
-is ended so the next request starts a synchronized process. The same API key, Host and CORS rules protect these
-routes; replies carry `Cache-Control: no-store`. Bodies are limited to 4 MiB (32 MiB with System One image opt-in),
-never above `max-payload-mib`, before and after decoding. Decision routes accept a single `gzip`, `x-gzip`,
-`deflate` or `zstd` Content-Encoding; other routes and response encodings are unchanged. Zstd windows are capped
-at 8 MiB. Separate text and domain limits apply below. No model requests or polling run while Jev is idle.
+is ended so the next request starts a synchronized process.
 
 ## Finite fields
 
-`POST /v1/decision` (also `/decision`) accepts:
+Send one `schema` and a list of `contexts`. Use this route for text-only batches and numeric grids.
+For per-option probabilities use [System One Choice](decisions/system-one.md#choice) instead.
 
-```json
-{
-  "instructions": "Classify each message.",
-  "contexts": ["I was charged twice."],
-  "schema": {
-    "urgent": { "type": "boolean", "description": "Needs immediate action?" },
-    "topic": { "type": "enum", "description": "Main topic", "choices": ["billing", "other"] }
-  },
-  "mode": "auto",
-  "cache_prompt": true
-}
+<details open>
+<summary>Classify two messages in one call</summary>
+
+```sh
+curl -sS http://127.0.0.1:8080/v1/decision \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "instructions": "Classify each message.",
+    "contexts": ["I was billed twice.", "Where is my parcel?"],
+    "schema": {
+      "urgent": {"type": "boolean", "description": "Needs immediate action?"},
+      "topic": {"type": "enum", "description": "Main topic", "choices": ["billing", "shipping", "other"]}
+    },
+    "mode": "auto",
+    "cache_prompt": true
+  }'
 ```
 
-The optional `model` must name the served model or an alias. Each result contains `decision` (field values),
-`fields` (selected probability, scored node count and tree/greedy mode), and context usage. Top-level usage counts
-prompt, cached and computed tokens and scored rows; timings include prefill, scoring and total elapsed time.
-Repeated prefix visits count as input work, rather than generated output tokens. `execution` reports
-`requested_lanes`, `effective_lanes`, the active `kv` format and `dedicated_kv_bytes` (the branch arena plus device
-staging, including indexer/PLE storage; zero on the solo path). `largest_batch` and `scored_windows` report physical
-windows; `deduplicated_rows` is zero because callers are scored independently. `native_scoring_ms` is native scoring wall
-time, including branch setup and copies; `total_ms` also includes admission, formatting and tokenization.
+`results[0].decision.topic` is the first label, `results[1].decision.urgent` the second boolean.
+Each `fields` entry explains one selection. For example, a possible `results[0].fields.topic` is:
+
+```json
+{"value":"billing","probability":0.8,"scored_nodes":1,"tree":true}
+```
+
+`probability` belongs to the returned value. `scored_nodes` counts token positions where allowed
+continuations diverged, not choices. A one-value field needs no scoring row.
+
+</details>
+
+### Field types
 
 - `boolean`: `true` or `false`.
 - `enum`/`choice`/`selection`: `choices`, 1..255 distinct strings. JSON Schema `enum` works too.
@@ -118,7 +175,35 @@ time, including branch setup and copies; `total_ms` also includes admission, for
 A JSON Schema object wrapper with `properties` is accepted. In that form number grids use `multipleOf`, aligned
 to zero, instead of `step`. Only finite scalar fields are supported; nested objects, arbitrary strings and arrays
 are rejected. Compact fields require `description`; wrapper fields may omit it. Limits: 32 fields, 256 contexts,
-1 MiB combined context text, and 1 MiB combined instructions/schema. Choice strings and field names are bounded.
+1 MiB combined context text and 1 MiB combined instructions/schema. Field names are 1..4096 UTF-8 bytes;
+each choice is at most 4096 bytes.
+
+<details>
+<summary>Use a JSON Schema wrapper and a numeric grid</summary>
+
+This `/v1/decision` body asks for an integer and a median on a five-point scale. All properties
+are answered, even if `required` is omitted.
+
+```json
+{
+  "contexts": ["Two of four parcels arrived."],
+  "mode": "tree",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "arrived": {"type": "integer", "minimum": 0, "maximum": 4},
+      "fraction": {"type": "number", "minimum": 0, "maximum": 1, "multipleOf": 0.25, "x-aggregate": "median"}
+    }
+  }
+}
+```
+
+Each field is scored separately. If the fraction must agree with the count, ask only for
+`arrived` and compute the fraction in your application.
+
+</details>
+
+### Mode and caching
 
 `tree` evaluates every divergent node and returns the normalized constrained distribution's winning value.
 `greedy` walks the locally strongest allowed edge; its probability is the chosen path's probability, not an
@@ -131,94 +216,79 @@ continuations are tokenized together to preserve BPE boundaries. Forced edges co
 `cache_prompt: false`, the first score rebuilds its prefix; subsequent rows share that request's fresh prefix.
 Oversized prompts receive HTTP 400 rather than truncation.
 
+<details>
+<summary>Read usage, execution and timings</summary>
+
+- `usage.prompt_tokens` equals `cached_tokens + computed_tokens`. Prefix visits count as input
+  work each time; `scored_rows` counts target rows. Per-context `usage` gives `context_tokens` and `scored_rows`.
+- `execution` reports `requested_lanes`, `effective_lanes` (at least 1), `kv` and `dedicated_kv_bytes`
+  (peak branch arena plus device staging including indexer/PLE, zero for solo).
+- `timings.largest_batch` gives the largest wave, `scored_windows` the physical window count and
+  `rounds` the host scheduling rounds. Callers are scored independently, so `deduplicated_rows` is zero.
+- `native_scoring_ms` includes branch setup and copies. `total_ms` also includes admission,
+  formatting and tokenization. `scoring_ms` is total time less `prefill_ms`, floored at zero;
+  `per_decision_ms` divides total time by the number of contexts.
+
+</details>
+
+## Limits and HTTP errors
+
+Responses are JSON with `Cache-Control: no-store`. The usual API key, Host and CORS rules apply.
+Send one `Content-Encoding` at most: `identity`, `gzip`, `x-gzip`, `deflate` or `zstd` (8 MiB window limit).
+The body must fit **both before and after** decompression: 4 MiB, or 32 MiB for `/v1/systemone` with
+`TypeSafe-Danger-Zone-Images: true`, never above `max-payload-mib`. These limits are separate from
+[image and state limits](decisions/system-one.md#limits) and the model's token context.
+
+<details>
+<summary>What to do when a request fails</summary>
+
+Read `error.message` before retrying. A decision queue refusal, for example, returns HTTP 429:
+
+```json
+{"error":{"type":"server_overloaded","message":"decision queue is full"}}
+```
+
+| HTTP | Check |
+| --- | --- |
+| 400 | Unknown fields, invalid grid, missing vision or image opt-in, bad compression, node budget or context overflow. Shorten or split the request; prompts are not truncated. |
+| 401 / 403 | Check the API key, Host and browser origin. |
+| 404 | Check the path, API port and selected model. The decision route is hidden when Jev is off for that model. |
+| 409 | A model resource is busy. Wait for other work to finish. |
+| 413 / 415 | Reduce body or image size; check content type and encoding. |
+| 429 | The decision gate or router queue is full. Reduce concurrency and back off. |
+| 499 | The caller cancelled. A disconnected client may see no response. |
+| 500 | Engine failure. Inspect the server log before retrying. |
+| 503 / 504 | Check startup, pause, loading and queue status; respect `Retry-After` when present. A Jev deadline returns 504. |
+
+</details>
+
+## Status and controls
+
+`GET /health` shows whether the displayed model is loaded, loading or has image input enabled.
+A healthy server alone does not establish that Jev is on. `GET /v1/status` shows server and model
+state; use a small decision request to check scoring. With split ports, send decisions and
+`/v1/status` to the API listener, administrative controls to the web listener.
+
+<details>
+<summary>Check readiness or pause new work</summary>
+
+```sh
+curl -sS http://127.0.0.1:8080/health
+curl -sS http://127.0.0.1:8080/v1/models
+curl -sS http://127.0.0.1:8080/v1/status
+```
+
+`POST /pause` with JSON `{}` stops new inference and load requests; admitted work can finish.
+`POST /wake` with `{}` resumes admission. These affect the entire server. See
+[server controls](../running.md) for unloading or sleeping a model. `POST /v1/cache/clear` clears
+parked conversations, not a substitute for `cache_prompt: false` on an individual decision.
+
+</details>
+
 ## SystemOne questions
 
-`POST /v1/systemone` accepts TypeSafe-shaped questions:
-
-```json
-{
-  "state": "I was charged twice.",
-  "questions": {
-    "needs_help": { "type": "noul", "instructions": "Does the customer need help?" },
-    "topic": {
-      "type": "choice",
-      "instructions": "Pick the main topic.",
-      "criteria": { "billing": "A charge or payment", "other": "Another topic" }
-    },
-    "severity": { "type": "score", "criteria": ["Low", "Medium", "High"] }
-  }
-}
-```
-
-`state`, instructions and criterion descriptions may be text, JSON objects, arrays or null. There are at most
-32 questions and 1 MiB of combined state/rubrics. Question IDs are response keys only: renaming an ID changes no
-model input. Questions share the state and carry isolated rubrics.
-
-For the [System One SDK](https://docs.typesafe.ai/images), point the client at this server and use
-`model: "jev-latest"` for a single served model; name the model explicitly when serving several. The reply names the actual model.
-Send `TypeSafe-Danger-Zone-Images: true` with `assets`. For multipart, the first part is the JSON
-`request` (`application/json`); each image part belongs to exactly one asset. For example:
-
-```json
-{
-  "model": "jev-latest",
-  "state": {"screen": "#frame"},
-  "assets": {"#frame": {"type": "image", "part": "screenshot"}},
-  "questions": {"button": {"type": "box", "instructions": "Locate the Save button"}}
-}
-```
-
-Or send JSON and replace `"part": "screenshot"` with `"format": "png", "data_base64": "..."` (bare base64).
-Use still PNG or JPEG, 280–1568 pixels per side, up to 16 MiB per file. Basalt allows eight assets and
-eight placements per question including the state; repeated uses count towards the 32 MiB expansion budget.
-References replace text inside values, never keys. An image in instructions or criteria belongs only to that
-question. Images in the state reach every question. A Box needs an image in its own input.
-
-Requests with `assets` or `jev-latest` return the SDK fields only: `model`, `answers` and `usage`.
-Use the local model name without `assets` for the extra diagnostics described below. Don't mix the two image forms.
-
-`images` (up to 8 sources, each a `data:` URL, an `http(s)` URL or a local file path, as chat accepts them - the
-same `--image-url-host` / `--image-dir` source policy, and the same waiting-bytes limit before the encoder) attaches
-a picture to the state. It is encoded once for the whole request, whatever the number of scored rows, placed
-before the state text, and each `<|image_pad|>` the template wrote is expanded to the encoder's row count: the
-picture is inside the prefix every row and every later request reuses. Reuse is keyed by the encoded picture, so
-the same text over a different image rebuilds its own prefill. A `box` question is asked of a picture and is
-refused without one; any `images` request without `--vision` is refused too.
-
-The local response has `model`, `answers`, input/output usage, `execution` and `timings`; output tokens are zero.
-Execution reports actual width and workspace, while timings separate target prefill and native scoring.
-Shared physical-group costs are accounted once, on the group's first row; caller elapsed time includes waiting.
-
-Answer shapes:
-
-- `noul`: `noul` is always `P(true)`, including when false is more likely, and `confidence` carries the same
-  number, as Jev's picture answers do. Optional criteria keys are `true`/`false`.
-- `choice`: `choice`, a probability map and confidence `(N * P(winner) - 1) / (N - 1)`; a singleton has confidence 1.
-- `score`: 1..10 ordered criteria, zero-based expected `score`, probability map and index-to-criterion `legend`.
-  A single level returns score 0 and confidence 1 without a target scoring row.
-  Confidence is one minus expected distance from the modal index divided by uniform distance from the center,
-  floored at zero. It is a distribution-shape measure, not a correctness guarantee.
-- `box`: `box.top/bottom/left/right`, normalized coordinates with 0 at the picture's top-left and 1 at its
-  bottom-right, always a grid point; `aggregate` says which estimate was taken. `mode` (default) is the peak grid
-  point; `mean`/`median` average the edge's distribution and snap to the nearest grid point, which can pull a
-  coordinate off the peak. `criteria: {"step": ..., "aggregate": ...}` changes the 0.01 grid or the estimate.
-  `confidence` is the least certain edge's, and `edges` reports each edge's `probability`, all three estimates and
-  `moved`, true when sorting a pair kept the box right side up. The four edges share the picture's prefix, so cost
-  follows the grid's token shape rather than its value count: coarsening 0.05 from 0.01 barely changes it, while
-  a 0.25 grid scores in a quarter of the windows.
-
-```json
-{
-  "state": "a checkout screen",
-  "images": ["screenshot.png"],
-  "questions": {
-    "warning": { "type": "noul", "instructions": "Is a warning visible?" },
-    "cta": { "type": "box", "instructions": "Where is the primary button?" }
-  }
-}
-```
-
-All SystemOne questions use exhaustive tree scoring. `/v1/decision` uses the same native scoring seam.
+See the [System One developer reference](decisions/system-one.md) for the wire format,
+structured criteria, confidence calculations, image uploads and client examples.
 
 ## Design references
 

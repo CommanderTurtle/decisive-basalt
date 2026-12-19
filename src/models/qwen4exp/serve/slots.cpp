@@ -632,7 +632,8 @@ int64_t Engine::slot_read(int b, const basalt::model::PrefillRequest& r, std::st
     basalt::core::SessionState& view = rviews[(size_t) b];
     (void) cudaGetLastError();   // a non-sticky error an earlier call left (the encoder's) is its own, not this read's
     const int32_t* ids32 = r.tokens - r.pos;
-    const int64_t last = r.pos + r.total_tokens;   // the prompt's last token: its first window feeds it
+    // A Spotlight read includes the last token itself. Other reads leave it for the first window.
+    const int64_t last = r.pos + r.total_tokens - (r.spotlight ? 1 : 0);
     apply_pending(true);
     if (!xq_drain()) { e = "an adaptive refill failed"; return 1; }
     // The residency invariant, log-only and one host pass per chunk (a split read re-enters slot_read per chunk):
@@ -766,7 +767,7 @@ int64_t Engine::slot_read(int b, const basalt::model::PrefillRequest& r, std::st
     // a short part (the new message of a chat that continues from a checkpoint, the assistant header) goes through the verify
     // windows, S tokens at a time: the batched path has a high fixed cost per run however few tokens it has, and lends slots it must
     // refill after. A part with picture rows needs the batched path, and so does one read while other slots decode in batch windows.
-    const bool window = self != nullptr && !has_mixed_images && r.n_tokens <= o.short_read &&
+    const bool window = !r.spotlight && self != nullptr && !has_mixed_images && r.n_tokens <= o.short_read &&
                         read_windows_ok(r.pos, r.pos + r.n_tokens);
     if (!mrope_host.empty() && vis_slot[(size_t) b].range != 0 &&
         !vis_ensure(b, r.pos + r.n_tokens, window, e)) {
@@ -782,7 +783,7 @@ int64_t Engine::slot_read(int b, const basalt::model::PrefillRequest& r, std::st
         return back.finish({}, e) && read_windows(*self, ids, r.pos, r.pos + r.n_tokens, r, e);
     };
     const auto read_prompt = [&] {
-        PromptRead rd(*this, &view, ids, last, b);
+        PromptRead rd(*this, &view, ids, last, b, r.spotlight);
         loan_part_complete_ = false;
         const bool ok = rd.read(r.pos, r.pos + r.n_tokens, [&](int64_t done) { if (r.progress) r.progress((int) (done - r.pos)); }, e);
         loan_part_complete_ = ok;

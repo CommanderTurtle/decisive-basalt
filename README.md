@@ -19,6 +19,8 @@ git clone --branch sm_86-feat/parallel-decision https://github.com/CommanderTurt
   Jev Docs: <p><a href="https://docs.typesafe.ai/introduction">https://docs.typesafe.ai/introduction</a></p>
 </h3>
 
+[Jev developer guide](docs/configuration/decisions.md) · [System One examples](docs/configuration/decisions/system-one.md) · [Spotlight ranking](docs/configuration/spotlight.md)
+
 ---
 
 <h3 align="center">
@@ -38,11 +40,8 @@ Example override for systemone's baseURL in Oh-My-Pi (`models.yml`):
 ```yml
   # Self-hosted System One adapter: POSTs TypeSafe judgment bodies to
   # {baseUrl}/v1/systemone. baseUrl is an origin — no /v1 suffix.
-  # input stays [text]: the adapter answers 400 "systemone: unsupported members
-  # ['assets']" for image judgments, so images fall back to modelRoles.vision.
-  # Flip to [text, image] once the adapter accepts top-level `assets`
-  # ({uuid: {type:"image",format:"png"|"jpeg",data_base64}}) referenced from state
-  # under __omp_judgment_images, plus header TypeSafe-Danger-Zone-Images: true.
+  # With vision enabled, add image to input. Send image assets with
+  # TypeSafe-Danger-Zone-Images: true. See the System One examples above.
   systemone-local:
     baseUrl: http://localhost:8000
     apiKey: local-adapter

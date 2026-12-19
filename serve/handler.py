@@ -29,7 +29,7 @@ from serve.service_core import QUEUE_BEAT_S
 from serve.service import Service
 from serve.util.ui_state import UIState, stream_state
 from serve.handler_body import BadBody, body_reading
-from serve.decision import assets
+from serve.decision import assets, spotlight
 from serve.decision.admission import DecisionError
 from serve.decision.transport import BodyError, decode
 from serve.handler_chat import ChatRoutes
@@ -40,7 +40,10 @@ from serve.api.openapi import docs_page, spec as openapi_spec
 
 # Routes that answer only a POST. A GET on one is a client that probed the address (a connectivity check from an
 # editor or an HTTP tool) rather than a path that does not exist, so it is told the method, not "not found" (#1220).
+DECISION_ROUTES = ("/decision", "/v1/decision", "/v1/systemone")
+DECISION_BODY_MAX = 4 << 20
 POST_ONLY_PATHS = frozenset({
+    *DECISION_ROUTES,
     "/v1/chat/completions", "/v1/completions", "/v1/messages", "/v1/messages/count_tokens", "/v1/responses",
     "/tokenize", "/detokenize", "/api/v1/generate", "/api/extra/generate/stream", "/api/extra/tokencount",
 })
@@ -113,9 +116,6 @@ WEB_PATHS = frozenset({
 WEB_PREFIXES = ("/web/", "/fonts/")
 BOTH_PATHS = frozenset({"/health", "/api/health", "/openapi.json", "/docs", "/redoc"})
 
-
-DECISION_ROUTES = ("/decision", "/v1/decision", "/v1/systemone")
-DECISION_BODY_MAX = 4 << 20
 
 def _serves(path: str, surface) -> bool:
     """Whether this listener answers `path`: one socket (surface None) answers everything; split, the page's own
@@ -354,14 +354,17 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
             self._json(503, {"error": {"type": "server_error", "message": str(e)}}, {"Retry-After": str(RETRY_AFTER_S)})
 
         def _json(self, code, obj, headers=None):
+            path = request_path(self.path)
+            if path == spotlight.PATH:
+                obj, headers = spotlight.response(code, obj, headers)
             if getattr(self, "svc", None) is not None:
                 self.svc.monitor.json(code, obj)
             if self.sse_open:
                 return self._stream_error(obj)
-            body = json.dumps(obj, ensure_ascii=False).encode()
+            body = json.dumps(obj, ensure_ascii=False, separators=(",", ":") if path == spotlight.PATH else None).encode()
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
-            if request_path(self.path) in DECISION_ROUTES:
+            if path in DECISION_ROUTES:
                 self.send_header("Cache-Control", "no-store")
             self._cors()
             for k, v in (headers or {}).items():
@@ -430,6 +433,17 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
             if not _serves(path, surface):
                 self._drain_body()
                 return self._json(404, {"error": {"message": "not found"}})
+            if path == spotlight.PATH:
+                if not self._authorized():
+                    return
+                status, message = spotlight.access(router.services)
+                if status != 204:
+                    return self._json(status, {"error": {"message": message}})
+                self.send_response(204)
+                self.send_header("Cache-Control", "no-store")
+                self._cors()
+                self.end_headers()
+                return
             if path.startswith("/fonts/"):
                 name = path[len("/fonts/"):]
                 f = ROOT / "serve" / "web" / "fonts" / name
@@ -645,6 +659,20 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                     self._end_request()
                 return
             try:
+                if path == spotlight.PATH:
+                    limit = min(spotlight.BODY_MAX, shared.max_payload)
+                    req = spotlight.unpack(self._body(limit), self.headers, limit)
+                    requested = spotlight.model(req, router.multi)
+                    router.await_model(requested)
+                    self.svc = router.service_for(requested)
+                    if self.svc is None or self.svc.jev is None:
+                        return self._json(404, {"error": {"message": "select a model with --jev enabled"}})
+
+                    def take_turn(control):
+                        self._take_turn(control=control)
+                        return self.svc.jev
+
+                    return self._json(200, spotlight.run(self.svc.jev, req, self._client_cancel(), take_turn))
                 body_limit = CONTROL_BODY_MAX if own_what is not None else None
                 if path in DECISION_ROUTES:
                     body_limit = (assets.BODY_MAX if path == "/v1/systemone" and assets.enabled(self.headers)

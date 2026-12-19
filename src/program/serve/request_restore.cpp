@@ -186,7 +186,7 @@ Flow Request::restore() {
     own_slot = in_slot ? slot_b : runtime_.slot0_solo() ? 0 : -1;
     // every source checks its own control-vector state: a parked conversation may hold the wanted one when the live
     // conversation does not
-    if (score_ids.empty() && runtime_.o.prompt_cache > 0) respell_prompt();
+    if (!runtime_.jev_scoring && runtime_.o.prompt_cache > 0) respell_prompt();
     if (!score_fresh && runtime_.o.prompt_cache > 0 && want_cvec == runtime_.cvec_cached) {
         if (runtime_.live_ok && starts_with(runtime_.live, runtime_.live_imgs)) { resume = (int64_t) runtime_.live.size(); from_live = true; }
         for (const ConvCheckpoint& c : runtime_.checks)

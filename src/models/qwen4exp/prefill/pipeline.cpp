@@ -52,8 +52,8 @@ bool Prefill::drain_pipeline(std::string& err) {
     return ok;
 }
 
-bool Prefill::run(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err) {
-    const bool body_ok = run_impl(tokens, n, pos0, err);
+bool Prefill::run(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err, core::Spotlight* spotlight) {
+    const bool body_ok = run_impl(tokens, n, pos0, err, spotlight);
     // the tokens the warm-up reads belong to this request: wait for it once the run that reads them is over
     impl_->warm.pending = false;
     const bool stop_warm = !body_ok || (should_stop && should_stop());

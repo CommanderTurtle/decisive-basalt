@@ -21,6 +21,7 @@ public:
     int slot() const { return b_; }
     int decision_window() const override { return basalt::core::decision_capacity(e_.ver.max_t()); }
     bool decision_branches() const override { return e_.ver.score_branches_supported(); }
+    int spotlight_depth() const override;
     void decision_read(bool on) override { e_.decision_read_ = on; }
     void decision_release() override { e_.ver.release_score_workspace(); }
     basalt::model::Result decision_wave(std::vector<basalt::core::ScoreBranch>& branches, int64_t prefix, uint64_t floor,

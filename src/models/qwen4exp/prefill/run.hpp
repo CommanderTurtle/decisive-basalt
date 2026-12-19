@@ -3,6 +3,7 @@
 #include "state.hpp"
 #include "layout.hpp"
 #include "stream_copy.hpp"
+#include "spotlight.hpp"
 #include "basalt/models/qwen4exp/prefill/prefill.hpp"
 #include "basalt/models/qwen4exp/decode/mtp.hpp"
 #include "basalt/core/progress.hpp"
@@ -29,8 +30,8 @@ void log_two_pass_counts(cudaStream_t cs);
 
 struct Prefill::Run {
     struct Chunk;
-    Run(Prefill& owner, const int64_t* tokens, int64_t n, int64_t pos0, std::string& err)
-        : owner(owner), tokens(tokens), n(n), pos0(pos0), err(err) {}
+    Run(Prefill& owner, const int64_t* tokens, int64_t n, int64_t pos0, std::string& err, core::Spotlight* probe = nullptr)
+        : owner(owner), tokens(tokens), n(n), pos0(pos0), err(err), LE(probe ? probe->layers : owner.stage_le_) {}
     bool execute();
     bool finish();
     const uint8_t* remote_blob(int64_t l, int32_t e);
@@ -46,7 +47,8 @@ struct Prefill::Run {
     const core::ModelGeometry& g = *m.g;
     core::SessionState& ss = *m.ss;
     const Clock::time_point t_start = Clock::now();
-    const int64_t LB = owner.stage_lb_, LE = owner.stage_le_;
+    const int64_t LB = owner.stage_lb_, LE;
+    std::unique_ptr<SpotlightTap> spotlight;
     // the card the ring's other-card copies come from (--peer-exclusive's peer, or set_ring_remote's card)
     const int remote_device = m.ring_peer ? m.ring_peer->device() : m.remote_dev;
     basalt::kernels::QsaShapes s = basalt::kernels::qsa_real_shapes();

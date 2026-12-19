@@ -64,6 +64,7 @@ public:
     void decision_read(bool on) override { sessions_[0]->decision_read(on); }
     bool score_lanes_supported() const override { return sessions_[0]->decision_branches(); }
     int score_lanes_window() const override { return sessions_[0]->decision_window(); }
+    int spotlight_depth() const override { return sessions_[0]->spotlight_depth(); }
     bool expire_jev(std::string&, bool force) override {
         if (!jev_cache.armed || (!force && !jev_cache.expired()) || batch_on() || solo_busy) return true;
         ckd_finish();

@@ -803,9 +803,28 @@ int Session::prefill_alone_rows() const {
     return kAloneRows;
 }
 
+int Session::spotlight_depth() const {
+    const auto& g = e_.g;
+    if (e_.multi_gpu || !e_.stages.empty() ||
+        g.head_dim != 256 || g.n_head_kv != 2 || (g.n_head != 16 && g.n_head != 24) || g.qsa_interval != 4)
+        return 0;
+    return basalt::core::Spotlight::max_depth(g.n_layers);
+}
+
 // Positions [pos, pos + n) read into the slot, on the main card (or across the cards): the prompt path's buffers are
 // lent from the expert cache for the part and stay lent until end_prompt, while the read goes on in more parts.
 Result Session::prefill_chunk(const basalt::model::PrefillRequest& r) {
+    if (r.spotlight) {
+        r.spotlight->scores.clear();
+        r.spotlight->no_room = false;
+        const int depth = spotlight_depth();
+        if (!depth) return {Status::Refused, "Spotlight: unsupported layer split or QSA geometry"};
+        if (!r.spotlight->valid(r.n_tokens) || r.spotlight->layers > depth)
+            return {Status::Refused, "Spotlight: invalid depth, item range or probe length"};
+        if (!e_.decision_read_ || reading_ || r.pos != 0 || r.n_tokens != r.total_tokens || !r.tokens ||
+            r.more || r.beside || r.between || r.others || r.yield || r.n_images)
+            return {Status::Refused, "Spotlight: expected one exclusive, fresh text prompt with the probe last"};
+    }
     clear_drawn();
     std::string err;
     // any read that is not beside a round settles the last window's commit first: on a layer split the later stages commit at
@@ -820,7 +839,7 @@ Result Session::prefill_chunk(const basalt::model::PrefillRequest& r) {
         if (r.between && r.rows_after > 0 && !e_.read_pause(err)) return {Status::Error, err};
         return {};
     }
-    if (stopped == 2) return {Status::Refused, err};
+    if (stopped == 2 || (r.spotlight && r.spotlight->no_room)) return {Status::Refused, err};
     if (r.stop && r.stop()) {   // the engine ends a cancelled read
         // cancels are ordinary traffic, so the level is info; the message stays because it may be the first
         // witness of a device error

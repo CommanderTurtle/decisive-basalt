@@ -471,7 +471,7 @@ alias.help = "the model name the API reports (default: the name stored in the mo
 alias.doc = {type = "string", default = "name in the file", text = "The model name the API reports."}
 jev.flag = {value = "N", type = "int", default = 0, scope = "server-entry"}
 jev.help = "decision lane limit, 0..8 (default 0: off), independent of chat slots"
-jev.doc = {type = "0..8", default = "0", text = "Enable [Jev decisions](decisions.md) with this many lanes on Qwen4Exp. Zero disables scoring."}
+jev.doc = {type = "0..8", default = "0", text = "Enable [Jev decisions](decisions.md) and [Spotlight](spotlight.md) on Qwen4Exp. Sets Jev lanes. Zero disables scoring."}
 jev-max-pending.flag = {value = "N", type = "int", default = 16}
 jev-max-pending.help = "waiting decisions, 0..256"
 jev-max-pending.doc = {type = "0..256", default = "16", text = "Waiting decisions beside the active caller."}
