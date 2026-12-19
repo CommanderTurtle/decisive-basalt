@@ -60,6 +60,55 @@ float e4m3f(uint8_t b) {
     std::memcpy(&v, &b, 1);
     return (float) v;
 }
+
+#if BASALT_CUDA_CC < 89
+// Unlike prefill, the decode primitive may already have an unscaled partial sum.
+__global__ void decode_tile(const unsigned* a, const unsigned* b, float* out) {
+    const int row = threadIdx.x / 4, pair = threadIdx.x % 4;
+    a += row * 8 + pair;
+    b += row * 8 + pair;
+    float c0 = 1.0f, c1 = -2.0f, c2 = 3.0f, c3 = -4.0f;
+    for (int i = 0; i < 2; ++i)
+        ft::mma_fp8_e4m3(c0, c1, c2, c3, a[0], a[64], a[4], a[68], b[0], b[4]);
+    out += row * 8 + pair * 2;
+    out[0] = c0;
+    out[1] = c1;
+    out[64] = c2;
+    out[65] = c3;
+}
+
+void check_decode_tile() {
+    uint8_t ab[(16 + 8) * 32];
+    for (int i = 0; i < (16 + 8) * 32; ++i) {
+        const int code = (i * 73) % 254;  // all finite codes, excluding 0x7f and 0xff
+        ab[i] = (uint8_t) (code + (code >= 127));
+    }
+    unsigned* d = nullptr;
+    float got[16 * 8], *out = nullptr;
+    ck(cudaMalloc(&d, sizeof(ab)), "tile inputs");
+    ck(cudaMalloc(&out, sizeof(got)), "tile outputs");
+    ck(cudaMemcpy(d, ab, sizeof(ab), cudaMemcpyHostToDevice), "tile upload");
+    decode_tile<<<1, 32>>>(d, d + 16 * 8, out);
+    ck(cudaMemcpy(got, out, sizeof(got), cudaMemcpyDeviceToHost), "tile download");
+    ck(cudaFree(out), "free tile outputs");
+    ck(cudaFree(d), "free tile inputs");
+    const double initial[] = {1, -2, 3, -4};
+    for (int r = 0; r < 16; ++r) {
+        for (int j = 0; j < 8; ++j) {
+            double ref = initial[2 * (r / 8) + j % 2], magnitude = std::abs(ref);
+            for (int k = 0; k < 32; ++k) {
+                const double term = 2.0 * e4m3f(ab[r * 32 + k]) * e4m3f(ab[(16 + j) * 32 + k]);
+                ref += term;
+                magnitude += std::abs(term);
+            }
+            const float v = got[r * 8 + j];
+            if (!(std::abs(v - ref) <= 4e-6 * magnitude))
+                FAIL("decode tile [%d,%d]: got %.9g, expected %.9g", r, j, (double) v, ref);
+        }
+    }
+}
+#endif
+
 float bf16f(uint16_t h) {
     const uint32_t u = (uint32_t) h << 16;
     float f;
@@ -225,10 +274,6 @@ static int stress_count(const char* s) {
 }
 
 int main(int argc, char** argv) {
-#if BASALT_CUDA_CC < 89
-    std::printf("fp8_a8_gemm_test: the FP8 GEMM path requires sm_89 or higher; skipped\n");
-    return 77;
-#endif
     bool bench = false, tiers = false, stress_given = false, bad_args = false;
     int stress = 100;
     for (int i = 1; i < argc; ++i) {
@@ -252,6 +297,9 @@ int main(int argc, char** argv) {
         std::printf("fp8_a8_gemm_test: no CUDA device, skipped\n");
         return 77;
     }
+#if BASALT_CUDA_CC < 89
+    check_decode_tile();
+#endif
     const Inputs in = make_inputs();
     uint8_t *dx = nullptr, *dw = nullptr;
     float *dxs = nullptr, *dy = nullptr;
