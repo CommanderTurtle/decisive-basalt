@@ -76,7 +76,20 @@ class EngineDecision:
             publish(group)
         return result
 
+    def spotlight(self, ids, layers, begin, end, control):
+        if self.info.get("spotlight", 0) < layers:
+            raise EngineError("rebuild the native engine with Spotlight support")
+        if layers not in (12, 20, 28, 36) or not 0 <= begin < end < len(ids) <= 8192:
+            raise ValueError("invalid Spotlight window")
+        values, _ = self._readout(ids, range(begin, end), (), False, control, spotlight=(layers, begin, end))
+        if min(values) < 0 or not math.isclose(math.fsum(values), 1, abs_tol=1e-4):
+            raise EngineError("invalid Spotlight attention mass")
+        return values
+
     def score(self, ids, candidates, frontiers, fresh, control, _branches=None, embeddings=None):
+        return self._readout(ids, candidates, frontiers, fresh, control, _branches, embeddings)
+
+    def _readout(self, ids, candidates, frontiers, fresh, control, _branches=None, embeddings=None, spotlight=None):
         if not self.alive() or self.info.get("jev", 0) < 1:
             raise EngineError("this engine has no Jev scoring capability; rebuild basalt with this server")
         if not ids or len(ids) + 9 > self.max_context:
@@ -98,7 +111,8 @@ class EngineDecision:
                         control.check()
                         self.slot_cv.wait(0.1)
             points = sorted({p for p in frontiers if 0 < p < len(ids)})
-            keys = " jev_score=" + ",".join(map(str, candidates))
+            keys = (" spotlight=" + ",".join(map(str, spotlight)) if spotlight else
+                    " jev_score=" + ",".join(map(str, candidates)))
             keys += " score_fresh=1" if fresh else ""
             keys += " score_at=" + ",".join(map(str, points)) if points else ""
             if _branches:
@@ -120,7 +134,7 @@ class EngineDecision:
                 if line is None:
                     done = True
                     raise EngineDied("the engine stopped during decision scoring")
-                if line.startswith("JLOGITS "):
+                if line.startswith("JATTN " if spotlight else "JLOGITS "):
                     try:
                         scores.append([float(v) for v in line.split()[1:]])
                     except ValueError:
@@ -151,18 +165,25 @@ class EngineDecision:
                     except (ValueError, IndexError):
                         raise EngineError("Jev returned malformed window accounting") from None
                 elif line.startswith("DONE"):
-                    self._parse_done(line)
-                    if native_ms is not None:
-                        self.last["decode_ms"] = native_ms
                     done = True
                     control.check()
+                    if spotlight:
+                        fields = line.split()
+                        if fields[:3] != ["DONE", "0", str(len(ids))] or fields[5:9] != ["length", "0", "0", "0"]:
+                            raise EngineError("inconsistent Spotlight completion")
+                    try:
+                        self._parse_done(line)
+                    except (ValueError, IndexError, OverflowError):
+                        raise EngineError("invalid scoring completion") from None
+                    if native_ms is not None:
+                        self.last["decode_ms"] = native_ms
                     expected = [options for _, options in _branches] if _branches else [candidates]
                     if fallback and _branches and not scores:
                         return None, dict(self.last)
                     if (len(scores) != len(expected) or _branches and not wave or
                         any(len(score) != len(options) or not all(math.isfinite(v) for v in score)
                             for score, options in zip(scores, expected))):
-                        raise EngineError("Jev returned no valid target logits")
+                        raise EngineError("invalid Spotlight readout" if spotlight else "Jev returned no valid target logits")
                     return (scores if _branches else scores[0]), dict(self.last, **wave)
                 elif line.startswith("ERR"):
                     done = True

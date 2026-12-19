@@ -18,6 +18,7 @@ TEMPLATE = ROOT / "serve/chat_template.jinja"
 # What the document names: every POST route of the server, the model list and one model, the tokenizer, the
 # server's own figures and the controls. A route added without a word in the document fails the drift check.
 COVERED = set(POST_ONLY_PATHS) | {
+    "/v1/spotlight",
     "/v1/models", "/v1/models/{model}", "/health", "/metrics", "/props", "/slots", "/status", "/v1/status",
     "/v1/load", "/v1/unload", "/sleep", "/wake", "/pause", "/v1/vram", "/v1/trace", "/v1/cache/clear",
     "/v1/answer_now", "/apply-template",
@@ -60,6 +61,18 @@ class Spec(unittest.TestCase):
                 self.assertIn("responses", op, f"{method} {path}")
         self.assertIn("post", s["paths"]["/v1/chat/completions"])
         self.assertIn("get", s["paths"]["/v1/models"])
+        spotlight = s["paths"]["/v1/spotlight"]
+        self.assertIn("204", spotlight["get"]["responses"])
+        response = spotlight["post"]["responses"]["200"]["content"]["application/json"]
+        self.assertEqual(response["schema"], {"$ref": "#/components/schemas/SpotlightResponse"})
+
+    def test_decisions_document_the_opt_in_and_image_upload(self):
+        paths = openapi.spec()["paths"]
+        for path in ("/decision", "/v1/decision", "/v1/systemone"):
+            self.assertIn("404", paths[path]["post"]["responses"])
+        body = paths["/v1/systemone"]["post"]["requestBody"]["content"]
+        self.assertEqual(body["application/json"]["schema"],
+                         body["multipart/form-data"]["schema"]["properties"]["request"])
 
     def test_the_pages_render_the_spec_by_a_relative_url(self):
         for kind, marker in (("/docs", "swagger-ui-bundle"), ("/redoc", "redoc.standalone")):

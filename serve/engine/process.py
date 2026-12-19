@@ -631,7 +631,8 @@ class ProcessEngine(EngineControl, EngineSlots, EngineBatch, EngineSolo, EngineD
 
     def _restart(self, tries):
         # A solo start omits batch_slots and a full grant omits the reason for a reduction.
-        info = {k: v for k, v in self.info.copy().items() if not k.startswith("batch_slots")}
+        # The replacement process must advertise each private scoring verb itself.
+        info = {k: v for k, v in self.info.copy().items() if not k.startswith(("batch_slots", "jev", "spotlight"))}
         with self.slot_cv:
             self.starting = True                 # prepare() answers 503 meanwhile
         self.loading, self.load_status = True, {}

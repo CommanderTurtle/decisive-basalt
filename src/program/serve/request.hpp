@@ -2,6 +2,7 @@
 #pragma once
 
 #include "state.hpp"
+#include "basalt/core/spotlight.hpp"
 
 namespace basalt::program::serve {
 
@@ -49,6 +50,7 @@ protected:
     bool req_bias_present{};
     // ---- Jev: candidate logits, checkpoints and exact-root refresh ----
     std::vector<int64_t> score_ids{}, score_frontiers{};
+    basalt::core::Spotlight spotlight{};
     std::vector<basalt::core::ScoreBranch> score_branches{};
     bool score_fresh{};
     /// The model scores what the parse asked for; a model without scoring lanes takes nothing of it.
@@ -168,6 +170,7 @@ protected:
     int64_t media_prefix_at{};
     /// Whether the read stops at `to` with a conversation checkpoint: the root, the end of the last picture, the turn.
     bool part_checkpoint(int64_t to) const {
+        if (spotlight.layers) return false;
         if (!score_ids.empty()) return runtime_.o.prompt_cache > 0 &&
             (to == n - 1 || std::find(score_frontiers.begin(), score_frontiers.end(), to) != score_frontiers.end());
         return to == turn_at || to == root_at || to == media_at || to == media_prefix_at;

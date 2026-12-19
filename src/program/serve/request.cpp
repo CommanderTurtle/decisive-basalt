@@ -31,7 +31,7 @@ Flow Request::execute() {
         return flow;
     };
     if (const Flow flow = parse(); flow != Flow::proceed) return finish_request(flow);
-    runtime_.jev_scoring = !score_ids.empty();
+    runtime_.jev_scoring = spotlight.layers || !score_ids.empty();
     if (!runtime_.expire_jev(runtime_.err, !runtime_.jev_scoring)) {
         std::printf("ERR %s\n", runtime_.err.c_str()); return finish_request(Flow::error);
     }

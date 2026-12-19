@@ -245,6 +245,7 @@ public:
     virtual void decision_read(bool) {}
     virtual bool score_lanes_supported() const { return false; }   // the model scores N branches over one prefix
     virtual int score_lanes_window() const { return 0; }           // the window a scoring request runs
+    virtual int spotlight_depth() const { return 0; }
     // ---- end Jev ----
     // ---- the console's figures (console_stats.hpp), once the server sends STATS
     ConsoleStats stats{};

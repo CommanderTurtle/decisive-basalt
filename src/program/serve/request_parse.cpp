@@ -94,6 +94,18 @@ Flow Request::parse() {
                     return Flow::next;
                 }
             }
+            else if (key == "spotlight") {
+                std::vector<int64_t> spec;
+                if (!runtime_.o.jev || spotlight.layers || !cli::parse_i64_list(tok.c_str() + eq + 1, spec, pe) ||
+                    spec.size() != 3 || (spec[0] != 12 && spec[0] != 20 && spec[0] != 28 && spec[0] != 36) ||
+                    spec[1] < 0 || spec[1] >= spec[2] || spec[2] >= 8192) {
+                    std::printf("ERR bad request: invalid Spotlight depth or item span\n");
+                    return Flow::next;
+                }
+                spotlight.layers = (int) spec[0];
+                spotlight.begin = (int) spec[1];
+                spotlight.end = (int) spec[2];
+            }
             else if (key == "score_fresh") score_fresh = tok.substr(eq + 1) == "1";
             else if (key == "score_branches") {
                 std::istringstream parts(tok.substr(eq + 1));
@@ -275,7 +287,15 @@ Flow Request::parse() {
     }
     n = (int64_t) ids.size();
     // ---- Jev: validate before the request can overwrite session state ----
-    if (!score_ids.empty()) {
+    if (spotlight.layers) {
+        if (geni || max_new != 1 || !score_ids.empty() || !score_frontiers.empty() || !score_branches.empty() ||
+            !spotlight.valid((int) n) || spotlight.layers > runtime_.spotlight_depth() || n + 9 > runtime_.o.max_context) {
+            std::printf("ERR bad request: Spotlight requires an exclusive text window ending in a probe\n");
+            return Flow::next;
+        }
+        score_fresh = true;
+    }
+    if (spotlight.layers || !score_ids.empty()) {
         // an image prompt scores from its own prefill: prepare_image has already written its rows and positions
         if (runtime_.batch_on() || runtime_.admit_slot >= 0 || runtime_.solo_slot >= 0 || score_ids.size() > 255 ||
             runtime_.score_lanes_window() == 0 || req_bias_present || !req_grammar_text.empty() || req_ppl >= 0 || req_score >= 0 ||

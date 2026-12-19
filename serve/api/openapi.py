@@ -248,6 +248,29 @@ def _schemas() -> dict:
         "ControlRequest": {"type": "object", "properties": {
             "model": {"type": "string", "description": "the model the control names; one loaded: any name"}},
             "additionalProperties": True},
+        "DecisionRequest": {"type": "object", "required": ["contexts", "schema"], "properties": {
+            "model": {"type": "string"}, "instructions": {"type": "string"},
+            "contexts": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 256},
+            "schema": {"type": "object", "description": "Named finite fields to score for each context."},
+            "mode": {"enum": ["auto", "tree", "greedy"]}, "tree_max": {"type": "integer"},
+            "cache_prompt": {"type": "boolean"}}},
+        "SpotlightRequest": {"type": "object", "required": ["items", "questions"], "properties": {
+            "model": {"type": "string", "default": "whiskers-latest"},
+            "thinking": {"type": "string", "enum": ["low", "med", "high", "max"], "default": "med"},
+            "state": {"type": "object"}, "source": {"type": "string"},
+            "items": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+            "questions": {"type": "object", "minProperties": 1, "maxProperties": 32, "additionalProperties": {
+                "type": "object", "required": ["probe"], "properties": {"probe": {"type": "string", "minLength": 1}}}}}},
+        "SpotlightResponse": {"type": "object", "required": ["answers", "usage"], "properties": {
+            "answers": {"type": "object", "additionalProperties": {"type": "object", "required": ["scores"],
+                "properties": {"scores": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}}}}},
+            "usage": {"type": "object", "required": ["input_tokens"], "properties": {"input_tokens": {"type": "integer"}}}}},
+        "SystemOneRequest": {"type": "object", "required": ["state", "questions"], "properties": {
+            "model": {"type": "string"}, "state": {"type": ["string", "object", "array", "null"]},
+            "questions": {"type": "object", "minProperties": 1, "maxProperties": 32},
+            "images": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
+            "assets": {"type": "object", "minProperties": 1, "maxProperties": 8}},
+            "not": {"required": ["images", "assets"]}},
         "PauseRequest": {"type": "object", "properties": {
             "unload": {"type": "boolean",
                        "description": "unload loaded models too. Retry if busy while a request runs or waits"}},
@@ -269,7 +292,35 @@ def _paths() -> dict:
             out.update(extra)
         return out
 
+    def decision(op, systemone=False):
+        out = post("Decisions", op, "score named questions" if systemone else "score finite choices per context",
+                   "SystemOneRequest" if systemone else "DecisionRequest")
+        out["responses"]["404"] = {"description": "Jev disabled for this model (enable with --jev N)"}
+        if systemone:
+            out["parameters"] = [{"in": "header", "name": "TypeSafe-Danger-Zone-Images",
+                                  "description": "Set to true for assets, inline or multipart.",
+                                  "schema": {"type": "boolean"}}]
+            out["requestBody"]["content"]["multipart/form-data"] = {
+                "schema": {"type": "object", "required": ["request"],
+                           "description": "Send the JSON request first, then the image parts named in assets.",
+                           "properties": {"request": _ref("SystemOneRequest")},
+                           "additionalProperties": {"type": "string", "format": "binary"}},
+                "encoding": {"request": {"contentType": "application/json"}}}
+        return {"post": out}
+
+    errors = {str(code): {"description": "Spotlight error", "content": {"application/json": {"schema": {
+        "type": "object", "properties": {"error": {"type": "string"}, "message": {"type": "string"}}}}}}
+        for code in (400, 401, 403, 404, 413, 415, 429, 499, 500, 503, 504)}
     return {
+        "/v1/spotlight": {
+            "get": {"tags": ["Decisions"], "operationId": "spotlightAccess", "summary": "check Spotlight access",
+                    "responses": {"204": {"description": "access granted"}, "401": errors["401"], "404": errors["404"]}},
+            "post": post("Decisions", "spotlight", "rank items by probe attention", "SpotlightRequest",
+                         {"responses": {**errors, "200": {"description": "one score per item and probe, in input order",
+                             "content": {"application/json": {"schema": _ref("SpotlightResponse")}}}}})},
+        "/decision": decision("decision"),
+        "/v1/decision": decision("v1Decision"),
+        "/v1/systemone": decision("systemOne", systemone=True),
         "/v1/chat/completions": {"post": post(
             "Chat", "createChatCompletion", "one answer, streamed or not", "ChatRequest",
             {"responses": {"200": {"description": "the completion, or `text/event-stream` chunks under `stream`",
@@ -361,7 +412,7 @@ def spec(version: str | None = None) -> dict:
         "servers": [{"url": "./"}],   # the document's own place: a proxy prefix keeps every API call under it
         "security": [{"bearerAuth": []}, {"apiKey": []}],
         "tags": [{"name": t} for t in ("Chat", "Messages", "Responses", "Models", "Tokenization", "Server",
-                                       "Control", "Compat")],
+                                       "Control", "Compat", "Decisions")],
         "paths": _paths(),
         "components": {"schemas": _schemas(), "securitySchemes": {
             "bearerAuth": {"type": "http", "scheme": "bearer", "description": "`--api-key KEY`"},

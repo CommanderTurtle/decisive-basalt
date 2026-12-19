@@ -55,12 +55,12 @@ Flow Request::complete() {
         runtime_.live.swap(consumed);
         runtime_.live_imgs = runtime_.imgs_below(runtime_.req_imgs, (int64_t) runtime_.live.size());
         // Jev retains prefix checkpoints, never a live tail without its drafter state.
-        runtime_.live_ok = runtime_.o.prompt_cache > 0 && score_ids.empty();
+        runtime_.live_ok = runtime_.o.prompt_cache > 0 && !runtime_.jev_scoring;
     }
     runtime_.ckd_finish();
     // A stopped read still owns the cells before its completed checkpoints. Rewind its running state before its
     // slot keeps them, rather than holding those checkpoints with an invalid live conversation (which no park moves out).
-    if (score_ids.empty() && cancelled && yielded_at < 0 && runtime_.o.prompt_cache > 0) {
+    if (!runtime_.jev_scoring && cancelled && yielded_at < 0 && runtime_.o.prompt_cache > 0) {
         if (const ConvCheckpoint* c = stopped_prompt_checkpoint(runtime_.checks)) {
             if (!checkpoint_mount(*c)) {
                 basalt::log::warn("basalt serve", "restoring a stopped prompt checkpoint failed (%s); the slot's prefix is dropped",
