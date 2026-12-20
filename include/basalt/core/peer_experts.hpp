@@ -103,7 +103,8 @@ public:
     /// Non-blocking check whether the armed share's peer PCIe fetch copies are still in flight.
     bool fetch_busy() const;
     /// Copies `bytes` at `src` (pinned host memory) into a free scratch slot for `expert`, over this card's own link on a
-    /// stream of its own; the slot, or null when none is free.  The armed share's next `raise` plans the expert's entries
+    /// stream of its own; null if full or submission failed, leaving the expert on CPU and scratch unchanged.
+    /// The armed share's next `raise` plans the expert's entries
     /// where kind is 3, and `run_fetched` queues them behind the copies.
     const uint8_t* fetch(int64_t expert, const uint8_t* src, uint64_t bytes);
     /// Whether `bytes` still fit flat-packed into the scratch buffer (256B-aligned) with a free metadata slot.
@@ -192,6 +193,7 @@ public:
     /// Keeps (layer, expert) in its slot (adapt does not evict it) until `reassign` takes the slot: its bytes are
     /// being copied out.
     void hold(int64_t layer, int64_t expert) { hold_[(size_t) (layer * n_expert_ + expert)] = 1; }
+    void unhold(int64_t layer, int64_t expert) { hold_[(size_t) (layer * n_expert_ + expert)] = 0; }
     /// Copies (layer, expert)'s bytes from the peer's slot into `dst` on device 0 (queued on `stream`).
     bool copy_to(int64_t layer, int64_t expert, uint8_t* dst, cudaStream_t stream, std::string& err);
     /// PEER_PROMOTE: `in` of `layer` moved to the primary, which gave up `out` of `lout` (`blob`: its bytes in host
