@@ -246,6 +246,26 @@ class PoolRouting(Base):
         self.assertIs(followup.replica, primary)  # idle again: the session stays where its cache is
         self.router.leave(followup)
 
+    def test_serial_new_sessions_alternate_idle_replicas(self):
+        primary = self.svcs["A"]
+        replica = self.router.pools[primary][1]
+
+        def visit(session, expected):
+            turn = self.router.join(primary, generation=True, session=session)
+            self.assertTrue(self.router.wait(turn, 5))
+            self.assertIs(turn.replica, expected)
+            self.router.leave(turn)
+
+        for session, expected in (
+            ("s1", primary),
+            ("s2", replica),
+            ("s1", primary),   # sticky follow-up must not advance the cursor
+            ("s3", primary),
+            ("s2", replica),   # sticky follow-up must not advance the cursor
+            ("s4", replica),
+        ):
+            visit(session, expected)
+
     def test_anonymous_followup_uses_longest_prompt_prefix(self):
         primary = self.svcs["A"]
         replica = self.router.pools[primary][1]
@@ -276,6 +296,42 @@ class PoolRouting(Base):
             self.router.leave(turn)
         followup = join(shared + "Explain the rings of Saturn. How old are they? How do we know?")
         self.assertIs(followup.replica, primary)  # idle again: the prefix stays with the replica that grew it
+        self.router.leave(followup)
+
+    def test_pool_spread_balances_prefix_matches_and_keeps_session_routing(self):
+        self.router.pool_spread = True
+        primary, replica = self.router.pools[self.svcs["A"]]
+        primary.engine.batch = replica.engine.batch = 2
+
+        def join(prefix="", session=None):
+            turn = self.router.join(primary, generation=True, prefix=prefix, session=session)
+            self.assertTrue(self.router.wait(turn, 5))
+            return turn
+
+        shared = "A long shared system prompt for several independent conversations. "
+        independent = "A different conversation with its own long prefix."
+        warm = join(shared + "original")
+        self.router.leave(warm)
+        turns = [join(shared + "followup") for _ in range(4)]
+        self.assertEqual([turn.replica for turn in turns], [primary, replica, primary, replica])
+        for turn in turns:
+            self.router.leave(turn)
+
+        busy = join(shared + "original, continued")
+        seed = join(independent)
+        self.assertIs(seed.replica, replica)
+        self.router.leave(busy)
+        self.router.leave(seed)
+
+        # Both replicas are idle; the longer prefix on the second card wins.
+        warm = join(independent + " Continued.")
+        self.assertIs(warm.replica, replica)
+        named = join(session="existing-session")
+        self.assertIs(named.replica, primary)
+        self.router.leave(warm)
+        followup = join(session="existing-session")
+        self.assertIs(followup.replica, primary)
+        self.router.leave(named)
         self.router.leave(followup)
 
     def test_replica_with_room_keeps_its_requests(self):
@@ -316,6 +372,47 @@ class PoolRouting(Base):
         self.assertIs(landed[0], primary)        # both idle: the tie goes to the one with more slots
         for turn in turns:
             self.router.leave(turn)
+
+    def test_pool_balance_spreads_a_shared_head(self):
+        primary = self.svcs["A"]
+        replica = self.router.pools[primary][1]
+        primary.engine.batch, replica.engine.batch = 4, 4   # replicas that serve four requests at once
+        head = "Agent system prompt and tool definitions shared by every task. " * 80   # past POOL_PREFIX_CHARS
+
+        def join(task):
+            turn = self.router.join(primary, generation=True, prefix=head + task)
+            self.assertTrue(self.router.wait(turn, 5))
+            return turn
+
+        # Off (the default): every prompt matches the warm replica, which keeps them while it has room.
+        turns = [join(f"Task {n}.") for n in range(4)]
+        self.assertEqual([t.replica for t in turns], [primary] * 4)
+        for turn in turns:
+            self.router.leave(turn)
+        # pool-balance 0: each turn goes to the least busy replica, so four tasks split two and two.
+        primary.pool_balance = 0
+        turns = [join(f"Task {n}.") for n in range(4)]
+        self.assertEqual(sorted(id(t.replica) for t in turns).count(id(primary)), 2)
+        self.assertEqual(sum(t.replica is replica for t in turns), 2)
+        for turn in turns:
+            self.router.leave(turn)
+        # pool-balance 1: the warm replica may run one more than its sibling before the turn moves.
+        primary.pool_balance = 1
+        turns = [join(f"Task {n}.") for n in range(3)]
+        self.assertEqual([t.replica for t in turns].count(primary), 2)
+        for turn in turns:
+            self.router.leave(turn)
+        primary.pool_balance = None
+
+    def test_pool_balance_is_a_whole_number(self):
+        from serve.config import build_parser
+        parser = build_parser()
+        self.assertEqual(parser.parse_args(["--pool-balance", "0"]).pool_balance, 0)
+        self.assertEqual(parser.parse_args(["--pool-balance", "3"]).pool_balance, 3)
+        self.assertIsNone(parser.parse_args([]).pool_balance)
+        for bad in ("-1", "1.5", "x"):
+            with self.assertRaises(SystemExit):
+                parser.parse_args(["--pool-balance", bad])
 
     def test_partial_load_is_released_and_retried(self):
         self.engines["A replica"].fail = "replica failed"
