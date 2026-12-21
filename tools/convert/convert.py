@@ -345,10 +345,16 @@ def convert(a) -> None:
             # a dense model (no routed experts, qwen4exp's n_expert 0) has no experts section
             experts = S.Experts(model) if any(n.endswith("_exps.weight") for n in model.where) else None
         if a.mtp_source:
+            # the draft layer's geometry comes from the fetched tensors, not Flash-Next's constants
+            try:
+                fetched = json.loads((Path(a.mtp_source) / "mtp-manifest.json").read_text())
+                S.use_manifest_dims({t["name"]: t for t in fetched})
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
             n_embd = int(kv.get(f"{arch.name}.embedding_length") or 0)
             if n_embd and n_embd != S.MTP_H:
                 raise S.ConvertError(
-                    f"--mtp-source provides a {S.MTP_H}-wide Flash-Next MTP draft layer, but this {arch.name} model "
+                    f"--mtp-source provides a {S.MTP_H}-wide MTP draft layer, but this {arch.name} model "
                     f"has embedding_length={n_embd}; use DFlash2 (--dflash2 / --sections-from) instead"
                 )
         mtp = S.Mtp(a.mtp_source, a.mtp_dense) if a.mtp_source else None
