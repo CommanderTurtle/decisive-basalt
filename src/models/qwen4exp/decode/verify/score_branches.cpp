@@ -11,7 +11,7 @@ namespace basalt::core {
 
 bool Verifier::run_score_prefix(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool, void* user,
                                 int32_t* out, std::string& err) {
-    if (next_) return run(T, tokens, pos0, pool, user, out, err);
+    if (next_ || tp_sync_) return run(T, tokens, pos0, pool, user, out, err);
     struct Restore {
         Verifier& v;
         bool sampling;
@@ -30,7 +30,7 @@ void Verifier::release_score_prefix_graphs() {
 }
 
 bool Verifier::score_branches_supported() const {
-    if (!ss_ || next_ || lb_ != 0 || le_ != g_->n_layers) return false;
+    if (!ss_ || next_ || tp_sync_ || lb_ != 0 || le_ != g_->n_layers) return false;
     for (int64_t q = 0; q < g_->n_qsa_layers(); ++q) {
         const auto& st = ss_->qsa_states[q];
         if (st.kv_mode || st.kv_rot || st.kv_q4 || st.kv_hybrid || st.kv_k8v5) return false;

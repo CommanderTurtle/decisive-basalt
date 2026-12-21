@@ -6,6 +6,7 @@ import queue
 import time
 
 from serve.engine.errors import EngineDied, EngineError
+from serve.engine.media_file import MediaFile
 from serve.engine.process_lines import request_err
 
 
@@ -87,7 +88,19 @@ class EngineDecision:
         return values
 
     def score(self, ids, candidates, frontiers, fresh, control, _branches=None, embeddings=None):
-        return self._readout(ids, candidates, frontiers, fresh, control, _branches, embeddings)
+        if not isinstance(embeddings, MediaFile):
+            return self._readout(ids, candidates, frontiers, fresh, control, _branches, embeddings)
+        while True:
+            try:
+                result = self._readout(ids, candidates, frontiers, fresh, control, _branches, embeddings)
+            except EngineError as err:
+                # The encoder can need the same engine lock as the score. Supply rows after _readout releases it.
+                control.check()
+                if not embeddings.supply(str(err)):
+                    raise
+            else:
+                embeddings.read()
+                return result
 
     def _readout(self, ids, candidates, frontiers, fresh, control, _branches=None, embeddings=None, spotlight=None):
         if not self.alive() or self.info.get("jev", 0) < 1:

@@ -21,6 +21,7 @@ from serve.decision.engine import Decisions
 from serve.decision.batches import BatchControl, Job
 from serve.decision.trie import Trie, summary
 from serve.engine.mock import MockEngine
+from serve.engine.media_file import Media, MediaFile, ReadMedia
 from serve.engine.process import ProcessEngine
 from serve.engine.errors import EngineError
 from serve.frontend import ChatTemplate
@@ -318,6 +319,26 @@ class Waves(unittest.TestCase):
                 self.assertIn(("GENI 1 jev_score=4,5 /tmp/basalt-vision/emb.bin 1,2,3" if embeddings
                                else "GEN 1 jev_score=4,5 1,2,3"), sent)
                 self.assertEqual(sent.count("GEN 1 "), 0 if embeddings else 1)
+
+    def test_fresh_score_supplies_named_rows_after_the_engine_drops_its_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            vision = mock.Mock(lock=threading.Lock(), raw_keys={}, seen=ReadMedia())
+            vision._ensure_workdir.return_value = Path(tmp)
+            named = Media("image", "1234567890abcdef", 2, None)
+            vision._gather.return_value = [named._replace(blob=b"rows")]
+            image = MediaFile(vision, [("image", b"png", None)], [named])
+            first = image.path
+            engine = self.wire(["ERR media rows needed 0", "JLOGITS 1.5 -0.5", "DONE 0 3 1.0 0.0 length 0 0 1"])
+            values, _ = engine.score([1, 2, 3], [4, 5], [], True, Control(threading.Event(), 2), embeddings=image)
+            self.assertEqual(values, [1.5, -0.5])
+            self.assertFalse(first.exists())
+            self.assertEqual(vision.seen.get("image"), named)
+            self.assertTrue(image.path.read_bytes().endswith(b"rows"))
+            self.assertIn(f"score_fresh=1 {image.path} 1,2,3", engine.proc.stdin.write.call_args_list[-1].args[0])
+            engine = self.wire(["ERR media rows needed 0"])
+            with self.assertRaisesRegex(EngineError, "media rows needed"):
+                engine.score([1, 2, 3], [4], [], True, Control(threading.Event(), 2), embeddings=image)
+            vision._gather.assert_called_once()
 
     def test_evicted_media_retries_once_before_scoring(self):
         engine = self.wire(["ERR media cache miss", "JLOGITS 1.5 -0.5", "DONE 0 3 1.0 0.0 length 0 0 1"])

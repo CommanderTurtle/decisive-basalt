@@ -91,6 +91,8 @@ Compatible rows fork from their longest shared prefix. Each suffix consumes its 
 as many bounded windows as needed. Resident unrotated FP16 and INT8 KV support these waves. Other KV layouts and
 layer-split stages use exact solo scoring. A wave that exceeds workspace is split into smaller waves,
 down to solo scoring when necessary. Peer expert tiers remain available.
+For two independent scoring replicas, use `--gpu-mode pool`. Qwen4's two-card
+`--gpu-mode tensor` shares a single chat model and exposes neither decision nor Spotlight scoring.
 
 Short waves share read-only GDN recurrence and copy only writable QSA KV/indexer state and PLE history. Continuing
 waves also copy FP32 recurrence per lane, so each sequence can commit intermediate windows independently. For

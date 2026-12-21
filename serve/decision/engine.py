@@ -82,7 +82,8 @@ class Decisions:
                     result = self.evaluate((parsed[0], fields, *parsed[2:6]), control, started, system_one,
                                            picture, layout, remaining)
                 finally:
-                    self.svc.drop_embeddings(picture and picture.embeddings)
+                    if picture:
+                        self.svc.drop_embeddings(picture.embeddings)
                 if not system_one:
                     return result
                 remaining -= result["usage"]["scored_rows"]

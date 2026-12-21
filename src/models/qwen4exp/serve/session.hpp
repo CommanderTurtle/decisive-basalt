@@ -19,7 +19,8 @@ public:
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
     int slot() const { return b_; }
-    int decision_window() const override { return basalt::core::decision_capacity(e_.ver.max_t()); }
+    // The prefix graphs and branch workspace hold one verifier's state, not a tensor pair's.
+    int decision_window() const override { return e_.tp.active ? 0 : basalt::core::decision_capacity(e_.ver.max_t()); }
     bool decision_branches() const override { return e_.ver.score_branches_supported(); }
     int spotlight_depth() const override;
     void decision_read(bool on) override { e_.decision_read_ = on; }
