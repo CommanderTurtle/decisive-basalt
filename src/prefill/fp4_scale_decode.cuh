@@ -1,5 +1,5 @@
-// src/prefill/fp4_scale_decode.cuh - the sm_86 branchless UE4M3 scale decode shared by the dense and MoE FP4 Ada
-// fallbacks, plus the hardware (sm_89+) conversion and the exact sm_80/86 reference decode they replace.
+// src/prefill/fp4_scale_decode.cuh - the sm_86 opt-in branchless UE4M3 scale decode for the MoE FP4 Ada fallback
+// (src/prefill/moe_fp4.cu), plus the sm_89+ hardware conversion and the exact sm_80/86 reference decode.
 #pragma once
 
 #include <cstdint>
