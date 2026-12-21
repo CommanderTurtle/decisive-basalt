@@ -279,7 +279,7 @@ bool Engine::finish_loan_return(bool wait, std::string& e) {
 // In a single session the prompt's KV is already backed. No other slot can grow
 // while its scratch is live. Return it before decode and leave the persistent
 // cache and KV reserves unchanged. An explicit operator reserve always wins.
-uint64_t QfnEngine::read_floor() const {
+uint64_t Engine::read_floor() const {
     return prompt_floor(o.vram_reserve_mib, o.vram_reserve_given, !multi_gpu && o.batch <= 1);
 }
 
