@@ -523,6 +523,7 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
                   more_samplers=more_samplers, gbnf_grammar=gbnf_grammar)
     svc.logs = logs
     svc.idle_unload_s = a.idle_unload or 0
+    svc.pool_balance = a.pool_balance
     svc.idle_sleep_s = a.idle_sleep or 0
     svc.min_free_vram_mib = a.min_free_vram_mib or 0
     svc.reasoning_budget_tokens = a.reasoning_budget_tokens or 0

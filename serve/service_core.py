@@ -381,6 +381,7 @@ class ServiceCore:
         self.live_at = 0.0
         # GPU sharing, all off by default: idle unload seconds, min free VRAM to load, a command run before loading
         self.idle_unload_s = 0
+        self.pool_balance = None   # --pool-balance: None keeps a warm replica while it has a free slot
         self.idle_sleep_s = 0
         self.min_free_vram_mib = 0
         self.before_load = None

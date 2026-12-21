@@ -373,6 +373,47 @@ class PoolRouting(Base):
         for turn in turns:
             self.router.leave(turn)
 
+    def test_pool_balance_spreads_a_shared_head(self):
+        primary = self.svcs["A"]
+        replica = self.router.pools[primary][1]
+        primary.engine.batch, replica.engine.batch = 4, 4   # replicas that serve four requests at once
+        head = "Agent system prompt and tool definitions shared by every task. " * 80   # past POOL_PREFIX_CHARS
+
+        def join(task):
+            turn = self.router.join(primary, generation=True, prefix=head + task)
+            self.assertTrue(self.router.wait(turn, 5))
+            return turn
+
+        # Off (the default): every prompt matches the warm replica, which keeps them while it has room.
+        turns = [join(f"Task {n}.") for n in range(4)]
+        self.assertEqual([t.replica for t in turns], [primary] * 4)
+        for turn in turns:
+            self.router.leave(turn)
+        # pool-balance 0: each turn goes to the least busy replica, so four tasks split two and two.
+        primary.pool_balance = 0
+        turns = [join(f"Task {n}.") for n in range(4)]
+        self.assertEqual(sorted(id(t.replica) for t in turns).count(id(primary)), 2)
+        self.assertEqual(sum(t.replica is replica for t in turns), 2)
+        for turn in turns:
+            self.router.leave(turn)
+        # pool-balance 1: the warm replica may run one more than its sibling before the turn moves.
+        primary.pool_balance = 1
+        turns = [join(f"Task {n}.") for n in range(3)]
+        self.assertEqual([t.replica for t in turns].count(primary), 2)
+        for turn in turns:
+            self.router.leave(turn)
+        primary.pool_balance = None
+
+    def test_pool_balance_is_a_whole_number(self):
+        from serve.config import build_parser
+        parser = build_parser()
+        self.assertEqual(parser.parse_args(["--pool-balance", "0"]).pool_balance, 0)
+        self.assertEqual(parser.parse_args(["--pool-balance", "3"]).pool_balance, 3)
+        self.assertIsNone(parser.parse_args([]).pool_balance)
+        for bad in ("-1", "1.5", "x"):
+            with self.assertRaises(SystemExit):
+                parser.parse_args(["--pool-balance", bad])
+
     def test_partial_load_is_released_and_retried(self):
         self.engines["A replica"].fail = "replica failed"
         status, body = self.chat("A")

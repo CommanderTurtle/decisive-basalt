@@ -476,6 +476,9 @@ kv-pool.doc = {type = "true, `\"full\"` or a token count", default = "true", tex
 pool-spread.flag = {action = "on-off", default = false}
 pool-spread.help = "in GPU pool mode, route requests without a session ID by load first and shared prompt prefix second (off by default); sessions keep their affinity"
 pool-spread.doc = {type = "switch", default = "off", text = "In request pools, route requests without a session ID by load first, with prompt-prefix matching as the tie-break."}
+pool-balance.flag = {value = "N", type = "budget", scope = "model-entry"}
+pool-balance.help = "in GPU pool mode, a warm replica keeps a request only while it runs at most N more requests than the least busy replica (0: always the least busy); unset keeps the prompt-prefix affinity while the replica has a free slot"
+pool-balance.doc = {type = "integer", default = "off", text = "With `gpu-mode pool`: the replica holding a prompt's head keeps the request only while it runs at most N more requests than the least busy replica (`0` = always the least busy). Off keeps it while it has a free slot, which can leave siblings idle when every prompt shares a long head (an agent's system prompt and tools)."}
 config.flag = {value = "FILE", scope = "command-line"}
 config.help = "a JSON file {\"server\": {...}, \"engine\": {...}, \"models\": [{\"model\": FILE, ...}]}: settings named without the dashes. \"server\" holds what the server shares, \"engine\" what applies to every model that takes it, a model entry that model's own; a list gives a flag several values; the command line wins over it, for every model"
 config.doc = {type = "path", default = "none", text = "The config file. Command line only."}
