@@ -185,5 +185,14 @@ add_library(model_qwen4exp_prefill STATIC src/models/qwen4exp/prefill/gemm.cu sr
   src/models/qwen4exp/prefill/expert_stream.cpp
   src/models/qwen4exp/prefill/combine.cpp
   src/models/qwen4exp/prefill/handoff.cpp)
+if(BASALT_CUDA_CC EQUAL 86)
+  if(BUILD_TESTING)
+    add_executable(native_bf16_parity tests/models/qwen4exp/prefill/native_bf16_parity.cpp)
+    target_include_directories(native_bf16_parity PRIVATE ${_gpu_include_directories})
+    target_link_libraries(native_bf16_parity PRIVATE model_qwen4exp_prefill model_qwen4exp_kernels ${_gpu_runtime_target})
+    basalt_gpu_test(NAME native_bf16_parity COMMAND native_bf16_parity)
+    set_tests_properties(native_bf16_parity PROPERTIES SKIP_RETURN_CODE 77)
+  endif()
+endif()
 target_include_directories(model_qwen4exp_prefill PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${_gpu_include_directories})
 target_link_libraries(model_qwen4exp_prefill PUBLIC model_qwen4exp_engine prefill_mxfp8 cublas_library ${_gpu_runtime_target})
