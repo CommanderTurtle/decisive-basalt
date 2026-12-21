@@ -1,3 +1,224 @@
+<p align="center"><img width="400" height="auto" alt="spongegar-long-cropped" src="https://github.com/user-attachments/assets/65661034-8b44-4cf9-a283-0e1bde0c719a" /><br>which basalt</p>
+
+#### `sm120` — Nvidia Blackwell, following [jesdga95/basalt](https://github.com/jesdga95/basalt)
+```bash
+git clone --branch feat/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
+```
+
+#### `sm120` — Version 1 Archive Branch
+```bash
+git clone --branch 876e47e-feat/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
+```
+
+#### `sm89` — Nvidia Lovelace, following [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada)
+```bash
+git clone --branch sm_89-feat/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
+```
+
+#### `sm86` — Nvidia Ampere, following [dunkman/basalt-ampere](https://github.com/dunkman/basalt-ampere)
+```bash
+git clone --branch sm_86-feat/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
+```
+
+<h3 align="center">
+  Jev Docs: <p><a href="https://docs.typesafe.ai/introduction">https://docs.typesafe.ai/introduction</a></p>
+</h3>
+
+<h3 align="center">
+  Spotlight announcement: <p><a href="https://stencil.so/blog/spotlight">https://stencil.so/blog/spotlight</a></p>
+</h3>
+
+---
+
+<h3 align="center">
+  <a href="https://github.com/thecodacus/decision-playground">Playground by thecodacus</a>
+</h3>
+
+<h3 align="center">
+  <a href="https://github.com/CommanderTurtle/jevinfer">In house playground (WIP)</a>
+</h3>
+  <p align="center">(feel free to PR new game ideas)</p>
+
+
+<details><summary>Harness Docs</summary>
+
+### Docs Pages:
+
+- [Jev developer guide](docs/configuration/decisions.md)
+- [System One examples](docs/configuration/decisions/system-one.md)
+- [Spotlight ranking](docs/configuration/spotlight.md)
+
+---
+
+### SystemOne Harness config:
+
+Example override for systemone's baseURL in Oh-My-Pi (`models.yml`):
+
+```yml
+  # Self-hosted System One adapter: POSTs TypeSafe judgment bodies to
+  # {baseUrl}/v1/systemone. baseUrl is an origin — no /v1 suffix.
+  # With vision enabled, add image to input. Send image assets with
+  # TypeSafe-Danger-Zone-Images: true. See the System One examples above.
+  systemone-local:
+    baseUrl: http://localhost:8000
+    apiKey: local-adapter
+    api: typesafe
+    models:
+      - id: Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+        name: Qwen3.8 System One (local)
+        reasoning: false
+        input: [text]
+        contextWindow: 262144
+        cost:
+          input: 0
+          output: 0
+          cacheRead: 0
+          cacheWrite: 0
+```
+
+- (`./skills/systemone-judge/SKILL.md`): [SKILL.md](https://github.com/user-attachments/files/34460839/SKILL.md)
+
+---
+
+### Spotlight OMP config:
+
+#### Run once (not all configurable from standard `/settings`:
+
+```bash
+omp config set spotlight.model <model_alias>
+omp config set spotlight.url <url_of_basalt>/v1/spotlight
+omp config set spotlight.timeoutMs 12000
+omp config set tools.intentTracing on
+```
+
+e.g. 
+
+```bash
+omp config set spotlight.model Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+omp config set spotlight.url http://localhost:8000/v1/spotlight
+omp config set spotlight.timeoutMs 12000
+omp config set tools.intentTracing on
+```
+
+verify: `omp config get spotlight.model` etc. should print the new values, and
+`omp spot ~/.bashrc --query 'the credential export' --json` must return that model plus scores
+(not `Error: spotlight HTTP 404` — only `whiskers-*` and the `parallel-2`/`jev-2` 404 were probed).
+
+Optional, for RPC/ACP sessions: the `i` intent field is on **only in the interactive TUI and its
+subagents by default**; print, RPC, ACP and SDK sessions run with it off, so those sessions send the
+generic probe instead of an intent-substituted one. An explicit value overrides that per-mode default —
+`omp config set tools.intentTracing true` or `PI_INTENT_TRACING=1` in the RPC launcher. Caveat: it injects
+a required `i` parameter into every tool schema, so a strict ACP/RPC client that validates arguments may
+need to tolerate the extra field, and it costs a few tokens per call. Not recommended if it breaks
+something — the quality summary below shows the probe wording barely moves the numbers.
+
+
+Final example of biased `~/.omp/agent/config.yml` :
+
+```yml
+modelRoles:
+  default: vllm/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+  smol: vllm/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+  slow: vllm/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+  plan: vllm/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+  goal: vllm/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+  vision: vllm/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+  judge: systemone-local/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+  advisor: vllm/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+  tiny: vllm/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+symbolPreset: nerd
+composer:
+  shape: claude
+theme:
+  dark: graphite
+setupVersion: 3
+mcp:
+  renderMarkdownResults: true
+defaultThinkingLevel: xhigh
+proseOnlyThinking: false
+telemetry:
+  otlpExportEnabled: false
+exa:
+  enabled: false
+update:
+  auto: false
+dev:
+  autoqaConsent: denied
+task:
+  maxConcurrency: 4
+  enableLsp: true
+display:
+  subagentLivePreview: true
+advisor:
+  enabled: true
+edit:
+  mode: sloppy
+spotlight:
+  url: http://localhost:8000/v1/spotlight
+  model: Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
+  thinking: high
+  timeoutMs: 12000
+  experiment:
+    enabled: true
+    tools: [ "*" ]
+tools:
+  intentTracing: true
+act:
+  enabled: on
+```
+
+#### Load-bearing env value: the credential
+
+omp will not rank without a Stencil credential even when `spotlight.url` points at a local adapter;
+any non-empty value passes the gate and the adapter ignores it. Verified 2026-12-20: without it a
+session prints `No Stencil credential: Spotlight ranking is off…` and every ranking journal row reads
+`failureCauses: {"no_credential": 1}`.
+
+```bash
+# >>> omp spotlight (local basalt adapter) >>>
+# omp will not rank without a Stencil credential even when spotlight.url points
+# at a local adapter; any non-empty value passes the gate and the adapter
+# ignores it. Verified 2026-12-20: without it a session prints
+# "No Stencil credential: Spotlight ranking is off…".
+export STENCIL_API_KEY=local-adapter
+# <<< omp spotlight <<<
+# Above the interactive guard so `bash -lc`/ssh builds inherit it too. Some bashrc's have this:
+# e.g. of a common guard below
+# If not running interactively, don't do anything else (leave this above the rc source)
+# [[ $- != *i* ]] && return
+```
+
+**Keep that block above the interactive guard**, or non-interactive shells never see it:
+
+Verify without restarting anything:
+
+```bash
+bash -lc 'echo $STENCIL_API_KEY'                 # must print it
+systemctl --user show-environment | grep STENCIL  # must print it, for GUI launches
+```
+
+Then confirm the real effect from the journal: `spotlight:shape` rows should read `calls: 1,
+failures: 0` with nonzero `spotlight_ms`, not `no_credential`.
+
+### Spotlight FAQ at [./docs/configuration/spotlight.md#faq](./docs/configuration/spotlight.md#faq)
+
+</details>
+
+---
+
+<details><summary>Additional Optional Tools and Resources</summary>
+
+<br>
+
+- [firebending mcp](https://github.com/CommanderTurtle/firebending) — MCP Server framebuffer for plenty of Jev Action. Including BBOX & Computer-Use
+- [vox MV3 Extension](https://github.com/CommanderTurtle/vox) + [translation httpd](https://github.com/CommanderTurtle/mm-tools/tree/main/translate/jev-httpd-only) — Chrome extension + Server for routing Jev translations
+
+</details>
+
+---
+
+<details><summary>click to expand upstream readme</summary>
+
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/basalt-lockup-dark.png"><img src="assets/basalt-lockup-light.png" alt="Basalt" width="480"></picture></p>
 
 Basalt is a local inference engine for the **Qwen3.8-Flash-Next** mixture-of-experts model.
@@ -73,3 +294,5 @@ A model is one file: weights, tokenizer, MTP drafter, expert profile and vision 
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+</details>
