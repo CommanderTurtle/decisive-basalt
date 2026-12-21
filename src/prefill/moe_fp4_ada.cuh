@@ -29,41 +29,8 @@ __device__ __forceinline__ void mma16816(float* c, const unsigned* a, uint32_t b
         : "r"(a[0]), "r"(a[1]), "r"(a[2]), "r"(a[3]), "r"(b0), "r"(b1));
 }
 
-__device__ __forceinline__ uint32_t e2m1_f16_bits(uint32_t q) {
-    const uint32_t s = (q & 8u) << 12;
-    const uint32_t m = q & 7u;
-    const uint32_t mag = (m == 0u) ? 0u : (m == 1u ? 0x3800u : (0x3800u + (m << 9)));
-    return s | mag;
-}
-
 __device__ __forceinline__ uint32_t ue4m3_f16x2(uint32_t x) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 890
-    uint32_t d;
-    asm("{ .reg .b32 r, z; .reg .b16 t; prmt.b32 r, %1, 0, 0x4400; cvt.u16.u32 t, r; cvt.rn.f16x2.e4m3x2 %0, t;"
-        " and.b32 %0, %0, 0x7FFF7FFF; mov.b32 z, 0; max.f16x2 %0, %0, z; }" : "=r"(d) : "r"(x));
-    return d;
-#else
-    // sm_86 has no cvt.rn.f16x2.e4m3x2: decode E4M3 (bias 7, subnormals at 2^-6) to f16 in software, sign dropped,
-    // 0x7F's NaN as 0 - the same values the hardware path above yields.
-    const uint32_t a = x & 0x7Fu;
-    uint32_t h = 0u;
-    if (a != 0u && a != 0x7Fu) {
-        const uint32_t e = a >> 3;
-        const uint32_t m = a & 7u;
-        if (e == 0u) {
-            const uint32_t p = 31u - __clz(m);
-            h = ((6u + p) << 10) | (((m << (3u - p)) & 7u) << 7);
-        } else {
-            h = ((e + 8u) << 10) | (m << 7);
-        }
-    }
-    return h | (h << 16);
-#endif
-}
-
-__device__ __forceinline__ uint32_t hmul2_u(uint32_t a, uint32_t b) {
-    const __half2 r = __hmul2(*reinterpret_cast<const __half2*>(&a), *reinterpret_cast<const __half2*>(&b));
-    return *reinterpret_cast<const uint32_t*>(&r);
+    return basalt::prefill::fp4_scale_f16x2(x);
 }
 
 __device__ __forceinline__ int swa_ada(int rr, int lb) { return rr * kAdaAStride + (lb ^ ((rr & 7) << 4)); }
@@ -357,10 +324,8 @@ __global__ __launch_bounds__(kAdaThreads, 2) void ada_gemm_kernel(const AdaGemmA
 #pragma unroll
                 for (int r = 0; r < 4; ++r) {
                     const uint16_t raw = *reinterpret_cast<const uint16_t*>(bp[r] + sb * 8 + tig * 2);
-                    const uint32_t w_lo = e2m1_f16_bits(raw & 0xFu) | (e2m1_f16_bits((raw >> 8) & 0xFu) << 16);
-                    const uint32_t w_hi = e2m1_f16_bits((raw >> 4) & 0xFu) | (e2m1_f16_bits((raw >> 12) & 0xFu) << 16);
-                    const uint32_t b0 = hmul2_u(w_lo, s2[r][sb]);
-                    const uint32_t b1 = hmul2_u(w_hi, s2[r][sb]);
+                    uint32_t b0, b1;
+                    basalt::prefill::fp4_moe_packed_b0_b1(raw, s2[r][sb], b0, b1);
 #pragma unroll
                     for (int mt = 0; mt < 4; ++mt) mma16816(acc[mt][r], af[mt], b0, b1);
                 }
