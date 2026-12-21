@@ -1,0 +1,374 @@
+{
+ "note": "the journaled successful rankings, timed by spotlight.ms",
+ "n": 18,
+ "rows": [
+  {
+   "kind": "spotlight:shape",
+   "tool": "grep",
+   "steps": [
+    "window",
+    "lines"
+   ],
+   "session": "-tmp",
+   "ms_step": 771,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 767,
+   "tokens_sent": 2090,
+   "cost_usd": 0,
+   "in_tokens": 1322,
+   "out_tokens": 639,
+   "plain_tokens": 1322,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "read",
+   "steps": [
+    "dump",
+    "window",
+    "lines"
+   ],
+   "session": "-tmp",
+   "ms_step": 4582,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 4572,
+   "tokens_sent": 19649,
+   "cost_usd": 0,
+   "in_tokens": 18419,
+   "out_tokens": 1081,
+   "plain_tokens": 3602,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "read",
+   "steps": [
+    "window",
+    "lines"
+   ],
+   "session": "-tmp",
+   "ms_step": 967,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 960,
+   "tokens_sent": 5128,
+   "cost_usd": 0,
+   "in_tokens": 4452,
+   "out_tokens": 795,
+   "plain_tokens": 4452,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "grep",
+   "steps": [
+    "window"
+   ],
+   "session": "-basalt-basalt-pr",
+   "ms_step": 746,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 726,
+   "tokens_sent": 3028,
+   "cost_usd": 0,
+   "in_tokens": 2618,
+   "out_tokens": 558,
+   "plain_tokens": 2618,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "read",
+   "steps": [
+    "window"
+   ],
+   "session": "-basalt-basalt-pr",
+   "ms_step": 795,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 792,
+   "tokens_sent": 1354,
+   "cost_usd": 0,
+   "in_tokens": 1143,
+   "out_tokens": 626,
+   "plain_tokens": 1161,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "bash",
+   "steps": [
+    "window"
+   ],
+   "session": "-tmp-bl-run",
+   "ms_step": 418,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 415,
+   "tokens_sent": 1972,
+   "cost_usd": 0,
+   "in_tokens": 1787,
+   "out_tokens": 582,
+   "plain_tokens": 1787,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "read",
+   "steps": [
+    "outline"
+   ],
+   "session": "-tmp-bl-run",
+   "ms_step": 998,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 995,
+   "tokens_sent": 2513,
+   "cost_usd": 0,
+   "in_tokens": 2169,
+   "out_tokens": 721,
+   "plain_tokens": 2169,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "read",
+   "steps": [
+    "outline"
+   ],
+   "session": "-tmp-bl-load",
+   "ms_step": 2307,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 2303,
+   "tokens_sent": 2611,
+   "cost_usd": 0,
+   "in_tokens": 2169,
+   "out_tokens": 721,
+   "plain_tokens": 2169,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "read",
+   "steps": [
+    "docs",
+    "window"
+   ],
+   "session": "-tmp-bl-load",
+   "ms_step": 9984,
+   "calls": 2,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 9978,
+   "tokens_sent": 22699,
+   "cost_usd": 0,
+   "in_tokens": 11461,
+   "out_tokens": 527,
+   "plain_tokens": 4042,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "read",
+   "steps": [
+    "window",
+    "lines"
+   ],
+   "session": "-tmp-bl-load",
+   "ms_step": 4492,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 4485,
+   "tokens_sent": 5517,
+   "cost_usd": 0,
+   "in_tokens": 4891,
+   "out_tokens": 752,
+   "plain_tokens": 4909,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "read",
+   "steps": [
+    "window",
+    "lines"
+   ],
+   "session": "-tmp-bl-load",
+   "ms_step": 5158,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 5153,
+   "tokens_sent": 7629,
+   "cost_usd": 0,
+   "in_tokens": 6781,
+   "out_tokens": 606,
+   "plain_tokens": 6781,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "bash",
+   "steps": [
+    "window"
+   ],
+   "session": "-tmp-bl-load",
+   "ms_step": 2084,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 2079,
+   "tokens_sent": 1730,
+   "cost_usd": 0,
+   "in_tokens": 1208,
+   "out_tokens": 684,
+   "plain_tokens": 1208,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "grep",
+   "steps": [
+    "window",
+    "lines"
+   ],
+   "session": "-tmp-bl-load",
+   "ms_step": 613,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 610,
+   "tokens_sent": 2172,
+   "cost_usd": 0,
+   "in_tokens": 1561,
+   "out_tokens": 502,
+   "plain_tokens": 1561,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "grep",
+   "steps": [
+    "window"
+   ],
+   "session": "-tmp-bl-load",
+   "ms_step": 1010,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 1007,
+   "tokens_sent": 1862,
+   "cost_usd": 0,
+   "in_tokens": 1332,
+   "out_tokens": 540,
+   "plain_tokens": 1332,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "bash",
+   "steps": [
+    "window"
+   ],
+   "session": "-tmp-bl-load",
+   "ms_step": 786,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 782,
+   "tokens_sent": 2918,
+   "cost_usd": 0,
+   "in_tokens": 2179,
+   "out_tokens": 830,
+   "plain_tokens": 2179,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "read",
+   "steps": [
+    "window"
+   ],
+   "session": "-tmp-bl-load",
+   "ms_step": 1000,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 998,
+   "tokens_sent": 1425,
+   "cost_usd": 0,
+   "in_tokens": 976,
+   "out_tokens": 669,
+   "plain_tokens": 994,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "bash",
+   "steps": [
+    "window"
+   ],
+   "session": "-tmp-bl-load",
+   "ms_step": 3015,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 3007,
+   "tokens_sent": 1820,
+   "cost_usd": 0,
+   "in_tokens": 1236,
+   "out_tokens": 566,
+   "plain_tokens": 1236,
+   "score_free": null,
+   "holdout": null
+  },
+  {
+   "kind": "spotlight:shape",
+   "tool": "bash",
+   "steps": [
+    "window"
+   ],
+   "session": "-tmp-bl-load",
+   "ms_step": 9473,
+   "calls": 1,
+   "failures": 0,
+   "failure_causes": null,
+   "ms_calls": 9468,
+   "tokens_sent": 1784,
+   "cost_usd": 0,
+   "in_tokens": 1129,
+   "out_tokens": 424,
+   "plain_tokens": 1129,
+   "score_free": null,
+   "holdout": null
+  }
+ ]
+}

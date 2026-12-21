@@ -1,0 +1,127 @@
+{
+ "measured_at": "2026-12-21T01:08:08",
+ "note": "median single call, engine idle, cache-busted by state.nonce, model Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE",
+ "url": "http://localhost:8000/v1/spotlight",
+ "rows": [
+  {
+   "items": 20,
+   "thinking": "low",
+   "ms": 148.4
+  },
+  {
+   "items": 20,
+   "thinking": "med",
+   "ms": 92.9
+  },
+  {
+   "items": 20,
+   "thinking": "high",
+   "ms": 131.0
+  },
+  {
+   "items": 20,
+   "thinking": "max",
+   "ms": 173.5
+  },
+  {
+   "items": 60,
+   "thinking": "low",
+   "ms": 86.9
+  },
+  {
+   "items": 60,
+   "thinking": "med",
+   "ms": 146.5
+  },
+  {
+   "items": 60,
+   "thinking": "high",
+   "ms": 211.8
+  },
+  {
+   "items": 60,
+   "thinking": "max",
+   "ms": 279.2
+  },
+  {
+   "items": 200,
+   "thinking": "low",
+   "ms": 189.8
+  },
+  {
+   "items": 200,
+   "thinking": "med",
+   "ms": 305.2
+  },
+  {
+   "items": 200,
+   "thinking": "high",
+   "ms": 431.7
+  },
+  {
+   "items": 200,
+   "thinking": "max",
+   "ms": 564.2
+  },
+  {
+   "items": 400,
+   "thinking": "low",
+   "ms": 317.7
+  },
+  {
+   "items": 400,
+   "thinking": "med",
+   "ms": 468.4
+  },
+  {
+   "items": 400,
+   "thinking": "high",
+   "ms": 620.6
+  },
+  {
+   "items": 400,
+   "thinking": "max",
+   "ms": 775.1
+  },
+  {
+   "items": 1000,
+   "thinking": "low",
+   "ms": 888.3
+  },
+  {
+   "items": 1000,
+   "thinking": "med",
+   "ms": 1375.7
+  },
+  {
+   "items": 1000,
+   "thinking": "high",
+   "ms": 1904.3
+  },
+  {
+   "items": 1000,
+   "thinking": "max",
+   "ms": 2453.0
+  },
+  {
+   "items": 3000,
+   "thinking": "low",
+   "ms": 2449.8
+  },
+  {
+   "items": 3000,
+   "thinking": "med",
+   "ms": 3667.4
+  },
+  {
+   "items": 3000,
+   "thinking": "high",
+   "ms": 4881.1
+  },
+  {
+   "items": 3000,
+   "thinking": "max",
+   "ms": 6062.5
+  }
+ ]
+}

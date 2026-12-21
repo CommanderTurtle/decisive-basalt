@@ -1,0 +1,42 @@
+{
+ "note": "three replay arms of the same tool-heavy task, 600 s cap each, model Qwen3.8 via localhost:8000; arms are not turn-matched, so use prompt_per_turn and median_growth_per_turn",
+ "window": 262144,
+ "arms": [
+  {
+   "arm": "spotlight_on",
+   "turns": 26,
+   "peak_context": 79652,
+   "prompt_charged": 1013847,
+   "prompt_per_turn": 38994,
+   "median_growth_per_turn": 1985,
+   "tool_tokens_offered": 76532,
+   "tokens_kept_out": 28433,
+   "output_tokens": 27760,
+   "shapes": 66
+  },
+  {
+   "arm": "experiment_off",
+   "turns": 32,
+   "peak_context": 96648,
+   "prompt_charged": 1621190,
+   "prompt_per_turn": 50662,
+   "median_growth_per_turn": 2470,
+   "tool_tokens_offered": 0,
+   "tokens_kept_out": 0,
+   "output_tokens": 42183,
+   "shapes": 0
+  },
+  {
+   "arm": "score_free_rules_only",
+   "turns": 30,
+   "peak_context": 97468,
+   "prompt_charged": 1445233,
+   "prompt_per_turn": 48174,
+   "median_growth_per_turn": 2188,
+   "tool_tokens_offered": 77006,
+   "tokens_kept_out": 26595,
+   "output_tokens": 39940,
+   "shapes": 81
+  }
+ ]
+}
