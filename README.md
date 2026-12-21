@@ -47,8 +47,12 @@ git clone --branch sm_86-feat/parallel-decision https://github.com/CommanderTurt
 - [Jev developer guide](docs/configuration/decisions.md)
 - [System One examples](docs/configuration/decisions/system-one.md)
 - [Spotlight ranking](docs/configuration/spotlight.md)
+- [Spotlight Tests](https://github.com/CommanderTurtle/decisive-basalt/blob/science/README.md)
 
 ---
+
+- (`./agent/skills/systemone-judge/SKILL.md`): [SKILL.md](https://github.com/CommanderTurtle/decisive-basalt/blob/science/skills/systemone-judge/SKILL.md)
+- (`./agent/skills/stencil-rank/SKILL.md`): [SKILL.md](https://github.com/CommanderTurtle/decisive-basalt/blob/science/skills/stencil-rank/SKILL.md)
 
 ### SystemOne Harness config:
 
@@ -75,8 +79,6 @@ Example override for systemone's baseURL in Oh-My-Pi (`models.yml`):
           cacheRead: 0
           cacheWrite: 0
 ```
-
-- (`./skills/systemone-judge/SKILL.md`): [SKILL.md](https://github.com/user-attachments/files/34460839/SKILL.md)
 
 ---
 
