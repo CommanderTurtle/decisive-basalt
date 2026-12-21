@@ -374,10 +374,6 @@ model::Result Mistral5Model::plan(const model::LoadRequest& req, core::LoadPlan&
         basalt::log::info("basalt mistral5", "draft head: a 2-bit copy of its %lld rows, %.0f MiB", (long long) dv,
                           (double) basalt::kernels::mx_screen_bytes((int) E, dv) / (1 << 20));
     }
-    for (const ExpertLayer& el : pack_.experts)
-        if (el.blob_bytes != (uint64_t) g.n_ff_exp * (g.n_latent / 32) * 17 + (uint64_t) g.n_latent * (g.n_ff_exp / 32) * 17)
-            return fail("experts.layout: a blob is not an MXFP4 [up | down] expert of the geometry");
-
     // [vision] the encoder's weights in page-locked RAM; an encode borrows its buffers from the expert tier's slots
     if (req.vision) {
         if (!g.vision) return fail("--vision: the pack has no image encoder");
@@ -420,7 +416,7 @@ model::Result Mistral5Model::plan(const model::LoadRequest& req, core::LoadPlan&
     uint64_t on_card = 0;
     for (const core::ExpertTier::CardSlots& c : tier_->slots_by_card()) on_card += c.bytes;
     const int layers = (int) pack_.experts.size();
-    basalt::log::info("basalt mistral5", "weights: %.2f GiB on the card, experts (MXFP4) %.2f GiB on the cards (%lld of %d a layer), "
+    basalt::log::info("basalt mistral5", "weights: %.2f GiB on the card, experts %.2f GiB on the cards (%lld of %d a layer), "
                       "%.2f GiB in RAM, embedding %.2f GiB in %s; context %lld, %s KV%s",
                       (double) weight_bytes_ / (double) kGiB, (double) on_card / (double) kGiB,
                       (long long) (tier_->gpu_slots() / layers), g.n_expert, (double) tier_->ram_bytes() / (double) kGiB,
@@ -503,10 +499,14 @@ bool Mistral5Model::open_tier(const model::LoadRequest& req, uint64_t need, uint
     core::PeerExperts::set_capacity(window_rows() * g.n_used);   // a second card takes a whole window's pairs in one launch
     tier_ = std::make_unique<core::ExpertTier>(std::move(s));
     core::ExpertTier::Reserve res;
-    res.copies = res.homes = need;
+    res.copies = need;
+    // Prompt buffers for at least an 8K-row chunk and staging for a layer's two-ahead copies of off-card experts.
+    const uint64_t prompt_room = PromptPath::reserve_bytes(g, ctx_);
+    res.homes = need + prompt_room;
+    res.per_off = 2 * slot;
     // attach() still needs the full sum for plan_ext(). On reclaim the session is already
     // backed, so a copies-only tier needs just the module allowance above its free floor.
-    res.beside_homes = need - kModuleRoom;
+    res.beside_homes = res.homes - kModuleRoom;
     res.modules = kModuleRoom;
     if (!tier_->open(res, tier_rows_, reads, err)) return false;
     stage_experts_ = g.n_expert;
@@ -517,6 +517,24 @@ model::Result Mistral5Model::attach(const model::LoadRequest& req, std::vector<s
     std::string err;
     if (!tier_->attach(err) || !(experts_ = TierExperts::make(*this, *tier_, tier_rows_, err)))
         return {model::Status::Error, "mistral5: " + err};
+    // With homes on the card nothing can be lent, so the KV growth keeps the prompt's room free beside them. Copies-only,
+    // a prompt borrows the copies (PromptPath::begin) and the floor stays the tier's own. The staging counts the experts
+    // the card holds no copy of now: copies beside the homes that a shrink drops free far more than their staging takes
+    // (every layer against two).
+    prompt_reserve_bytes_ = 0;
+    if (tier_->main_card_homes() > 0) {
+        int max_off = 0;
+        const int layers = (int) pack_.experts.size();
+        for (int l = 0; l < layers; ++l) {
+            int off = 0;
+            for (int e = 0; e < pack_.geo.n_expert; ++e)
+                off += tier_->locate(l, e).dev == nullptr;
+            max_off = std::max(max_off, off);
+        }
+        prompt_reserve_bytes_ = PromptPath::reserve_bytes(pack_.geo, ctx_) + 2ull * (uint64_t) max_off * stage_slot_;
+        basalt::log::info("basalt mistral5", "prompt reserve: %.0f MiB free above the VRAM reserve (%d expert%s a layer staged)",
+                          (double) prompt_reserve_bytes_ / 1048576.0, max_off, max_off == 1 ? "" : "s");
+    }
     (void) req;
     if (dmap_) {   // the head's rows are on the card now
         kernels::gather_rows(head_.w, (int64_t) mx8_bytes(1, head_.K), dmap_, dhead_.rows, const_cast<uint8_t*>(dhead_.w), nullptr);
@@ -535,6 +553,11 @@ model::Result Mistral5Model::attach(const model::LoadRequest& req, std::vector<s
     for (auto& x : sessions)
         if (model::Result r = x->prepare(); !r.ok()) return r;
     return {};
+}
+
+uint64_t Mistral5Model::prompt_room() const {
+    const uint64_t held = prompt_->held_bytes();
+    return prompt_reserve_bytes_ > held ? prompt_reserve_bytes_ - held : 0;
 }
 
 }  // namespace basalt::models::mistral5
