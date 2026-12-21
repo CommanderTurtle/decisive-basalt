@@ -14,13 +14,12 @@ uint64_t less_cma(uint64_t avail, uint64_t cma_free, uint64_t cma_total) {
 
 #if defined(_WIN32)
 namespace {
-/// The two figures the sizing reads, from one query: available and total physical RAM in bytes. Both are 0 when the
-/// query fails, which the callers read as unknown rather than as none.
+/// Available memory after the commit cap and total physical RAM in bytes. A failed query returns two zeros.
 void memory_status(uint64_t& avail, uint64_t& total) {
     MEMORYSTATUSEX ms{};
     ms.dwLength = sizeof ms;
     if (!GlobalMemoryStatusEx(&ms)) { avail = 0; total = 0; return; }
-    avail = (uint64_t) ms.ullAvailPhys;
+    avail = capped_commit_available((uint64_t) ms.ullAvailPhys, (uint64_t) ms.ullAvailPageFile);
     total = (uint64_t) ms.ullTotalPhys;
 }
 
@@ -342,8 +341,10 @@ struct MemoryWatchdog {
                     std::lock_guard<std::mutex> lk(wait_mu);
                     if (stop) return;
                 }
+                if (crash_in_progress()) return;
                 LoadMemorySample sample{floor_bytes};
                 const uint64_t avail = sample_available_memory(&sample);
+                if (crash_in_progress()) return;
                 if (avail > 0 && avail < floor_bytes) {
                     const auto group = sample.group.string();
                     const uint64_t reserve = ram_reserve();
@@ -356,6 +357,7 @@ struct MemoryWatchdog {
                                        ram_exhausted_message(avail, g_resident_mode.load(), g_resident_copy.load(),
                                                              reserve).c_str());
                     std::fflush(basalt::log::stream());
+                    if (crash_in_progress()) return;
                     hard_exit(1);
                 }
                 std::unique_lock<std::mutex> lk(wait_mu);
