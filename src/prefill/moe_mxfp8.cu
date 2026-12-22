@@ -53,7 +53,7 @@ void ck(const char* what) {
 
 size_t scale_off(int64_t rows, int64_t cols) { return ((size_t) rows * (size_t) cols + 15) & ~(size_t) 15; }
 
-#if BASALT_CUDA_CC >= 86
+#if BASALT_CUDA_CC >= 80
 __device__ __forceinline__ unsigned smem_addr(const void* p) { return (unsigned) __cvta_generic_to_shared(p); }
 #if BASALT_CUDA_CC >= 89
 __device__ __forceinline__ void ldsm4(unsigned& r0, unsigned& r1, unsigned& r2, unsigned& r3, unsigned addr) {
@@ -112,9 +112,9 @@ __device__ __forceinline__ float ue8m0_f(unsigned u) {
     return u == 0u ? __uint_as_float(0x00400000u) : __uint_as_float(u << 23);
 }
 
-// sm_86: no FP8 tensor cores.  The E4M3 codes go to bf16 exactly (e4m3x2_bf16x2, narrow_bf16.cuh) and the product
+// sm_80/86: no FP8 tensor cores.  The E4M3 codes go to bf16 exactly (e4m3x2_bf16x2, narrow_bf16.cuh) and the product
 // runs on the bf16 tensor cores the window path already uses; the mma is m16n8k16, so one k32 MXFP8 scale block is
-// two of these, and the UE8M0 scales ride along in the decoded bf16 operands (a power-of-two multiply is exact).
+// two of these sharing the block's UE8M0 scales applied in FP32 FMA to each half-result.
 __device__ __forceinline__ void mma_bf16(float (&d)[4], const unsigned* a, unsigned b0, unsigned b1) {
     asm volatile("mma.sync.aligned.m16n8k16.row.col.f32.bf16.bf16.f32 {%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3};\n"
                  : "+f"(d[0]), "+f"(d[1]), "+f"(d[2]), "+f"(d[3])
@@ -508,7 +508,7 @@ __global__ __launch_bounds__(kThreads, 1) void gemm_kernel(const GemmArgs a) {
                 }
             };
 #else
-            // sm_86: no FP8 tensor cores.  The E4M3 codes decode exactly to bf16 (e4m3x2_bf16x2, narrow_bf16.cuh)
+            // sm_80/86: no FP8 tensor cores.  The E4M3 codes decode exactly to bf16 (e4m3x2_bf16x2, narrow_bf16.cuh)
             // and the product runs on the bf16 tensor cores the window path uses; the mma is m16n8k16, so each k32
             // MXFP8 scale block is two of these sharing the block's UE8M0 scale, applied to the fp32 accumulator
             // exactly as the Ada path does.  Fragment layouts are the validated m16n8k16 ones (g = lane >> 2,
@@ -924,6 +924,6 @@ void swiglu_clamped_quantize(const float*, const float*, int64_t, int64_t, float
     basalt::log::error("basalt", "prefill mxfp8 requires sm_89 or higher");
     std::exit(1);
 }
-#endif  // BASALT_CUDA_CC >= 86
+#endif  // BASALT_CUDA_CC >= 80
 
 }  // namespace basalt::prefill::mxfp8

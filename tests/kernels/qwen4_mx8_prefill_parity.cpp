@@ -178,8 +178,8 @@ int bench() {
 }  // namespace
 
 int main(int argc, char** argv) {
-#if BASALT_CUDA_CC < 89
-    std::printf("qwen4_mx8_prefill_parity: the MXFP8 prefill path requires sm_89 or higher; skipped\n");
+#if BASALT_CUDA_CC < 80
+    std::printf("qwen4_mx8_prefill_parity: the MXFP8 prefill path requires sm_80 or higher; skipped\n");
     return 77;
 #endif
     int ndev = 0;

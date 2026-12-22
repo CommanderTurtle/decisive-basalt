@@ -563,10 +563,10 @@ int main_(int argc, char** argv) {
     }
     int n = 0;
     cudaDeviceProp prop{};
+    const int min_cc = BASALT_CUDA_CC >= 89 ? 89 : BASALT_CUDA_CC;
     if (cudaGetDeviceCount(&n) != cudaSuccess || n == 0 || cudaGetDeviceProperties(&prop, 0) != cudaSuccess ||
-        prop.major * 10 + prop.minor < (BASALT_CUDA_CC >= 89 ? 89 : 86)) {
-        std::printf(BASALT_CUDA_CC >= 89 ? "hc_fp8_mix_ref_parity: no sm_89+ device\n"
-                                         : "hc_fp8_mix_ref_parity: no sm_86+ device\n");
+        prop.major * 10 + prop.minor < min_cc) {
+        std::printf("hc_fp8_mix_ref_parity: no sm_%d+ device\n", min_cc);
         return 77;
     }
     e4m3_init();
