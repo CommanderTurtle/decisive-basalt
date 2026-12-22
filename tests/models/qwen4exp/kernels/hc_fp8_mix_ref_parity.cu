@@ -666,6 +666,7 @@ int main_(int argc, char** argv) {
             std::printf("mode %-5s inject %d: the dispatch's q8_1 rows at T 1..%d, bytes that differ from its mixed rows "
                         "quantized apart: %zu, bytes written past the window: %zu\n", mode_name(mode), inject, TM, xq_differ,
                         xq_past);
+#if BASALT_CUDA_CC >= 89
             // the stream and encoded routes forced at T 1..2, out of place and in place: every output bitwise
             std::array<size_t, 4> total{};
             for (int T = 1; T <= kStreamKernelColumns; ++T)
@@ -693,6 +694,7 @@ int main_(int argc, char** argv) {
             std::printf("mode %-5s inject %d: encoded route, down_small dependent vs plain at T 1..%d (out of place and in "
                         "place), values that differ in bits: R_out %zu, mixed %zu, inject %s, q8_1 bytes %zu\n",
                         mode_name(mode), inject, TM, launches[0], launches[1], linj.c_str(), launches[3]);
+#endif  // BASALT_CUDA_CC >= 89
         }
     for (int T : {1, 4, 5, 8}) {
         const Out a = run(d, T, Mode::Parts, true, 0), b = run(d, T, Mode::Parts, true, 0, true);
@@ -700,6 +702,7 @@ int main_(int argc, char** argv) {
             !same(a.inject.data(), b.inject.data(), a.inject.size()))
             fail("in-place vs out-of-place", Mode::Parts, true, T, -1);
     }
+#if BASALT_CUDA_CC >= 89
     // six in-place reads in a row (parts, inject): one at a time against a PDL-chained graph, and route against route
     static const char* const kRouteNames[] = {"", "stream        ", "encoded       ", "encoded, plain"};
     for (int T = 2; T <= TM; ++T) {
@@ -718,6 +721,7 @@ int main_(int argc, char** argv) {
             if (n[0] + n[1] + n[2] + n[3] != 0) fail("chain routes", Mode::Parts, true, T, route);
         }
     }
+#endif  // BASALT_CUDA_CC >= 89
     std::printf("against the CPU reference, worst: mixed max %.3g (limit %.0e) rms %.3g (limit %.0e), R_out %.3g (limit %.0e), "
                 "inject %.3g (limit %.0e)\n",
                 worst[0], kMixedMax, worst[1], kMixedRms, worst[2], kRoutMax, worst[3], kInjectMax);

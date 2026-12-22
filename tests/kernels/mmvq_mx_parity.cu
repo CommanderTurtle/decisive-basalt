@@ -790,6 +790,7 @@ int main(int argc, char** argv) {
         native_case(make_matrix(46, 4608, 3072, 18), 1, true);
         native_case(make_matrix(46, 12288, 3072, 19), 1, true);
     }
+#if BASALT_CUDA_CC >= 89
     std::printf("prefill::mmq MXFP8 (FP8 block-scaled tensor cores, MXFP8 activations)\n");
     mmq_case(1280, 5120, 300, false);
     mmq_case(512, 2304, 77, false);
@@ -798,6 +799,13 @@ int main(int argc, char** argv) {
         mmq_case(5120, 8192, 4096, true);
         mmq_case(32768, 1280, 4096, true);
     }
+#else
+    // The MXFP8 prefill product needs FP8 block-scaled MMA, sm_89 and newer. A build below that has no such
+    // kernel and refuses the call instead of running it, so there is nothing here to compare against: the
+    // decode half above is what this architecture can check.
+    std::printf("prefill::mmq MXFP8: skipped, the MXFP8 prefill needs sm_89 or newer\n");
+    (void) mmq_case;
+#endif
     std::printf("%s\n", failures ? "FAILED" : "all passed");
     return failures ? 1 : 0;
 }

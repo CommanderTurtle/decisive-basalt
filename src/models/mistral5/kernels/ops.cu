@@ -1,6 +1,7 @@
 // src/models/mistral5/kernels/ops.cu - the wide residual, the glue between the products and the gated DeltaProduct
 // (basalt/models/mistral5/kernels.hpp). A block per row (or per row and head), its sums in a fixed order, so a row's bits
 // do not depend on the rows beside it.
+#include "../../../kernels/cuda/mx_mma.cuh"
 #include "basalt/models/mistral5/kernels.hpp"
 
 #include "basalt/kernels/pdl.hpp"
@@ -94,6 +95,25 @@ __global__ void relu2_kernel(const float* __restrict__ x, float* __restrict__ y,
     for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (int64_t) gridDim.x * blockDim.x) {
         const float v = fmaxf(cap * tanhf(x[i] / cap), 0.0f);
         y[i] = v * v;
+    }
+}
+
+// One thread a 32-value group: its scale byte, then its eight words of codes.
+__global__ void mxfp8_to_bf16_kernel(const uint8_t* __restrict__ w, uint16_t* __restrict__ y, int64_t groups) {
+    bk::pdl_wait();
+    for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < groups; i += (int64_t) gridDim.x * blockDim.x) {
+        const uint8_t* block = w + (i / 4) * 132;
+        const int s = (int) (i % 4);
+        const float scale = bk::mxmma::ue8m0_f32(block[s]);
+        for (int j = 0; j < 8; ++j) {
+            const uint32_t codes = *reinterpret_cast<const uint32_t*>(block + 4 + 32 * s + 4 * j);
+            for (int b = 0; b < 4; ++b) {
+                const uint8_t code = (uint8_t) (codes >> (8 * b));
+                const float v = (code & 0x7F) == 0x7F ? 0.0f : (float) *reinterpret_cast<const __nv_fp8_e4m3*>(&code) * scale;   // NaN codes as 0
+                const __nv_bfloat16 h = __float2bfloat16(v);
+                y[i * 32 + 4 * j + b] = *reinterpret_cast<const uint16_t*>(&h);
+            }
+        }
     }
 }
 
@@ -733,6 +753,13 @@ void replicate_streams(const float* x, int rows, int width, float* streams, void
     if (rows <= 0) return;
     replicate_kernel<<<rows, kThreads, 0, (cudaStream_t) stream>>>(x, width, streams);
     check("replicate_streams");
+}
+
+void mxfp8_to_bf16(const uint8_t* w, uint16_t* y, int64_t blocks, void* stream) {
+    if (blocks <= 0) return;
+    const int64_t groups = 4 * blocks;
+    bk::launch_pdl(mxfp8_to_bf16_kernel, dim3(elems_grid(groups * 32)), dim3(256), 0, (cudaStream_t) stream, w, y, groups);
+    check("mxfp8_to_bf16");
 }
 
 void relu2(const float* x, float* y, int64_t n, float cap, void* stream) {

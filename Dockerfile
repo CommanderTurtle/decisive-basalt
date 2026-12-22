@@ -6,9 +6,9 @@
 # Build from the repository root:
 #   docker build -t basalt .
 #
-# The default build targets an NVIDIA Ampere GPU (compute capability 8.6) and a driver
-# of the R580 branch or newer. The GPU reaches the container through the NVIDIA
-# container runtime. Building needs no GPU: the engine is compiled for sm_86
+# The host needs an NVIDIA Ampere GPU (compute capability 8.6, e.g. RTX 3090/3080/3070/3060/A4000/A6000)
+# and a driver of the R580 branch or newer. The GPU reaches the container through the NVIDIA
+# container runtime. Building needs no GPU: the engine is compiled for sm_86 by default
 # with no device present, and nothing runs CUDA during the build.
 #
 # The tree inside the image is a release archive's, with the venv already

@@ -498,9 +498,13 @@ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
                               (long long) sam, main_link_gbps);
     }
     if (!dense_pack && basalt::platform::kX86 && !basalt::kernels::cpu::cpu_avx512_ok())
-        basalt::log::warn("basalt generate", "this CPU has no AVX-512: the expert kernels run on %s "
+        // A CPU can have AVX-512 and still land here: cpu_avx512_ok() asks for VNNI and VBMI on top of the
+        // base rung, and the expert dispatch in native_expert.cpp follows the same predicate, so such a CPU
+        // really does run the AVX-2 kernels. Name the missing extensions instead of claiming there is no
+        // AVX-512, and keep the fallback name the dispatch actually picked.
+        basalt::log::warn("basalt generate", "this CPU has no AVX-512 VNNI/VBMI: the expert kernels run on %s "
                              "(multi-token for the i-quant gate/up rows)",
-                     !basalt::kernels::cpu::cpu_avx2_ok() ? "ggml-cpu vec_dot (no AVX2)" : "AVX-2");
+                         !basalt::kernels::cpu::cpu_avx2_ok() ? "ggml-cpu vec_dot (no AVX2)" : "AVX-2");
 
     context.o = &o;
     context.ppl_base = &ppl_base;

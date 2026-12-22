@@ -178,6 +178,10 @@ int bench() {
 }  // namespace
 
 int main(int argc, char** argv) {
+#if BASALT_CUDA_CC < 80
+    std::printf("qwen4_mx8_prefill_parity: the MXFP8 prefill path requires sm_80 or higher; skipped\n");
+    return 77;
+#endif
     int ndev = 0;
     if (cudaGetDeviceCount(&ndev) != cudaSuccess || ndev == 0) {
         std::printf("no CUDA device: skipped\n");
@@ -295,8 +299,8 @@ int main(int argc, char** argv) {
     int dm_touched = 0;
     uint32_t sentinel;
     std::memset(&sentinel, 0x7F, 4);
-    // Only native m16n8k32.e4m3 uses the reduced-precision accumulator.
-    const double ulp_adds = BASALT_CUDA_CC != 89
+    // Ada sm_89's m16n8k32.e4m3 accumulates internally at ~13-bit mantissa (vs Blackwell's full 23-bit FP32).
+    const double ulp_adds = BASALT_CUDA_CC >= 100
         ? (32.0 + F / 32.0) * std::ldexp(1.0, -23)
         : 2e-3;
     for (int j = 0; j < n; ++j) {

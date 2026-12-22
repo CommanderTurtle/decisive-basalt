@@ -11,6 +11,7 @@
 #include "basalt/kernels/iq_kernels.hpp"
 #include "basalt/kernels/router.hpp"
 #include "basalt/log.hpp"
+#include "basalt/models/mistral5/kernels.hpp"
 #include "basalt/prefill/moe_mxfp8.hpp"
 #include "models/mistral5/experts.hpp"
 #include "models/mistral5/prompt_iq.hpp"
@@ -19,16 +20,25 @@
 #include <cublas_v2.h>
 
 #include <algorithm>
+#include <numeric>
 
 namespace basalt::models::mistral5 {
 namespace bk = basalt::kernels;
 namespace mx = basalt::prefill::mxfp8;
+namespace mmq = basalt::prefill::mmq;
 
 namespace {
 
 constexpr uint64_t kBlasWorkspace = 32ull << 20;
 
 constexpr int kTypeMxfp4 = 39;
+// The FP8 product takes MXFP4 weights from sm_89 on; below it the MXFP4 experts run through MMQ on the int8 tensor cores,
+// kInt8Rows rows at a time, which bounds the FP32 H held between the two products.  Below sm_89 the FP8 tensor cores are
+// missing too: each dense MXFP8 matrix is expanded to BF16 (exactly) into a working buffer and multiplied by cuBLAS
+// against BF16 rows, the activations through a buffer of the same kDenseBytes.
+constexpr bool kPreSm89 = BASALT_CUDA_CC < 89;
+constexpr int64_t kInt8Rows = 4096;
+constexpr int64_t kDenseBytes = 128ll << 20;
 constexpr uint64_t kMiB = 1ull << 20;
 constexpr uint64_t kMargin = 256 * kMiB;   // beside the path's own bytes: the products' launch scratch
 
@@ -154,6 +164,12 @@ uint64_t PromptPath::buffer_bytes(const Geometry& g, int64_t context, int rows) 
     sum += mx::act_bytes(R, wide);
     sum += 16 + bk::moe_sort_scratch((int) P, g.n_expert) + 2 * (uint64_t) (g.n_expert + 1) * 4 + 3 * (uint64_t) P * 4 + 6 * 256;
     sum += mx::act_bytes(R, LT);
+    if (kPreSm89) {
+        const int64_t Q = std::min(R, kInt8Rows) * g.n_used, F = g.n_ff_exp;
+        int device = 0;
+        cudaGetDevice(&device);
+        sum += mmq::q8_bytes(Q, LT) + mmq::q8_bytes(Q, F) + (uint64_t) Q * F * 4 + (uint64_t) Q * 4 + mmq::Context::fixup_bytes(device) + 2 * (uint64_t) kDenseBytes;
+    }
     sum += 2 * (uint64_t) g.n_moe * g.n_expert * sizeof(void*);
     sum += (uint64_t) R * g.n_embd * 2 + kBlasWorkspace;
     return sum + 32 * kMiB;   // the allocations' granules
@@ -180,6 +196,21 @@ cudaError_t PromptPath::alloc_all() {
     eb_.xq_h = w_->proj;
     eb_.blk = (int32_t*) a((size_t) (g.n_expert + 1) * 4);
     xq_lat_ = a(mx::act_bytes(R, LT));
+    if (kPreSm89) {
+        const int64_t Q = std::min(R, kInt8Rows) * g.n_used, F = g.n_ff_exp;
+        xq_int8_ = a(mmq::q8_bytes(Q, LT)), xq_h_ = a(mmq::q8_bytes(Q, F));
+        h_ = (float*) a((size_t) Q * F * 4);
+        iota_ = (int32_t*) a((size_t) Q * 4);
+        dense_x_ = (uint16_t*) a((size_t) kDenseBytes), dense_w_ = (uint16_t*) a((size_t) kDenseBytes);
+        if (ok) {
+            std::vector<int32_t> iota((size_t) Q);
+            std::iota(iota.begin(), iota.end(), 0);
+            ok = cudaMemcpy(iota_, iota.data(), iota.size() * 4, cudaMemcpyHostToDevice) == cudaSuccess;
+        }
+        if (!mmq_) mmq_ = std::make_unique<mmq::Context>();
+        ok = ok && mmq_->reserve_fixup();
+        if (ok) mmq::load(kTypeMxfp4, F, true), mmq::load(kTypeMxfp4, LT, true);
+    }
     up_ptrs_ = (const void**) a((size_t) g.n_moe * g.n_expert * sizeof(void*));
     dn_ptrs_ = (const void**) a((size_t) g.n_moe * g.n_expert * sizeof(void*));
     xb_ = (uint16_t*) a((size_t) R * g.n_embd * 2);
@@ -529,7 +560,23 @@ mx::Product PromptPath::one(const Mx8& m, const void* act, int rows) const {
     return p;
 }
 
+// y [rows][m.rows] = x [rows][m.K] . m^T: the weights and the rows in slices that fit the two working buffers.
+void PromptPath::dense_bf16(const Mx8& m, const float* x, int rows, float* y, cudaStream_t st) {
+    const int64_t K = m.K, fit = kDenseBytes / (2 * K);
+    const int64_t n_step = fit / 16 * 16;
+    for (int64_t n0 = 0; n0 < m.rows; n0 += n_step) {
+        const int64_t n = std::min(n_step, m.rows - n0);
+        mxfp8_to_bf16(m.w + (size_t) n0 * (K / 128) * 132, dense_w_, n * (K / 128), st);
+        for (int r = 0; r < rows; r += (int) fit) {
+            const int part = (int) std::min<int64_t>(fit, rows - r);
+            bk::f32_to_bf16_bulk(x + (size_t) r * K, dense_x_, (int64_t) part * K, st);
+            gemm_bf16(dense_w_, n, K, dense_x_, part, y + (size_t) r * m.rows + n0, m.rows, false, st);
+        }
+    }
+}
+
 void PromptPath::mx8(const Mx8& m, const float* x, int rows, float* y, cudaStream_t st) {
+    if (kPreSm89) return dense_bf16(m, x, rows, y, st);
     plan_rows(rows, st);
     mx::quantize_tokens(x, rows, m.K, m.K, xq_, st);
     mx::Product p = one(m, xq_, rows);
@@ -539,6 +586,15 @@ void PromptPath::mx8(const Mx8& m, const float* x, int rows, float* y, cudaStrea
 }
 
 void PromptPath::mlp(const Mx8& up, const Mx8& down, const float* x, int rows, float* y, cudaStream_t st) {
+    if (kPreSm89) {   // H in FP32 in the experts' buffer, which is free here
+        for (int r = 0; r < rows; r += (int) kInt8Rows) {
+            const int part = (int) std::min<int64_t>(kInt8Rows, rows - r);
+            dense_bf16(up, x + (size_t) r * up.K, part, h_, st);
+            relu2(h_, h_, (int64_t) part * up.rows, m_.geo().clamp, st);
+            dense_bf16(down, h_, part, y + (size_t) r * down.rows, st);
+        }
+        return;
+    }
     plan_rows(rows, st);
     mx::quantize_tokens(x, rows, up.K, up.K, xq_, st);
     mx::Product u = one(up, xq_, rows);
@@ -556,18 +612,18 @@ void PromptPath::bf16(const uint16_t* w, int64_t n_out, int64_t K, const float* 
                       cudaStream_t st) {
     if (K > m_.geo().n_embd) throw std::runtime_error("mistral5 prompt bf16: K past the model width");
     bk::f32_to_bf16_bulk(x, xb_, (int64_t) rows * K, st);
-    gemm_xb(w, n_out, K, rows, y, ld_y, false, st);
+    gemm_bf16(w, n_out, K, xb_, rows, y, ld_y, false, st);
 }
 
-// y [rows][ld_y] (+)= xb_ [rows][K] . w^T on the BF16 tensor cores, FP32 accumulation.
-void PromptPath::gemm_xb(const uint16_t* w, int64_t n_out, int64_t K, int rows, float* y, int64_t ld_y, bool accumulate,
+// y [rows][ld_y] (+)= x [rows][K] . w^T on the BF16 tensor cores, FP32 accumulation.
+void PromptPath::gemm_bf16(const uint16_t* w, int64_t n_out, int64_t K, const uint16_t* x, int rows, float* y, int64_t ld_y, bool accumulate,
                          cudaStream_t st) {
     const cublasHandle_t h = (cublasHandle_t) blas_;
     cublasSetStream(h, st);
     cublasSetWorkspace(h, blas_ws_, kBlasWorkspace);
     const float one = 1.0f, beta = accumulate ? 1.0f : 0.0f;
     const cublasStatus_t e = cublasGemmEx(h, CUBLAS_OP_T, CUBLAS_OP_N, (int) n_out, rows, (int) K, &one, w, CUDA_R_16BF, (int) K,
-                                          xb_, CUDA_R_16BF, (int) K, &beta, y, CUDA_R_32F, (int) ld_y, CUBLAS_COMPUTE_32F,
+                                          x, CUDA_R_16BF, (int) K, &beta, y, CUDA_R_32F, (int) ld_y, CUBLAS_COMPUTE_32F,
                                           CUBLAS_GEMM_DEFAULT);
     if (e != CUBLAS_STATUS_SUCCESS) throw std::runtime_error("mistral5 prompt bf16: cuBLAS status " + std::to_string((int) e));
 }
@@ -577,10 +633,10 @@ void PromptPath::route(const float* x, int rows, const uint16_t* router, const f
     const Geometry& g = m_.geo();
     const int64_t E = g.n_embd, n = (int64_t) rows * E;
     bk::f32_to_bf16_bulk(x, xb_, n, st);
-    gemm_xb(lat_down, g.n_latent, E, rows, lat, g.n_latent, false, st);
-    gemm_xb(router, g.n_expert, E, rows, rlog, g.n_expert, false, st);
+    gemm_bf16(lat_down, g.n_latent, E, xb_, rows, lat, g.n_latent, false, st);
+    gemm_bf16(router, g.n_expert, E, xb_, rows, rlog, g.n_expert, false, st);
     bf16_lo(x, xb_, n, st);
-    gemm_xb(router, g.n_expert, E, rows, rlog, g.n_expert, true, st);
+    gemm_bf16(router, g.n_expert, E, xb_, rows, rlog, g.n_expert, true, st);
     bk::router_select(rlog, bias, rows, ra, ids, rw, st);
 }
 
@@ -624,15 +680,52 @@ void expert_products(const Geometry& g, const ExpertBufs& b, const unsigned long
     mx::run(dn, st);
 }
 
+void PromptPath::int8_experts(int l, const float* lat, const int32_t* ids, int rows, float* out, cudaStream_t st) {
+    const Geometry& g = m_.geo();
+    const int NE = g.n_expert, k = g.n_used, LT = g.n_latent, F = g.n_ff_exp;
+    for (int r = 0; r < rows; r += (int) kInt8Rows) {
+        const int n = (int) std::min<int64_t>(kInt8Rows, rows - r), P = n * k;
+        bk::moe_sort(ids + (size_t) r * k, n, k, NE, eb_.sort_scr, eb_.bounds, eb_.tok, eb_.dst, eb_.exp, st);
+        mmq::quantize(lat + (size_t) r * LT, eb_.tok, xq_int8_, kTypeMxfp4, LT, LT, P, st);
+        mmq::Product up;
+        up.type = kTypeMxfp4;
+        up.w_rows = F;
+        up.w_cols = LT;
+        up.n = NE;
+        up.w_ptrs = up_ptrs_ + (size_t) l * NE;
+        up.xq = xq_int8_;
+        up.bounds = eb_.bounds;
+        up.ids = iota_;
+        up.total_rows = P;
+        up.max_rows = n;
+        up.dst = h_;
+        up.ld_dst = F;
+        mmq_->run(up, st);
+        relu2(h_, h_, (int64_t) P * F, g.clamp, st);
+        mmq::quantize(h_, nullptr, xq_h_, kTypeMxfp4, F, F, P, st);
+        mmq::Product dn = up;
+        dn.w_rows = LT;
+        dn.w_cols = F;
+        dn.w_ptrs = dn_ptrs_ + (size_t) l * NE;
+        dn.xq = xq_h_;
+        dn.ids = eb_.dst;
+        dn.dst = out + (size_t) r * k * LT;
+        dn.ld_dst = LT;
+        mmq_->run(dn, st);
+    }
+}
+
 void PromptPath::experts(int l, const float* lat, const int32_t* ids, int rows, float* out, cudaStream_t st) {
     const Geometry& g = m_.geo();
     if (selective_) return iq_experts(l, lat, ids, rows, out, st);
     const ExpertLayer& layer = m_.pack().experts[(size_t) l];
     const auto* up = reinterpret_cast<const unsigned long long*>(up_ptrs_ + (size_t) l * g.n_expert);
     const bool mx4 = layer.gu_type == kTypeMxfp4 && layer.d_type == kTypeMxfp4;
-    if (mx4) mx::quantize_tokens(lat, rows, g.n_latent, g.n_latent, xq_lat_, st);
+    if (mx4 && !kPreSm89) mx::quantize_tokens(lat, rows, g.n_latent, g.n_latent, xq_lat_, st);
     if (staging_) cudaStreamWaitEvent(st, copied_[l & 1], 0);
-    if (mx4) {
+    if (mx4 && kPreSm89) {
+        int8_experts(l, lat, ids, rows, out, st);
+    } else if (mx4) {
         const auto* dn = reinterpret_cast<const unsigned long long*>(dn_ptrs_ + (size_t) l * g.n_expert);
         expert_products(g, eb_, up, dn, xq_lat_, rows, ids, rows, (int64_t) rows * g.n_used, out, st);
     } else {

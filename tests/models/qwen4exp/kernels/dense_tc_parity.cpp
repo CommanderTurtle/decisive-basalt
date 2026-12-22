@@ -692,8 +692,8 @@ int main(int argc, char** argv) {
     cudaGetDevice(&dev);
     cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev);
     cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, dev);
-    if (major < 8 || (major == 8 && minor < 6)) {
-        std::printf("dense_tc requires sm_86+; skipped\n");
+    if (major * 10 + minor < BASALT_CUDA_CC) {
+        std::printf("dense_tc requires sm_%d+; skipped\n", BASALT_CUDA_CC);
         return 77;
     }
     cudaStream_t s;

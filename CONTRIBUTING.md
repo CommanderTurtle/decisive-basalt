@@ -1,6 +1,6 @@
 # Contributing to Basalt-Ampere
 
-Basalt-Ampere targets NVIDIA Ampere (`sm_86`) and Ada Lovelace (`sm_89`) on Linux and Windows x64. Set `-DCMAKE_CUDA_ARCHITECTURES=86` or `89` to match the main GPU.
+Basalt-Ampere targets NVIDIA Ampere (`sm_80`, `sm_86`) and Ada Lovelace (`sm_89`) on Linux and Windows x64. Set `-DCMAKE_CUDA_ARCHITECTURES` to `80`, `86` or `89` to match the main GPU.
 
 ## Scope
 
@@ -68,7 +68,7 @@ Basalt-Ampere targets NVIDIA Ampere (`sm_86`) and Ada Lovelace (`sm_89`) on Linu
   3. Commit the new or changed file.
   4. Open a pull request; the `community` workflow runs the same check.
   5. Once merged, the row appears on the [runs page](https://basaltllm.com/community/).
-- Test on an Ampere (`sm_86`) or Ada (`sm_89`) GPU and report the model, quantization, GPU power limit and expert placement.
+- Test on an Ampere (`sm_80`, `sm_86`) or Ada (`sm_89`) GPU and report the model, quantization, GPU power limit and expert placement.
 - A few hours of remote access to a machine speeds up development.
 - Or sponsor the project through GitHub Sponsors (the repository's Sponsor button): it pays for tokens for agentic development and for time on different hardware to test on.
 

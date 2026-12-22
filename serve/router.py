@@ -721,7 +721,7 @@ class Router(RouterStatus):
                 elif best[0]:
                     preferred = candidate
             turn.replica = least
-            if preferred is not None and self._affinity_takes(preferred, least):
+            if preferred is not None and self._affinity_takes(preferred, least, getattr(turn.svc, "pool_balance", None)):
                 turn.replica = preferred
             if turn.session:
                 if new_session:
@@ -743,10 +743,14 @@ class Router(RouterStatus):
         if turn.svc in self.active:
             self.active.move_to_end(turn.svc)          # the most recently used
 
-    def _affinity_takes(self, preferred, least) -> bool:
+    def _affinity_takes(self, preferred, least, balance=None) -> bool:
         """Whether the replica a session or a prompt head prefers takes the turn from the least loaded one. It does
         while it has a free slot; once it is full the turn goes to a sibling with room, and only when every replica
-        is full does the queue on the warm cache keep the turn."""
+        is full does the queue on the warm cache keep the turn. With `balance` (--pool-balance N) it also gives the
+        turn up once it runs more than N requests beyond the least loaded replica: prompts that share a long head
+        (an agent's system prompt and tools) would otherwise all match one replica and leave its siblings idle."""
+        if balance is not None and self.in_flight[preferred] - self.in_flight[least] > balance:
+            return False
         if self.in_flight[preferred] < self._replica_slots(preferred):
             return True
         return self.in_flight[least] >= self._replica_slots(least)

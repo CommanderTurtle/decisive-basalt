@@ -537,6 +537,7 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
         svc.jev = Decisions(svc, a.jev_max_pending, a.jev_timeout, a.jev_max_nodes, a.jev_tree_max)
     # ---- end Jev ----
     svc.idle_unload_s = a.idle_unload or 0
+    svc.pool_balance = a.pool_balance
     svc.idle_sleep_s = a.idle_sleep or 0
     svc.min_free_vram_mib = a.min_free_vram_mib or 0
     svc.reasoning_budget_tokens = a.reasoning_budget_tokens or 0

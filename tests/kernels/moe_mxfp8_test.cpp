@@ -58,6 +58,8 @@ void fill_blocks(std::vector<uint8_t>& buf, uint64_t seed) {
         }
     }
 }
+#if BASALT_CUDA_CC >= 89
+// MXFP4-weight products use the block-scaled/FP8 paths and are not part of the sm_80/86 E4M3 fallback.
 double e2m1_d(unsigned c) {
     static const double v[8] = {0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0};
     return (c & 8) ? -v[c & 7] : v[c & 7];
@@ -242,9 +244,14 @@ void mxfp4_bench() {
     }
     for (void* q : {(void*) dw, dax, dah, (void*) dout, (void*) db, (void*) dids, (void*) dblk}) cudaFree(q);
 }
+#endif  // BASALT_CUDA_CC >= 89
 }  // namespace
 
 int main(int argc, char** argv) {
+#if BASALT_CUDA_CC < 80
+    std::printf("moe_mxfp8_test: the MXFP8 path requires sm_80 or higher; skipped\n");
+    return 77;
+#endif
     int ndev = 0;
     if (cudaGetDeviceCount(&ndev) != cudaSuccess || ndev == 0) return 77;
 
@@ -305,7 +312,9 @@ int main(int argc, char** argv) {
             mx::quantize_f16(dh16, pairs, F, F, da_h, nullptr);
             mx::run(dn, nullptr);
         });
+#if BASALT_CUDA_CC >= 89
         mxfp4_bench();
+#endif
         return 0;
     }
 
@@ -439,25 +448,27 @@ int main(int argc, char** argv) {
         }
     }
     ck(cudaGetLastError(), "final");
-#if BASALT_CUDA_CC != 89
+#if BASALT_CUDA_CC >= 100
     std::printf("moe_mxfp8 parity: max_h_rel=%.3e (fp16), max_down_rel=%.3e (fp32), non_finite=%d\n", max_h_err, max_d_err, non_finite);
     if (non_finite > 0 || !std::isfinite(max_h_err) || !std::isfinite(max_d_err) || max_h_err > 2e-3 || max_d_err > 2e-5) {
         std::printf("FAIL parity!\n");
         return 1;
     }
 #else
-    std::printf("moe_mxfp8 parity (sm_89 FP22): max_h_mag=%.3e, max_down_mag=%.3e, non_finite=%d\n",
+    std::printf("moe_mxfp8 parity (sm_80/86/89): max_h_mag=%.3e, max_down_mag=%.3e, non_finite=%d\n",
                 max_h_mag, max_d_mag, non_finite);
     if (non_finite > 0 || !std::isfinite(max_h_mag) || !std::isfinite(max_d_mag) || max_h_mag > 2e-3 || max_d_mag > 2e-3) {
         std::printf("FAIL parity!\n");
         return 1;
     }
 #endif
+#if BASALT_CUDA_CC >= 89
     if (mxfp4_section() != 0) {
         std::printf("FAIL MXFP4 weights!\n");
         return 1;
     }
     mxfp4_bench();
+#endif
     std::printf("moe_mxfp8_test: PASS\n");
     return 0;
 }

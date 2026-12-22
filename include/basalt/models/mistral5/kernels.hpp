@@ -49,6 +49,9 @@ void stream_step(float* streams, const float* update, const float* update2, cons
 
 // ---- glue -------------------------------------------------------------------------------------------------------------
 
+/// `blocks` MXFP8 blocks of `w` (4 UE8M0 scales then 128 E4M3 codes, a scale per 32 codes) as blocks * 128 BF16 values,
+/// each the code times its scale exactly.
+void mxfp8_to_bf16(const uint8_t* w, uint16_t* y, int64_t blocks, void* stream);
 /// y = relu(cap tanh(x / cap))^2 over n values (the squared ReLU of the dense MLP and the shared expert).
 void relu2(const float* x, float* y, int64_t n, float cap, void* stream);
 /// relu2 and the q8_1 codes of y in `yq` (the bits of basalt::kernels::native_quantize_q8_1 of y); n a multiple of 32.

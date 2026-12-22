@@ -463,10 +463,11 @@ int main() {
         CHECK(gdn_stream_saving(1e6, 600e9, 400e9, 8) < 0.0);
         // the GDN split only on a peer of this build's compute capability
         CHECK(gdn_peer_cc_supported(basalt::core::kCudaCCMajor, basalt::core::kCudaCCMinor));
-        constexpr bool ada = basalt::core::kCudaCC == 89;
-        constexpr bool ampere = basalt::core::kCudaCC == 86;
+        const bool ada = basalt::core::kCudaCCMajor == 8 && basalt::core::kCudaCCMinor == 9;
         CHECK(gdn_peer_cc_supported(8, 9) == ada);
-        CHECK(gdn_peer_cc_supported(8, 6) == ampere && !gdn_peer_cc_supported(8, 0));
+        // an sm_86 build's own capability is a peer capability; on a Blackwell build it is not one
+        CHECK(gdn_peer_cc_supported(8, 6) == (basalt::core::kCudaCCMajor == 8 && basalt::core::kCudaCCMinor == 6));
+        CHECK(gdn_peer_cc_supported(8, 0) == (basalt::core::kCudaCCMajor == 8 && basalt::core::kCudaCCMinor == 0));
         CHECK(!gdn_peer_cc_supported(0, 0));
         // compiled peer cubins follow PEER_ADA / PEER_AMPERE build options
         CHECK(basalt::core::cuda_cc_peer_compiled(basalt::core::kCudaCCMajor, basalt::core::kCudaCCMinor));
@@ -479,7 +480,11 @@ int main() {
 #ifdef BASALT_PEER_AMPERE
         CHECK(basalt::core::cuda_cc_peer_compiled(8, 6) && basalt::core::cuda_cc_peer_compiled(8, 0));
 #else
-        CHECK(basalt::core::cuda_cc_peer_compiled(8, 6) == ampere && !basalt::core::cuda_cc_peer_compiled(8, 0));
+        // without the option, only a build whose own capability is Ampere has it compiled
+        CHECK(basalt::core::cuda_cc_peer_compiled(8, 6) ==
+              (basalt::core::kCudaCCMajor == 8 && basalt::core::kCudaCCMinor == 6));
+        CHECK(basalt::core::cuda_cc_peer_compiled(8, 0) ==
+              (basalt::core::kCudaCCMajor == 8 && basalt::core::kCudaCCMinor == 0));
 #endif
         constexpr uint64_t kTier = 512 * kMiB, kPin = 640 * kMiB, kSplit = 300 * kMiB, kPrompt = 200 * kMiB;
         using basalt::models::qwen4exp::engine_local::peer_keep_bytes;
