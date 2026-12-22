@@ -108,7 +108,7 @@ public:
     void experts(int l, const float* lat, const int32_t* ids, int rows, float* out, cudaStream_t st);
 
 private:
-    void gemm_xb(const uint16_t* w, int64_t n_out, int64_t K, int rows, float* y, int64_t ld_y, bool accumulate,
+    void gemm_bf16(const uint16_t* w, int64_t n_out, int64_t K, const uint16_t* x, int rows, float* y, int64_t ld_y, bool accumulate,
                  cudaStream_t st);
     void plan_rows(int rows, cudaStream_t st);
     prefill::mxfp8::Product one(const Mx8& m, const void* act, int rows) const;
@@ -146,6 +146,9 @@ private:
     void *xq_int8_ = nullptr, *xq_h_ = nullptr;
     float* h_ = nullptr;
     int32_t* iota_ = nullptr;
+    // dense MXFP8 below sm_89 (dense_bf16): one slice of the rows and one of the expanded weights
+    void dense_bf16(const Mx8& m, const float* x, int rows, float* y, cudaStream_t st);
+    uint16_t *dense_x_ = nullptr, *dense_w_ = nullptr;
     // the experts: [n_moe][n_expert] up and down matrix addresses; the staging of two layers' experts off the card
     const void** up_ptrs_ = nullptr;
     const void** dn_ptrs_ = nullptr;

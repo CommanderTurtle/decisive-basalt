@@ -93,7 +93,8 @@ The `mistral5` architecture (code in `src/models/mistral5`):
   streams, about 0.56 GiB each, or when a full chunk cannot fit and smaller chunks share it). Each layer stages its experts
   once for the pass while each chunk keeps its own residual streams and positions.
   A final tail of up to 320 rows with off-card experts or 32 rows with all experts on the card stays on the decode windows.
-  The MXFP8 projections are W8A8 products on the FP8 block-scaled tensor cores (activations rounded to E4M3 per 32 values); the experts are grouped by expert against their
+  From `sm_89` on the MXFP8 projections are W8A8 products on the FP8 tensor cores (activations rounded to E4M3 per 32 values);
+  below it each matrix is expanded to BF16 and multiplied by cuBLAS against BF16 rows; the experts are grouped by expert against their
   MXFP4 bytes (from `sm_89` on the FP8 tensor cores, below it on the int8 ones); the DeltaProduct state is kept as the rows go. Shorter reads run
   as decode windows.
 - **Decode:** windows of up to 16 rows. The projections read their weights once a window, the experts run grouped by
