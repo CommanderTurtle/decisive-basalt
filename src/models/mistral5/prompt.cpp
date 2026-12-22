@@ -11,6 +11,7 @@
 #include "basalt/kernels/iq_kernels.hpp"
 #include "basalt/kernels/router.hpp"
 #include "basalt/log.hpp"
+#include "basalt/models/mistral5/kernels.hpp"
 #include "basalt/prefill/moe_mxfp8.hpp"
 #include "models/mistral5/experts.hpp"
 #include "models/mistral5/prompt_iq.hpp"
@@ -19,16 +20,22 @@
 #include <cublas_v2.h>
 
 #include <algorithm>
+#include <numeric>
 
 namespace basalt::models::mistral5 {
 namespace bk = basalt::kernels;
 namespace mx = basalt::prefill::mxfp8;
+namespace mmq = basalt::prefill::mmq;
 
 namespace {
 
 constexpr uint64_t kBlasWorkspace = 32ull << 20;
 
 constexpr int kTypeMxfp4 = 39;
+// The FP8 product takes MXFP4 weights from sm_89 on; below it the MXFP4 experts run through MMQ on the int8 tensor cores,
+// kInt8Rows rows at a time, which bounds the FP32 H held between the two products.
+constexpr bool kInt8Experts = BASALT_CUDA_CC < 89;
+constexpr int64_t kInt8Rows = 4096;
 constexpr uint64_t kMiB = 1ull << 20;
 constexpr uint64_t kMargin = 256 * kMiB;   // beside the path's own bytes: the products' launch scratch
 
@@ -154,6 +161,12 @@ uint64_t PromptPath::buffer_bytes(const Geometry& g, int64_t context, int rows) 
     sum += mx::act_bytes(R, wide);
     sum += 16 + bk::moe_sort_scratch((int) P, g.n_expert) + 2 * (uint64_t) (g.n_expert + 1) * 4 + 3 * (uint64_t) P * 4 + 6 * 256;
     sum += mx::act_bytes(R, LT);
+    if (kInt8Experts) {
+        const int64_t Q = std::min(R, kInt8Rows) * g.n_used, F = g.n_ff_exp;
+        int device = 0;
+        cudaGetDevice(&device);
+        sum += mmq::q8_bytes(Q, LT) + mmq::q8_bytes(Q, F) + (uint64_t) Q * F * 4 + (uint64_t) Q * 4 + mmq::Context::fixup_bytes(device);
+    }
     sum += 2 * (uint64_t) g.n_moe * g.n_expert * sizeof(void*);
     sum += (uint64_t) R * g.n_embd * 2 + kBlasWorkspace;
     return sum + 32 * kMiB;   // the allocations' granules
@@ -180,6 +193,20 @@ cudaError_t PromptPath::alloc_all() {
     eb_.xq_h = w_->proj;
     eb_.blk = (int32_t*) a((size_t) (g.n_expert + 1) * 4);
     xq_lat_ = a(mx::act_bytes(R, LT));
+    if (kInt8Experts) {
+        const int64_t Q = std::min(R, kInt8Rows) * g.n_used, F = g.n_ff_exp;
+        xq_int8_ = a(mmq::q8_bytes(Q, LT)), xq_h_ = a(mmq::q8_bytes(Q, F));
+        h_ = (float*) a((size_t) Q * F * 4);
+        iota_ = (int32_t*) a((size_t) Q * 4);
+        if (ok) {
+            std::vector<int32_t> iota((size_t) Q);
+            std::iota(iota.begin(), iota.end(), 0);
+            ok = cudaMemcpy(iota_, iota.data(), iota.size() * 4, cudaMemcpyHostToDevice) == cudaSuccess;
+        }
+        if (!mmq_) mmq_ = std::make_unique<mmq::Context>();
+        ok = ok && mmq_->reserve_fixup();
+        if (ok) mmq::load(kTypeMxfp4, F, true), mmq::load(kTypeMxfp4, LT, true);
+    }
     up_ptrs_ = (const void**) a((size_t) g.n_moe * g.n_expert * sizeof(void*));
     dn_ptrs_ = (const void**) a((size_t) g.n_moe * g.n_expert * sizeof(void*));
     xb_ = (uint16_t*) a((size_t) R * g.n_embd * 2);
@@ -624,15 +651,52 @@ void expert_products(const Geometry& g, const ExpertBufs& b, const unsigned long
     mx::run(dn, st);
 }
 
+void PromptPath::int8_experts(int l, const float* lat, const int32_t* ids, int rows, float* out, cudaStream_t st) {
+    const Geometry& g = m_.geo();
+    const int NE = g.n_expert, k = g.n_used, LT = g.n_latent, F = g.n_ff_exp;
+    for (int r = 0; r < rows; r += (int) kInt8Rows) {
+        const int n = (int) std::min<int64_t>(kInt8Rows, rows - r), P = n * k;
+        bk::moe_sort(ids + (size_t) r * k, n, k, NE, eb_.sort_scr, eb_.bounds, eb_.tok, eb_.dst, eb_.exp, st);
+        mmq::quantize(lat + (size_t) r * LT, eb_.tok, xq_int8_, kTypeMxfp4, LT, LT, P, st);
+        mmq::Product up;
+        up.type = kTypeMxfp4;
+        up.w_rows = F;
+        up.w_cols = LT;
+        up.n = NE;
+        up.w_ptrs = up_ptrs_ + (size_t) l * NE;
+        up.xq = xq_int8_;
+        up.bounds = eb_.bounds;
+        up.ids = iota_;
+        up.total_rows = P;
+        up.max_rows = n;
+        up.dst = h_;
+        up.ld_dst = F;
+        mmq_->run(up, st);
+        relu2(h_, h_, (int64_t) P * F, g.clamp, st);
+        mmq::quantize(h_, nullptr, xq_h_, kTypeMxfp4, F, F, P, st);
+        mmq::Product dn = up;
+        dn.w_rows = LT;
+        dn.w_cols = F;
+        dn.w_ptrs = dn_ptrs_ + (size_t) l * NE;
+        dn.xq = xq_h_;
+        dn.ids = eb_.dst;
+        dn.dst = out + (size_t) r * k * LT;
+        dn.ld_dst = LT;
+        mmq_->run(dn, st);
+    }
+}
+
 void PromptPath::experts(int l, const float* lat, const int32_t* ids, int rows, float* out, cudaStream_t st) {
     const Geometry& g = m_.geo();
     if (selective_) return iq_experts(l, lat, ids, rows, out, st);
     const ExpertLayer& layer = m_.pack().experts[(size_t) l];
     const auto* up = reinterpret_cast<const unsigned long long*>(up_ptrs_ + (size_t) l * g.n_expert);
     const bool mx4 = layer.gu_type == kTypeMxfp4 && layer.d_type == kTypeMxfp4;
-    if (mx4) mx::quantize_tokens(lat, rows, g.n_latent, g.n_latent, xq_lat_, st);
+    if (mx4 && !kInt8Experts) mx::quantize_tokens(lat, rows, g.n_latent, g.n_latent, xq_lat_, st);
     if (staging_) cudaStreamWaitEvent(st, copied_[l & 1], 0);
-    if (mx4) {
+    if (mx4 && kInt8Experts) {
+        int8_experts(l, lat, ids, rows, out, st);
+    } else if (mx4) {
         const auto* dn = reinterpret_cast<const unsigned long long*>(dn_ptrs_ + (size_t) l * g.n_expert);
         expert_products(g, eb_, up, dn, xq_lat_, rows, ids, rows, (int64_t) rows * g.n_used, out, st);
     } else {
