@@ -27,7 +27,7 @@ struct Prefill::Run::Chunk::Experts {
     bool execute();
     bool fused();
     bool fp4_fused();
-#if BASALT_CUDA_CC >= 86 && BASALT_CUDA_CC < 100
+#if BASALT_CUDA_CC >= 80 && BASALT_CUDA_CC < 100
     bool resident_fp4();
 #endif
     bool mx8_flat();

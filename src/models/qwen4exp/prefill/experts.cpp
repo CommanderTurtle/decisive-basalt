@@ -11,7 +11,7 @@ namespace basalt::prefill {
 using namespace detail;
 
 bool Prefill::Run::Chunk::Experts::execute() {
-#if BASALT_CUDA_CC >= 86 && BASALT_CUDA_CC < 100
+#if BASALT_CUDA_CC >= 80 && BASALT_CUDA_CC < 100
     if (fp4_l && !ppc && guess_for != l + 1 && fused::built() && chunk.layer_resident(l) && resident_fp4())
         return finish();
 #endif
@@ -36,7 +36,7 @@ bool Prefill::Run::Chunk::Experts::execute() {
     return finish();
 }
 
-#if BASALT_CUDA_CC >= 86 && BASALT_CUDA_CC < 100
+#if BASALT_CUDA_CC >= 80 && BASALT_CUDA_CC < 100
 // All weights are local. No submission or change to workspace contents until
 // we know this layout holds the full intermediate and both device tables.
 bool Prefill::Run::Chunk::Experts::resident_fp4() {

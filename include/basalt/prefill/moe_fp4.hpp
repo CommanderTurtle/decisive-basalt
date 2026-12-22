@@ -12,7 +12,7 @@ namespace basalt::prefill::fp4 {
 
 constexpr int kTileTokens = 64;
 
-#if BASALT_CUDA_CC >= 86 && BASALT_CUDA_CC < 100
+#if BASALT_CUDA_CC >= 80 && BASALT_CUDA_CC < 100
 // Layer addresses travel as kernel arguments so no pointer upload can wait on the compute stream.
 struct ResidentBlobs {
     static constexpr int capacity = 256;

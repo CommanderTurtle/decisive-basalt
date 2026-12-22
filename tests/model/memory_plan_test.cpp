@@ -467,7 +467,7 @@ int main() {
         CHECK(gdn_peer_cc_supported(8, 9) == ada);
         // an sm_86 build's own capability is a peer capability; on a Blackwell build it is not one
         CHECK(gdn_peer_cc_supported(8, 6) == (basalt::core::kCudaCCMajor == 8 && basalt::core::kCudaCCMinor == 6));
-        CHECK(!gdn_peer_cc_supported(8, 0));
+        CHECK(gdn_peer_cc_supported(8, 0) == (basalt::core::kCudaCCMajor == 8 && basalt::core::kCudaCCMinor == 0));
         CHECK(!gdn_peer_cc_supported(0, 0));
         // compiled peer cubins follow PEER_ADA / PEER_AMPERE build options
         CHECK(basalt::core::cuda_cc_peer_compiled(basalt::core::kCudaCCMajor, basalt::core::kCudaCCMinor));
@@ -483,7 +483,8 @@ int main() {
         // without the option, only a build whose own capability is Ampere has it compiled
         CHECK(basalt::core::cuda_cc_peer_compiled(8, 6) ==
               (basalt::core::kCudaCCMajor == 8 && basalt::core::kCudaCCMinor == 6));
-        CHECK(!basalt::core::cuda_cc_peer_compiled(8, 0));
+        CHECK(basalt::core::cuda_cc_peer_compiled(8, 0) ==
+              (basalt::core::kCudaCCMajor == 8 && basalt::core::kCudaCCMinor == 0));
 #endif
         constexpr uint64_t kTier = 512 * kMiB, kPin = 640 * kMiB, kSplit = 300 * kMiB, kPrompt = 200 * kMiB;
         using basalt::models::qwen4exp::engine_local::peer_keep_bytes;

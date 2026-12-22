@@ -65,7 +65,7 @@ Finding check_gpus(const std::vector<DoctorCard>& cards, bool known, int build_c
                  (c.name.empty() ? std::string("(unnamed)") : c.name) + " (" +
                  (cc_known ? cc_text(c.cc_major, c.cc_minor) : std::string("compute capability unknown")) + ")";
     }
-    if ((build_cc == 86 || build_cc == 89) && !usable) {
+    if ((build_cc == 80 || build_cc == 86 || build_cc == 89) && !usable) {
         const std::string reason = cards.empty() ? "no GPU is visible (CUDA_VISIBLE_DEVICES may hide them)"
                                                  : "no compatible GPU is visible (found " + found + ")";
         return {true, reason + ": this build needs an " + (build_cc == 89 ? "Ada Lovelace" : "Ampere") +

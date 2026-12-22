@@ -295,10 +295,44 @@ int main(int argc, char** argv) {
                  host_copy(gs5, T) == host_copy(gs6, T);
         std::printf("fp4 dense swiglu_quantize_static: %s\n", q_same ? "bitwise quantize_static's of swiglu_f32" : "DIFFER");
     }
+    // BF16 store and add epilogues (product_bf16 / product_add_bf16): bitwise the FP32 products rounded to BF16
+    bool bf16_same = false;
+    {
+        auto to_bf16 = [](float v) {
+            uint32_t b;
+            std::memcpy(&b, &v, 4);
+            return (uint16_t) ((b + 0x7fffu + ((b >> 16) & 1u)) >> 16);
+        };
+        std::vector<uint16_t> rb((size_t) T * R);
+        for (size_t i = 0; i < rb.size(); ++i) rb[i] = to_bf16(res[i]);
+        const std::vector<float> rf = from_bf16(rb);
+        uint16_t* dyb;
+        ck(cudaMalloc(&dyb, rb.size() * 2), "malloc dyb");
+        uint16_t* drb = dev_copy(rb);
+        float* drf = dev_copy(rf);
+        fd::product_bf16(dwg, dsc, R, K, act, gs, T, dyb, R, nullptr);
+        fd::product(dwg, dsc, R, K, act, gs, T, drf, R, true, nullptr);
+        fd::product_add_bf16(dwg, dsc, R, K, act, gs, T, drb, R, nullptr);
+        ck(cudaDeviceSynchronize(), "sync bf16 epilogues");
+        const auto hyb = host_copy(dyb, rb.size());
+        const auto hrf = host_copy(drf, rf.size());
+        const auto hrb = host_copy(drb, rb.size());
+        bool store_ok = true, add_ok = true;
+        for (size_t i = 0; i < rb.size(); ++i) {
+            store_ok &= std::isfinite(hy[i]) && to_bf16(hy[i]) == hyb[i];
+            add_ok &= std::isfinite(hrf[i]) && to_bf16(hrf[i]) == hrb[i];
+        }
+        bf16_same = store_ok && add_ok;
+        std::printf("fp4 dense product_bf16 / product_add_bf16: %s / %s\n",
+                    store_ok ? "bitwise" : "DIFFER", add_ok ? "bitwise" : "DIFFER");
+        cudaFree(dyb);
+        cudaFree(drb);
+        cudaFree(drf);
+    }
     const bool same = std::memcmp(hy.data(), hy2.data(), (size_t) T2 * R * 4) == 0;
     const bool same1 = std::memcmp(hy.data(), hy1.data(), (size_t) R * 4) == 0;
     const bool cuda_ok = cudaGetLastError() == cudaSuccess;
-    const bool ok = !launch_err && cuda_ok && all_finite && worst_plain < 1e-5 && worst_add < 1e-5 && worst_sw < 1.0 && worst_q < 1.0 && same && same1 && norm_same && amax_same && f32_same && q_same;
+    const bool ok = !launch_err && cuda_ok && all_finite && worst_plain < 1e-5 && worst_add < 1e-5 && worst_sw < 1.0 && worst_q < 1.0 && same && same1 && norm_same && amax_same && f32_same && q_same && bf16_same;
     std::printf("fp4 dense tma [%lld x %lld] x %lld tokens: plain max err %.3g, add %.3g, swiglu %.3g (x sum|wx|), quantizer %.3g; "
                 "rows bitwise at 1, 1000, 1100 tokens: %s%s\n",
                 (long long) R, (long long) K, (long long) T, worst_plain, worst_add, worst_sw, worst_q,

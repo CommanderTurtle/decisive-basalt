@@ -41,7 +41,7 @@ __global__ void plan_blocks_kernel(const int32_t* __restrict__ bounds, int n, in
                                    unsigned long long* dst) {
     __shared__ int32_t ts[1024], bs[1024];
     const int j = threadIdx.x;
-#if BASALT_CUDA_CC >= 86 && BASALT_CUDA_CC < 100
+#if BASALT_CUDA_CC >= 80 && BASALT_CUDA_CC < 100
     if constexpr (std::is_same_v<Table, ResidentBlobs>) {
         if (j < n) dst[j] = reinterpret_cast<unsigned long long>(src.ptr[j]);
     }
@@ -427,7 +427,7 @@ void plan_blocks(const int32_t* bounds, int n, int32_t* tile_off, int32_t* blk_o
     plan_blocks_kernel<<<1, p2, 0, (cudaStream_t) stream>>>(bounds, n, tile_off, blk_off, 0, nullptr);
     ck(cudaGetLastError(), "plan_blocks");
 }
-#if BASALT_CUDA_CC >= 86 && BASALT_CUDA_CC < 100
+#if BASALT_CUDA_CC >= 80 && BASALT_CUDA_CC < 100
 void plan_resident(const int32_t* bounds, int n, int32_t* blk_off, const ResidentBlobs& src,
                    unsigned long long* dst, void* stream) {
     plan_blocks_kernel<<<1, ResidentBlobs::capacity, 0, (cudaStream_t) stream>>>(bounds, n, nullptr, blk_off, src, dst);

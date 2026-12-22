@@ -59,7 +59,7 @@ void fill_blocks(std::vector<uint8_t>& buf, uint64_t seed) {
     }
 }
 #if BASALT_CUDA_CC >= 89
-// MXFP4-weight products use the block-scaled/FP8 paths and are not part of the sm_86 E4M3 fallback.
+// MXFP4-weight products use the block-scaled/FP8 paths and are not part of the sm_80/86 E4M3 fallback.
 double e2m1_d(unsigned c) {
     static const double v[8] = {0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0};
     return (c & 8) ? -v[c & 7] : v[c & 7];
@@ -248,8 +248,8 @@ void mxfp4_bench() {
 }  // namespace
 
 int main(int argc, char** argv) {
-#if BASALT_CUDA_CC < 86
-    std::printf("moe_mxfp8_test: the MXFP8 path requires sm_86 or higher; skipped\n");
+#if BASALT_CUDA_CC < 80
+    std::printf("moe_mxfp8_test: the MXFP8 path requires sm_80 or higher; skipped\n");
     return 77;
 #endif
     int ndev = 0;
@@ -455,7 +455,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 #else
-    std::printf("moe_mxfp8 parity (sm_86/89 FP22): max_h_mag=%.3e, max_down_mag=%.3e, non_finite=%d\n",
+    std::printf("moe_mxfp8 parity (sm_80/86/89): max_h_mag=%.3e, max_down_mag=%.3e, non_finite=%d\n",
                 max_h_mag, max_d_mag, non_finite);
     if (non_finite > 0 || !std::isfinite(max_h_mag) || !std::isfinite(max_d_mag) || max_h_mag > 2e-3 || max_d_mag > 2e-3) {
         std::printf("FAIL parity!\n");

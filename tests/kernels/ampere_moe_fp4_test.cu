@@ -1,8 +1,8 @@
-// tests/kernels/ampere_moe_fp4_test.cu - the sm_86 Ada NVFP4 (FP16 MMA) MoE fallback only: the exhaustive UE4M3
+// tests/kernels/ampere_moe_fp4_test.cu - the Ampere (sm_80/sm_86) Ada NVFP4 (FP16 MMA) MoE fallback: exhaustive UE4M3
 // scale decode (bitwise CPU oracle, 256 scale bytes x 16 E2M1 codes), the production packed b0/b1 weight decode
 // probe, the 4096x64 MoE product, and the public MoE gate/up, down, group, flat and scatter products against double
 // references over the actual A16 conversion, deterministic raw outputs for an A/B `cmp`, and preloaded-product
-// microbenchmarks.  Usage: ampere_moe_fp4_test [--check] [--dump FILE] | --bench.  Exit 77 without an sm_86 device.
+// microbenchmarks.  Usage: ampere_moe_fp4_test [--check] [--dump FILE] | --bench.  Exit 77 without a matching Ampere device.
 #include "basalt/ggml/ggml.h"
 #include "basalt/prefill/moe_fp4.hpp"
 
@@ -1255,6 +1255,10 @@ void run_checks(const char* dump_path) {
 }  // namespace
 
 int main(int argc, char** argv) {
+#if BASALT_CUDA_CC != 80 && BASALT_CUDA_CC != 86
+    std::printf("ampere_moe_fp4_test: needs sm_80 or sm_86 build (build is sm_%d), skipped\n", BASALT_CUDA_CC);
+    return 77;
+#endif
     int ndev = 0;
     if (cudaGetDeviceCount(&ndev) != cudaSuccess || ndev == 0) {
         std::printf("ampere_moe_fp4_test: no CUDA device, skipped\n");
@@ -1262,8 +1266,8 @@ int main(int argc, char** argv) {
     }
     cudaDeviceProp prop{};
     if (cudaGetDeviceProperties(&prop, 0) != cudaSuccess) return 77;
-    if (prop.major * 10 + prop.minor != 86) {
-        std::printf("ampere_moe_fp4_test: needs sm_86 (device is %d.%d), skipped\n", prop.major, prop.minor);
+    if (prop.major * 10 + prop.minor != BASALT_CUDA_CC) {
+        std::printf("ampere_moe_fp4_test: needs sm_%d (device is %d.%d), skipped\n", BASALT_CUDA_CC, prop.major, prop.minor);
         return 77;
     }
     bool check = false, bench = false;
@@ -1284,7 +1288,7 @@ int main(int argc, char** argv) {
     }
     if (!check && !bench) check = true;
     if (check) {
-        std::printf("ampere_moe_fp4_test: check on sm_86 (D=86)\n");
+        std::printf("ampere_moe_fp4_test: check on sm_%d (D=%d)\n", BASALT_CUDA_CC, BASALT_CUDA_CC);
         run_checks(dump_path);
         if (g_fail) {
             std::printf("ampere_moe_fp4_test: %d failures\n", g_fail);
