@@ -90,6 +90,7 @@ class EngineDecision:
         return self._readout(ids, candidates, frontiers, fresh, control, _branches, embeddings)
 
     def _readout(self, ids, candidates, frontiers, fresh, control, _branches=None, embeddings=None, spotlight=None):
+        run = self._run
         if not self.alive() or self.info.get("jev", 0) < 1:
             raise EngineError("this engine has no Jev scoring capability; rebuild basalt with this server")
         if not ids or len(ids) + 9 > self.max_context:
@@ -119,16 +120,19 @@ class EngineDecision:
                 keys += " score_branches=" + "/".join(
                     ",".join(map(str, tokens)) + ":" + ",".join(map(str, options)) for tokens, options in _branches)
             head = f"GENI 1{keys} {embeddings}" if embeddings else f"GEN 1{keys}"
-            self._send(head + " " + ",".join(map(str, ids)))
+            # A restart must not redirect scoring, its STOP or its cleanup to the new child.
+            target = (run.proc, run.wlock)
+            self._send(head + " " + ",".join(map(str, ids)), target=target)
             sent = True
             while True:
                 if control.is_set() and stop_at is None:
-                    self._send("STOP")
+                    self._send("STOP", target=target)
                     stop_at = time.monotonic() + 10
                 if stop_at is not None and time.monotonic() >= stop_at:
-                    raise self._silent("Jev did not finish after STOP")
+                    done = True
+                    raise self._silent("Jev did not finish after STOP", run)
                 try:
-                    line = self.lines.get(timeout=0.1)
+                    line = run.lines.get(timeout=0.1)
                 except queue.Empty:
                     continue
                 if line is None:
@@ -194,11 +198,13 @@ class EngineDecision:
                     # As for chat, a stale media handle is refused before prefill. Retry the verified bytes once.
                     control.check()
                     embeddings = retry()
-                    self._send(f"GENI 1{keys} {embeddings} " + ",".join(map(str, ids)))
+                    self._send(f"GENI 1{keys} {embeddings} " + ",".join(map(str, ids)), target=target)
                     done = False
         finally:
-            if sent and not done:
-                # Protocol parsing failures cannot leave unread lines for an unrelated request.
-                self._silent("Jev scoring lost protocol synchronization")
-            if ctl:
-                ctl.release()
+            try:
+                if sent and not done:
+                    # Protocol parsing failures cannot leave unread lines for an unrelated request.
+                    self._silent("Jev scoring lost protocol synchronization", run)
+            finally:
+                if ctl:
+                    ctl.release()
