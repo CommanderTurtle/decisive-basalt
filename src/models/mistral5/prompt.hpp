@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "basalt/prefill/moe_mmq.hpp"
 #include "basalt/prefill/moe_mxfp8.hpp"
 
 namespace basalt::kernels {
@@ -139,6 +140,12 @@ private:
     void* blas_ws_ = nullptr;
     ExpertBufs eb_;
     void* xq_lat_ = nullptr;
+    // MXFP4 experts below sm_89 (int8_experts): q8_1 rows of the latent and of H, H itself, an identity row table
+    void int8_experts(int l, const float* lat, const int32_t* ids, int rows, float* out, cudaStream_t st);
+    std::unique_ptr<prefill::mmq::Context> mmq_;
+    void *xq_int8_ = nullptr, *xq_h_ = nullptr;
+    float* h_ = nullptr;
+    int32_t* iota_ = nullptr;
     // the experts: [n_moe][n_expert] up and down matrix addresses; the staging of two layers' experts off the card
     const void** up_ptrs_ = nullptr;
     const void** dn_ptrs_ = nullptr;
