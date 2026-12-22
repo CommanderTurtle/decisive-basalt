@@ -38,9 +38,17 @@ class Lock(unittest.TestCase):
     def test_every_locked_package_is_pinned_in_pyproject(self):
         import tomllib
         project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-        pins = dict(d.split("==") for d in (d.split()[0] for d in project["dependencies"]))
+        pins = {}
+        for requirement in project["dependencies"]:
+            name, version = requirement.partition(";")[0].strip().split("==")
+            pins[name.lower().replace(".", "-").replace("_", "-")] = version
         wanted = doctor.locked_versions((ROOT / "uv.lock").read_text(encoding="utf-8"))
         self.assertEqual(pins, wanted)
+
+    def test_zstd_backport_stops_at_python_314(self):
+        lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
+        self.assertIn("backports-zstd", doctor.locked_versions(lock, minor=13))
+        self.assertNotIn("backports-zstd", doctor.locked_versions(lock, minor=14))
 
     def test_a_lock_without_the_project(self):
         with self.assertRaises(ValueError):
@@ -57,7 +65,8 @@ class Lock(unittest.TestCase):
         self.assertIsNotNone(m, f"expected bounded requires-python, got {req!r}")
         low, high = int(m.group(1)), int(m.group(2))
         self.assertEqual(low, 12)
-        minors = [f"cp3{n}" for n in range(low, high)]
+        root = next(p for p in lock["package"] if p.get("source", {}).get("virtual") == ".")
+        deps = {d["name"]: d for d in root["dependencies"]}
         platforms = ("win_amd64", "win_arm64", r"manylinux.*x86_64", r"manylinux.*aarch64")
         for pkg in lock["package"]:
             wheels = pkg.get("wheels")
@@ -67,7 +76,10 @@ class Lock(unittest.TestCase):
             if any(u.endswith("-none-any.whl") for u in urls):
                 continue
             for plat in platforms:
-                for minor in minors:
+                for n in range(low, high):
+                    if not doctor.needs_python(deps.get(pkg["name"], {}), n):
+                        continue
+                    minor = f"cp3{n}"
                     pat = re.compile(rf"-(?:{minor}-{minor}[^-]*|cp3\d+-abi3)-.*{plat}\.whl$")
                     self.assertTrue(any(pat.search(u) for u in urls),
                                     f"{pkg['name']} {pkg['version']} lacks a {minor} wheel for {plat}")

@@ -84,7 +84,6 @@ class Index(unittest.TestCase):
         (self.base / "sub" / "b.md").write_text("# Other\n\nzebra zebra\n")
         (self.base / "community" / "c.md").write_text("# Hidden\nzebra\n")
         (Path(self.tmp.name) / "secret.md").write_text("# Secret\n")
-        (self.base / "link.md").symlink_to(Path(self.tmp.name) / "secret.md")
         self.idx = DocsIndex(self.base)
 
     def test_search_ranks_by_words_matched_and_heading_weight(self):
@@ -120,8 +119,19 @@ class Index(unittest.TestCase):
             self.idx.read("a.md", "nope")
         self.assertEqual(e.exception.status, 404)
 
+    def test_read_refuses_symlink(self):
+        try:
+            (self.base / "link.md").symlink_to(Path(self.tmp.name) / "secret.md")
+        except OSError as error:
+            if getattr(error, "winerror", None) == 1314:
+                self.skipTest("creating a symlink requires Windows symlink privileges")
+            raise
+        with self.assertRaises(DocsError) as e:
+            self.idx.read("link.md")
+        self.assertEqual(e.exception.status, 400)
+
     def test_read_refuses(self):
-        for bad in ("../secret.md", "/etc/passwd", "a.txt", "", "link.md", "sub/../../secret.md", "community/c.md", "nope.md", "a.md\x00.md"):
+        for bad in ("../secret.md", "/etc/passwd", "a.txt", "", "sub/../../secret.md", "community/c.md", "nope.md", "a.md\x00.md"):
             with self.subTest(path=bad), self.assertRaises(DocsError) as e:
                 self.idx.read(bad)
             self.assertEqual(e.exception.status, 400)
