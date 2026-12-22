@@ -29,12 +29,14 @@ python3 tools/convert/convert.py --one-copy --splice HEAD.basalt --out Qwen4-35B
 Without `--expert-stats` the experts are rounded without calibration data (per 16 values the UE4M3 scale of least squared error);
 `--expert-device cpu` (the default) runs the same rule on the CPU workers, much slower with error feedback. The pack records the
 rule in `meta.checkpoint.experts.repack`.
-`--expert-device cuda` needs PyTorch with CUDA in the converter's environment; `requirements.txt` covers only the CPU path.
+`--expert-device cuda` needs PyTorch with CUDA in the converter's environment; `uv.lock` covers only the CPU path.
 
 `--splice PACK --ple-q iq4_nl --checkpoint Qwen4-35B-A3B --out NEW.basalt` rounds the n-gram table of a pack built from the same
 checkpoint again with the converter's current rule: the table keeps its place in `gguf`, `meta` records the new rule, and every
 other section is copied byte for byte. `--ple-q q8_0` the same way builds the pack with its table as Q8_0 rows (about 10 GB larger,
-20.3 GiB of RAM with `--ple-io ram`); the other tensors of `gguf` keep their bytes and move with the larger table.
+20.3 GiB of RAM with `--ple-io ram`); the other tensors of `gguf` keep their bytes and move with the larger table. `--ple-q bf16`
+the same way keeps the table as BF16 rows, as stored and never requantized (about 19 GB larger than the Q8_0 table, 38.1 GiB of RAM
+with `--ple-io ram`); the engine reads BF16 rows on the host path.
 
 `--splice PACK --experts-mxfp8 0-39 --checkpoint Qwen4-35B-A3B --out NEW.basalt` rounds the routed experts of the listed layers
 once from the checkpoint's BF16 weights to MXFP8 (type 46: per 32 values the UE8M0 scale that brings the largest magnitude within
@@ -70,7 +72,7 @@ python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --experts-mxfp8 0-39
 | Drafters | the MTP layer from the checkpoint's `mtp.*` tensors, DFlash 2 as `dflash2` (`--drafter`) |
 
 A checkpoint revision that changes only the MTP weights is built from a directory that links the base shards and holds the new
-ones. The pack runs on one GPU like every MXFP8 pack; its experts are 33.2 GB, and what the card cannot hold streams over PCIe.
+ones. The pack runs on one GPU or across peer GPUs (`--gpu-mode peer`); its experts are 33.2 GB, and what fits on peer GPUs or in RAM stays off the SSD while uncached experts stream over PCIe.
 
 ## Sections
 
@@ -86,8 +88,9 @@ ones. The pack runs on one GPU like every MXFP8 pack; its experts are 33.2 GB, a
   only copy.
 - `dense`, `dense.index`: the small tensors the decode path reads from one pool (routers, convolutions and norms), their only copy.
 - `mtp/dense`, `mtp/experts`, `mtp/draft_vocab`: the model's MTP layer (Q8_0 and BF16 dense, Q2_0 experts) and its draft vocabulary.
-- `dflash2`: RadixArk's drafter, its fc, attention and MLP projections Q8_0, the convolutions' kernel projections and the
-  candidate selector BF16.
+- `dflash2`: RadixArk's drafter, its fc, attention and MLP projections NVFP4_PLANES where their dimensions fit (rows a
+  multiple of 128, K of 64; a layer's q, k and v, and its gate and up, only together), else Q8_0; the convolutions'
+  kernel projections and the candidate selector BF16.
 - `vision/mmproj`, `vision/text_vocab`, `tokenizer/*`, `meta`: the vision tower, the tokenizer and chat protocol, the checkpoint's
   geometry and the Apache License 2.0.
 

@@ -12,6 +12,7 @@
 #include "basalt/models/qwen4exp/kernels/qsa.hpp"
 #include "basalt/models/qwen4exp/kernels/kv_stream.hpp"
 #include "basalt/prefill/moe_mmq.hpp"
+#include "basalt/prefill/cpu_rows.hpp"
 #include "basalt/core/peer_experts.hpp"
 #include <algorithm>
 #include <atomic>
@@ -57,10 +58,6 @@ struct Prefill::Impl {
     float* nat = nullptr;   // a native GGUF projection's FP32 products (Gemm::native_bf16)
     uint16_t* yn = nullptr;   // the GDN norm's BF16 rows for a native out projection
     uint16_t* bo = nullptr;   // BF16 rows: the attention half's and the MoE half's output, read by the hyper-connection write
-    // Looped-Qwen4 scratch (allocated only when loop_adapter().loaded())
-    float *loop_anchor = nullptr, *loop_m0 = nullptr, *loop_mprev = nullptr;
-    float *loop_mid = nullptr, *loop_delta = nullptr, *loop_rms = nullptr;
-    uint16_t *loop_cat16 = nullptr, *loop_mid16 = nullptr;
     // GDN
     uint16_t *qkv = nullptr, *z = nullptr, *y = nullptr;   // BF16: the recurrence's input rows and its output before the norm
     float *ab = nullptr, *gate = nullptr, *beta = nullptr;
@@ -91,6 +88,7 @@ struct Prefill::Impl {
     // MMQ: the activations quantized per layer, H in FP32 and its group's quantized rows, the identity
     // row map, the group bounds, the group buffers of gathered experts
     void *Xq = nullptr, *Hq = nullptr;
+    size_t hidden_bytes = 0;   // contiguous scratch from GU through Hq
     void* act_i8 = nullptr;                  // the int8 image of a product's activations
     float* H = nullptr;
     int32_t *ids_identity = nullptr, *bounds_dev = nullptr;
@@ -98,17 +96,14 @@ struct Prefill::Impl {
     std::vector<int32_t> bounds_host;
     std::unique_ptr<mmq::Context> mmq_ctx;
     std::vector<int32_t> ids_host, slot_host, src_host, cnt, off;
-    // The CPU share of a small chunk's experts: the layer's normalized activations and the pool's output rows (pinned),
-    // the pool's per-token activations and jobs, the stream and events that bring the activations to the host, and the
-    // running per-expert costs the share is balanced from.
-    float *cpu_x = nullptr, *cpu_rows = nullptr;
-    size_t cpu_x_n = 0, cpu_rows_n = 0;
+    // The pinned inputs are free for CPU results once every selected row has been quantized.
+    float* cpu_rows = nullptr;
+    size_t cpu_rows_n = 0;
+    CpuInputRows cpu_inputs;
     std::vector<uint8_t> cpu_nact;
     std::vector<kernels::cpu::ActQ> cpu_actq;
     std::vector<kernels::cpu::ExpertJobMulti> cpu_jobs;
-    std::vector<char> cpu_need;
     cudaStream_t cpu_s = nullptr;
-    cudaEvent_t cpu_ev_in = nullptr, cpu_ev_x = nullptr, cpu_gev[2] = {};
     // The share of the streamed experts the CPU computes. Fixed, not timing-driven: the CPU and the GPU round
     // differently, so a share that moved with timing would change the output from run to run.
     double cpu_share_now = 0.6;
