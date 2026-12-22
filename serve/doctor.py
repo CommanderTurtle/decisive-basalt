@@ -55,7 +55,19 @@ def sync_fix(root: Path = ROOT) -> str:
     return f"run `uv sync` in {root} (uv: {UV_URL})"
 
 
-def locked_versions(lock_text: str) -> dict[str, str]:
+def needs_python(dependency: dict, minor: int) -> bool:
+    """Check the Python upper bounds used by this lock, before any packages are installed."""
+    import re
+    marker = dependency.get("marker")
+    if not marker:
+        return True
+    match = re.fullmatch(r"python_full_version < '3\.(\d+)'", marker)
+    if not match:
+        raise ValueError(f"unsupported dependency marker: {marker}")
+    return minor < int(match[1])
+
+
+def locked_versions(lock_text: str, *, minor: int | None = None) -> dict[str, str]:
     """The project's own dependencies (not the test group's) and the version uv.lock pins for each, by package name."""
     import tomllib
     lock = tomllib.loads(lock_text)
@@ -64,7 +76,8 @@ def locked_versions(lock_text: str) -> dict[str, str]:
     project = next((p for p in packages if p.get("source", {}).get("virtual") == "."), None)
     if project is None:
         raise ValueError("uv.lock has no entry for the project itself")
-    return {d["name"]: versions.get(d["name"], "") for d in project.get("dependencies", [])}
+    return {d["name"]: versions.get(d["name"], "") for d in project.get("dependencies", [])
+            if minor is None or needs_python(d, minor)}
 
 
 def externally_managed() -> bool:
@@ -116,7 +129,7 @@ def environment_problems() -> list[str]:
         return [f"{sys.executable} is Python {found}; the server needs Python {need} or newer: {sync_fix()}, which "
                 "installs one when the machine has none"]
     try:
-        wanted = locked_versions((ROOT / "uv.lock").read_text(encoding="utf-8"))
+        wanted = locked_versions((ROOT / "uv.lock").read_text(encoding="utf-8"), minor=sys.version_info.minor)
     except (OSError, ValueError) as e:
         return [f"{ROOT / 'uv.lock'} cannot be read ({e}): download Basalt again"]
     line = package_problem(wanted, installed_version, managed=externally_managed())
