@@ -23,7 +23,7 @@ from serve.decision.trie import Trie, summary
 from serve.engine.mock import MockEngine
 from serve.engine.media_file import Media, MediaFile, ReadMedia
 from serve.engine.process import ProcessEngine
-from serve.engine.errors import EngineError
+from serve.engine.errors import EngineError, EngineSilent
 from serve.frontend import ChatTemplate
 from serve.handler import serve
 from serve.models.qwen4 import Qwen4Template
@@ -291,6 +291,37 @@ class Waves(unittest.TestCase):
         for line in lines:
             engine.lines.put(line + "\n")
         return engine
+
+    def test_malformed_score_retires_child_and_releases_batch_control(self):
+        engine = self.wire(["JLOGITS bad", "DONE 0 3 1.0 0 length 0 0 1"])
+        engine.batch, engine.ctl = 2, threading.Lock()
+        engine.slot_cv, engine.slot_busy = threading.Condition(), [False, False]
+        with self.assertRaisesRegex(EngineError, "malformed target logits"):
+            engine.score([1, 2, 3], [4], [], False, Control(threading.Event(), 2))
+        engine.proc.kill.assert_called_once_with()
+        self.assertTrue(engine.ended)
+        self.assertFalse(engine.ctl.locked())
+
+    def test_stop_timeout_retires_scoring_child_once(self):
+        engine = self.wire([])
+        original, replacement = engine._run, self.wire([])._run
+
+        def cancel_after_restart():
+            engine._run = replacement
+            return True
+
+        control = mock.Mock()
+        control.is_set.side_effect = cancel_after_restart
+        with mock.patch("serve.engine.process_decision.time") as clock:
+            clock.monotonic.side_effect = [0, 11]
+            with self.assertRaisesRegex(EngineSilent, "did not finish after STOP"):
+                engine.score([1, 2, 3], [4], [], False, control)
+        original.proc.stdin.write.assert_called_with("STOP\n")
+        original.proc.kill.assert_called_once_with()
+        self.assertTrue(original.ended)
+        replacement.proc.stdin.write.assert_not_called()
+        replacement.proc.kill.assert_not_called()
+        self.assertFalse(replacement.ended)
 
     def test_two_suffixes_share_one_native_window(self):
         engine = self.wire(["JWAVE 2 1000", "JLOGITS 3 1", "JLOGITS 4 2", "JTIME 0.015250", "DONE 0 4 1.0 0.0 length 0 0 2"])
