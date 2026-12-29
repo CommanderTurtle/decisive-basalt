@@ -43,6 +43,10 @@ class ServeLauncher(unittest.TestCase):
     def test_first_bare_argument_is_the_model(self):
         self.assertEqual(self.served("m.basalt", "--parallel", "4"), ["--model", str(self.dir / "m.basalt"), "--parallel", "4"])
 
+    def test_audio_paths_are_absolute(self):
+        for args in (("--audio", "m.basalt"), ("--audio=m.basalt",)):
+            self.assertEqual(self.served(*args), ["--audio", str(self.dir / "m.basalt")])
+
     def test_later_bare_word_is_not_a_model(self):
         self.assertEqual(self.served("--max-context", "4096", "--parallel", "4", "--config", "c.json"),
                          ["--max-context", "4096", "--parallel", "4", "--config", str(self.dir / "c.json")])

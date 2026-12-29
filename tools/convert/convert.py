@@ -7,7 +7,11 @@
     python3 tools/convert/convert.py --sections-from BASE.basalt --checkpoint DIR --out MODEL.basalt [--dense-q8-0] [--mtp-dense FILE] \\
         [--name NAME] [--workers N] [--force]
 
+    python3 tools/convert/convert.py --audio DIR --out ASR.basalt [--name NAME] [--force]
+
 Inputs
+  --audio DIR        sherpa-onnx Qwen3-ASR directory to pack alone or alongside --gguf or --checkpoint.
+                     Replaces the audio from --sections-from; without this option any base audio is retained.
   --gguf FILE        the model's GGUF: shard 1 of a split model (the others are found beside it) or --gguf per shard
   --sections-from BASE.basalt  with --gguf: the drafter, profile, hc8 and vision sections are copied from BASE byte for
                      byte (BASE's vocabulary must be the GGUF's); replaces --mmproj, --mtp-*, --draft-vocab, --profile*, --hc8
@@ -68,6 +72,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))   # for model_file, gguf_reader, tokenizer
 import model_sections as S  # noqa: E402
+from pack_audio import add_audio, prepare_audio  # noqa: E402
 from model_file import TENSOR_ALIGN, ModelFile, ModelWriter, Stream  # noqa: E402
 
 FINGERPRINT_BYTES = 64 << 20
@@ -336,6 +341,7 @@ def convert(a) -> None:
                 meta["sections_from"] = {"path": Path(a.sections_from).name, "size": Path(a.sections_from).stat().st_size,
                                          "fingerprint_sha256_first_last_64mib_and_size": fingerprint(Path(a.sections_from)),
                                          "copied": copied, "regenerated": ["vision/text_vocab"]}
+            copied.extend(add_audio(job, a, base))
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
         ok = True
@@ -483,6 +489,7 @@ def from_checkpoint(a) -> None:
                                   "fingerprint_sha256_first_last_64mib_and_size": fingerprint(src),
                                   "copied": [n for n in base.names() if n.startswith(("mtp/", "vision/")) or
                                              n in ("profile", "hc8")]}}
+            meta["checkpoint"]["sections_from"]["copied"].extend(add_audio(job, a, base))
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
         ok = True
@@ -585,6 +592,7 @@ def main():
     ap.add_argument("--gguf", action="append", metavar="FILE",
                     help="the model's GGUF: shard 1 of a split model (the others are found beside it), or repeat per shard")
     ap.add_argument("--mmproj", help="vision projector GGUF (required unless --no-vision)")
+    ap.add_argument("--audio", type=Path, metavar="DIR", help="pack a sherpa-onnx Qwen3-ASR directory")
     ap.add_argument("--out", required=True, help="the .basalt file to write")
     ap.add_argument("--mtp-source", metavar="DIR", help="the drafter's BF16 tensors written by tools/convert/mtp_fetch.py fetch")
     ap.add_argument("--mtp-dense", metavar="FILE", help="a tuned (self-distilled) mtp/dense section to embed (needs --mtp-source)")
@@ -607,6 +615,8 @@ def main():
     ap.add_argument("--workers", type=int, default=16, help="with --checkpoint: converter processes")
     ap.add_argument("--force", action="store_true", help="overwrite --out")
     a = ap.parse_args()
+    if prepare_audio(ap, a, Job):
+        return
     if a.requant_dense_q6k:
         if a.sections_from or a.gguf or a.dense_q8_0:
             ap.error("--requant-dense-q6k takes only --checkpoint, --out, --workers and --force")
@@ -615,7 +625,7 @@ def main():
     if a.sections_from and a.checkpoint:
         if a.gguf or a.mmproj or a.mtp_source or a.draft_vocab or a.profile \
                 or a.profile_from or a.hc8:
-            ap.error("--checkpoint with --sections-from takes only --out, --name, --mtp-dense, --dense-q8-0, --workers and --force")
+            ap.error("--checkpoint with --sections-from takes only --out, --name, --audio, --mtp-dense, --dense-q8-0, --workers and --force")
         if not Path(a.checkpoint).is_dir():
             ap.error(f"missing input: {a.checkpoint}")
         if a.mtp_dense and not Path(a.mtp_dense).is_file():

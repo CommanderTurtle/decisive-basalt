@@ -26,6 +26,9 @@ python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPRO
 
 `python3 tools/convert/convert.py --help` describes every input.
 
+For [speech input](audio.md), add `--audio DIR` to a GGUF or checkpoint conversion, or pack the speech
+model separately with `python3 tools/convert/convert.py --audio DIR --out ASR.basalt`.
+
 ## Packs
 
 A pack you convert yourself from a GGUF, without the official files' expert profile, hc8 copies and tuned drafter, will be significantly slower than the official `.basalt` files. How precision is handled and how quality is measured: [precision](precision/index.md).

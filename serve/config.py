@@ -17,7 +17,7 @@ from serve.util.console import tagged
 MIN_SLOT_CONTEXT = 256          # the least context a slot is given when --max-context is shared
 ENGINE_DEFAULT_CONTEXT = 4096     # the engine's context without --max-context
 PARALLEL_MAX = 8                            # the engine's batch slots
-CONFIG_PATHS = ("model", "tokenizer")       # relative to the config file
+CONFIG_PATHS = ("model", "tokenizer", "audio")       # relative to the config file
 GRAMMAR_DEFAULT = True                      # the `grammar` option when neither the file nor the command line sets it
 
 
@@ -382,6 +382,8 @@ def build_parser() -> argparse.ArgumentParser:
                          "without the dashes, e.g. \"engine\": {\"max-context\": 32768, \"spec\": 7, "
                          "\"resident-experts\": true}; a list gives a flag several values; the command line "
                          "wins over it")
+    ap.add_argument("--audio", metavar="DIR|PACK",
+                    help="transcribe audio on CPU with a local Qwen3-ASR directory or .basalt pack")
     ap.add_argument("--vision", nargs="?", const="", default="off", type=vision_setting, metavar="MODE|GPU",
                     help="image input: off (default), dynamic (inside the engine: it borrows expert-cache slots "
                          "on the main GPU while it reads an image, no standing VRAM), cpu (no VRAM, slow) or a "

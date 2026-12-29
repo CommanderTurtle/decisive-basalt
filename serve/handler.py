@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from serve.api import responses as responses_api
 from serve.api.responses import error_body as responses_error_body
-from serve import ROOT
+from serve import ROOT, audio_input
 from serve.api.anthropic import anthropic_collect, anthropic_events
 from serve.engine.errors import EngineDied, EngineError, EngineStarting, EngineStuck, GpuBusy, ModelBusy
 from serve.api.grammar import REQUEST_KEY as GRAMMAR_KEY
@@ -112,8 +112,9 @@ def make_handler(svc: Service):
                 if self.rfile.read(2) != b"\r\n":
                     raise BadBody(400, "malformed chunked request body")
 
-        def _body(self, limit=BODY_MAX) -> bytes:
+        def _body(self, limit: int | None = None) -> bytes:
             """The request body, chunked or by Content-Length, at most BODY_MAX bytes."""
+            limit = BODY_MAX if limit is None else min(limit, BODY_MAX)
             if self._chunked():
                 return self._read_chunked(limit)
             try:
@@ -125,11 +126,14 @@ def make_handler(svc: Service):
             if length > limit:
                 self.close_connection = True
                 raise BadBody(413, f"the request body is larger than {_size_text(limit)}")
-            return self.rfile.read(length)
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise BadBody(400, "the request body ended before Content-Length bytes arrived")
+            return body
 
         def _foreign_page(self) -> bool:
             """Without an API key, refuse a /v1 POST from another site's page: its Origin must be allowed (no Origin
-            is fine) and, with one, require JSON or an opted-in System One upload."""
+            is fine) and, with one, require JSON or an enabled upload."""
             origin = self.headers.get("Origin")
             if svc.api_key or not origin:
                 return False
@@ -141,7 +145,11 @@ def make_handler(svc: Service):
                                  f"web pages of {origin} may not use this server without an API key; start the server with --api-key KEY, "
                                  f"or add the page's host with --allowed-host (or its origin with --cors-origin)"}})
                 return True
-            if self.path.split("?")[0].rstrip("/") == "/v1/systemone" and assets.multipart(self.headers):
+            path = self.path.split("?")[0].rstrip("/")
+            if path == "/v1/systemone" and assets.multipart(self.headers):
+                return False
+            if (path == audio_input.PATH and getattr(svc, "audio", None) is not None
+                    and self.headers.get_content_type() == "multipart/form-data"):
                 return False
             if not self.headers.get("Content-Type", "").startswith("application/json"):
                 self._json(415, {"error": {"message": "send application/json"}})
@@ -206,7 +214,7 @@ def make_handler(svc: Service):
                 for key, value in headers.items():
                     self.send_header(key, value)
             self.send_header("Content-Type", "application/json")
-            if self.path.split("?")[0].rstrip("/") in ("/decision", "/v1/decision", "/v1/systemone"):
+            if self.path.split("?")[0].rstrip("/") in ("/decision", "/v1/decision", "/v1/systemone", audio_input.PATH):
                 self.send_header("Cache-Control", "no-store")
             self._cors()
             self.send_header("Content-Length", str(len(body)))
@@ -316,6 +324,8 @@ def make_handler(svc: Service):
                              "meta": {"n_ctx": svc.engine.max_context},
                              "architecture": {"input_modalities": ["text", "image"] if svc.vision is not None else ["text"],
                                               "output_modalities": ["text"]}}
+                    if getattr(svc, "audio", None) is not None:
+                        model["architecture"]["input_modalities"].append("audio")
                     if svc.loading:
                         model["status"] = {"value": "loading"}
                         loaded = True
@@ -363,6 +373,25 @@ def make_handler(svc: Service):
                     self._json(503, {"error": {"type": "server_error", "message": str(e)}})
                 return
             try:
+                audio = getattr(svc, "audio", None)
+                if path == audio_input.PATH:
+                    if audio is None:
+                        return self._json(404, {"error": {"message": "audio input is disabled"}})
+                    limit = audio_input.body_limit(self.headers)
+                    model, data, language, fmt = audio_input.upload(self._body(limit), self.headers)
+                    if model != audio.model and model not in svc.served_names():
+                        return self._unknown_model(path, model)
+                    text = audio.transcribe(data, language=language)
+                    if fmt == "json":
+                        return self._json(200, {"text": text})
+                    body = text.encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(body)))
+                    self._cors()
+                    self.end_headers()
+                    return self.wfile.write(body)
                 if path == spotlight.PATH:
                     req = spotlight.unpack(self._body(spotlight.BODY_MAX), self.headers, spotlight.BODY_MAX)
                     requested = spotlight.model(req, False)
@@ -380,6 +409,7 @@ def make_handler(svc: Service):
                     req, files = assets.request(body, self.headers)
                 else:
                     req, files = json.loads(body or b"{}"), None
+                del body
                 if not isinstance(req, dict):
                     raise ValueError("send a JSON object")
                 # ---- Jev: preserve auth, body, disconnect and error boundaries ----
@@ -442,6 +472,7 @@ def make_handler(svc: Service):
                 if not (isinstance(requested, str) and requested in svc.served_names()):
                     self._unknown_model(path, requested)
                     return
+                audio_input.normalize(path, req, audio)
                 svc.request_ctx.path = path
                 svc.request_ctx.model = svc.model            # always the served name, never the requested one
                 if path == "/v1/responses":
@@ -461,6 +492,9 @@ def make_handler(svc: Service):
                     self._json(500, responses_error_body(str(e), "server_error", code="server_error"))
                 else:
                     self._json(500, {"error": {"type": "server_error", "message": str(e)}})
+            except audio_input.AudioError as e:
+                kind = "rate_limit_error" if e.status == 429 else "server_error" if e.status >= 500 else "invalid_request_error"
+                self._json(e.status, responses_error_body(str(e), kind))
             except (BadBody, BodyError) as e:
                 if path == "/v1/responses":
                     self._json(e.status, responses_error_body(str(e)))
@@ -506,6 +540,8 @@ def make_handler(svc: Service):
                      "total_slots": svc.slot_stats()["total"], "model_alias": svc.model, "chat_template": svc.template.source,
                      "modalities": {"vision": svc.vision is not None}, "models_autoload": hasattr(svc.engine, "restart"),
                      "is_sleeping": not svc.loaded()}
+            if getattr(svc, "audio", None) is not None:
+                props["modalities"]["audio"] = True
             if getattr(svc.engine, "model_path", None):
                 props["model_path"] = svc.engine.model_path
             version = getattr(svc.engine, "info", {}).get("version")
