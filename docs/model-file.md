@@ -45,6 +45,9 @@ python3 tools/resplit.py PACK.basalt --in-place --max-part-gb 480       # cut on
 
 ## Build a pack from a GGUF
 
+For [speech input](audio.md), add `--audio DIR` to a GGUF or checkpoint conversion, or pack the speech
+model separately with `python3 tools/convert/convert.py --audio DIR --out ASR.basalt`.
+
 ```sh
 python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPROJ.gguf --out MODEL.basalt \
     [--mtp-source DIR [--mtp-dense FILE]] [--draft-vocab FILE] [--compat-bf16] [--name NAME]

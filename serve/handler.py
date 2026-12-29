@@ -9,17 +9,15 @@ import socket
 import sys
 import threading
 import time
-from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 from serve.api.logs import stream_logs
 from serve.api.responses import error_body as responses_error_body
-from serve import ROOT
+from serve import ROOT, audio_input
 from serve.api.documents import sources as document_sources
 from serve.engine.errors import (ClientGone, EngineDied, EngineError, EngineStarting, EngineStuck, GpuBusy, ModelBusy,
                                  ModelUnavailable, QueueFull, QueueTimeout, ServerPaused, ServerStarting)
-from serve.security import (frame_ancestors, host_allowed, host_names_for, key_matches, origin_allowed, page_origin,
-                            peer_of, remote_reason, url_host)
+from serve.security import frame_ancestors, host_allowed, host_names_for, key_matches, page_origin, url_host
 from serve.live import AnswerNowRefused
 from serve.monitor import clear as clear_monitor, gather
 from serve.prompt import ContextOverflow
@@ -29,12 +27,13 @@ from serve.service_core import QUEUE_BEAT_S
 from serve.service import Service
 from serve.util.ui_state import UIState, stream_state
 from serve.handler_body import BadBody, body_reading
-from serve.decision import assets, spotlight
+from serve.decision import spotlight
 from serve.decision.admission import DecisionError
-from serve.decision.transport import BodyError, decode
+from serve.decision.transport import BodyError
 from serve.handler_chat import ChatRoutes
 from serve.handler_pages import CONTROL_BODY_MAX, page_routes
 from serve.handler_raw import RawRoutes
+from serve.handler_uploads import upload_routes
 from serve.api.openapi import docs_page, spec as openapi_spec
 
 
@@ -43,14 +42,11 @@ from serve.api.openapi import docs_page, spec as openapi_spec
 DECISION_ROUTES = ("/decision", "/v1/decision", "/v1/systemone")
 DECISION_BODY_MAX = 4 << 20
 POST_ONLY_PATHS = frozenset({
-    *DECISION_ROUTES,
+    *DECISION_ROUTES, audio_input.PATH,
     "/v1/chat/completions", "/v1/completions", "/v1/messages", "/v1/messages/count_tokens", "/v1/responses",
     "/tokenize", "/detokenize", "/api/v1/generate", "/api/extra/generate/stream", "/api/extra/tokencount",
 })
-# OpenAI families this server has no route of at all: any path in one - the family or anything under it - is refused
-# as not implemented (501), the same way, rather than as an unknown URL. A family it partly serves is not here
-# (/v1/chat/completions, /v1/completions, /v1/responses, /v1/messages, /v1/models); their unserved subpaths, like
-# stored chat completions, stay unknown URLs.
+# After explicit routes like /v1/audio/transcriptions, unsupported families get 501 and unknown URLs get 404.
 NOT_IMPLEMENTED_FAMILIES = (
     "/v1/assistants", "/v1/audio", "/v1/batches", "/v1/chatkit", "/v1/containers", "/v1/conversations",
     "/v1/embeddings", "/v1/evals", "/v1/files", "/v1/fine-tunes", "/v1/fine_tuning", "/v1/images",
@@ -60,8 +56,7 @@ NOT_IMPLEMENTED_FAMILIES = (
 
 
 def unimplemented_family(path: str) -> str | None:
-    """The OpenAI family `path` belongs to that this server does not implement, or None.  Segment-wise: `/v1/files`
-    answers for `/v1/files/file-1/content` and not for `/v1/filestore`."""
+    """Match a whole path segment, so /v1/files matches /v1/files/abc but not /v1/filestore."""
     return next((f for f in NOT_IMPLEMENTED_FAMILIES if path == f or path.startswith(f + "/")), None)
 # The model's routes outside /v1/: like /v1/*, a foreign page's POST to one is refused when the server has no API key
 MODEL_PATHS = frozenset({
@@ -155,7 +150,8 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
     router = target if isinstance(target, Router) else Router([target])
     shared = router.shared                                  # the settings every model shares
 
-    class Handler(ChatRoutes, RawRoutes, page_routes(router, shared), body_reading(shared), BaseHTTPRequestHandler):
+    class Handler(ChatRoutes, RawRoutes, page_routes(router, shared), upload_routes(router, shared),
+                  body_reading(shared), BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.0"                       # SSE ends by closing the connection
         timeout = HTTP_BODY_S                               # StreamRequestHandler.setup puts it on the connection:
         # every header, body read and write carries the deadline, so no half-open client holds a thread forever
@@ -218,32 +214,6 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                              f"name on purpose? Start the server with --allowed-host NAME, "
                              f"or with --api-key KEY, which turns this check off"}})
             return False
-
-        def _foreign_page(self) -> bool:
-            """Without an API key, refuse a /v1 or MODEL_PATHS POST from another site's page: its Origin must be
-            allowed (no Origin is fine) and, with one, require JSON or an opted-in System One upload."""
-            origin = self.headers.get("Origin")
-            if shared.api_key or not origin:
-                return False
-            if not origin_allowed(origin, self.headers.get("Host"), shared.host_names,
-                                  [*shared.trusted_origins, *shared.cors_origins]) and not self._split_page(origin):
-                print(f"[server] error: refused a request from web page {origin!r} "
-                      f"(--api-key KEY, --allowed-host, --cors-origin)", flush=True)
-                self._json(403, {"error": {"type": "forbidden", "message":
-                                 f"web pages of {origin} may not use this server without an API key; start the server with --api-key KEY, "
-                                 f"or add the page's host with --allowed-host (or its origin with --cors-origin)"}})
-                return True
-            if request_path(self.path) == "/v1/systemone" and assets.multipart(self.headers):
-                return False
-            if not self._is_json_content_type():
-                self._json(415, {"error": {"message": "send application/json"}})
-                return True
-            return False
-
-        def _image_access(self):
-            """What this request may name as an image, from its own connection."""
-            why = "remote-only" if shared.image_sources.remote_only else remote_reason(self.client_address, self.headers)
-            return replace(shared.image_sources, local=not why, why=why, peer=peer_of(self.client_address))
 
         def _take_turn(self, stream: bool = False, *, messages=None, prompt: str = "", forced: bool = False,
                        control=None) -> None:
@@ -364,7 +334,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
             body = json.dumps(obj, ensure_ascii=False, separators=(",", ":") if path == spotlight.PATH else None).encode()
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
-            if path in DECISION_ROUTES:
+            if path in DECISION_ROUTES or path == audio_input.PATH:
                 self.send_header("Cache-Control", "no-store")
             self._cors()
             for k, v in (headers or {}).items():
@@ -434,16 +404,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                 self._drain_body()
                 return self._json(404, {"error": {"message": "not found"}})
             if path == spotlight.PATH:
-                if not self._authorized():
-                    return
-                status, message = spotlight.access(router.services)
-                if status != 204:
-                    return self._json(status, {"error": {"message": message}})
-                self.send_response(204)
-                self.send_header("Cache-Control", "no-store")
-                self._cors()
-                self.end_headers()
-                return
+                return self._spotlight_access()
             if path.startswith("/fonts/"):
                 name = path[len("/fonts/"):]
                 f = ROOT / "serve" / "web" / "fonts" / name
@@ -604,7 +565,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                     build = router.build()
                     self._json(200, {**status, "engine": build["version"] if build else None, "models": router.models(), "swap": router.swap_status(), **startup,
                                      **router.extra_fields()})
-            elif path in POST_ONLY_PATHS:
+            elif path in POST_ONLY_PATHS and (path != audio_input.PATH or getattr(shared, "audio", None) is not None):
                 self._json(405, {"error": {"type": "invalid_request_error",
                                            "message": f"{path} answers a POST, not a GET"}}, headers={"Allow": "POST"})
             else:
@@ -622,7 +583,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                 return self._json(404, {"error": {"message": "not found"}})
             if not self._authorized():
                 return
-            if (path.startswith("/v1/") or path in MODEL_PATHS) and self._foreign_page():
+            if (path.startswith("/v1/") or path in MODEL_PATHS) and self._foreign_page(path):
                 self._drain_body()
                 return
             # own page and JSON only before reading any body: a form POST from any site must not control the server
@@ -659,49 +620,16 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                     self._end_request()
                 return
             try:
+                audio = getattr(shared, "audio", None)
+                if path == audio_input.PATH:
+                    return self._transcriptions(audio)
                 if path == spotlight.PATH:
-                    limit = min(spotlight.BODY_MAX, shared.max_payload)
-                    req = spotlight.unpack(self._body(limit), self.headers, limit)
-                    requested = spotlight.model(req, router.multi)
-                    router.await_model(requested)
-                    self.svc = router.service_for(requested)
-                    if self.svc is None or self.svc.jev is None:
-                        return self._json(404, {"error": {"message": "select a model with --jev enabled"}})
-
-                    def take_turn(control):
-                        self._take_turn(control=control)
-                        return self.svc.jev
-
-                    return self._json(200, spotlight.run(self.svc.jev, req, self._client_cancel(), take_turn))
-                body_limit = CONTROL_BODY_MAX if own_what is not None else None
+                    return self._spotlight()
                 if path in DECISION_ROUTES:
-                    body_limit = (assets.BODY_MAX if path == "/v1/systemone" and assets.enabled(self.headers)
-                                  else DECISION_BODY_MAX)
-                body = self._body(body_limit)
-                if path in DECISION_ROUTES:
-                    body = decode(body, self.headers.get_all("Content-Encoding", []), min(body_limit, shared.max_payload))
-                if path == "/v1/systemone":
-                    req, files = assets.request(body, self.headers)
-                else:
-                    req, files = json.loads(body or b"{}"), None
+                    return self._decision(path, DECISION_BODY_MAX)
+                req = json.loads(self._body(CONTROL_BODY_MAX if own_what is not None else None) or b"{}")
                 if not isinstance(req, dict):
                     raise ValueError("send a JSON object")
-                if path in DECISION_ROUTES:
-                    requested = req.get("model")
-                    if path == "/v1/systemone" and requested == "jev-latest" and not router.multi:
-                        requested = None
-                    router.await_model(requested)
-                    self.svc = router.front if "model" not in req else router.service_for(requested)
-                    if self.svc is None:
-                        self._unknown_model(path, requested)
-                        return
-                    if self.svc.jev is None:
-                        self._json(404, {"error": {"message": "not found"}})
-                        return
-                    self._json(200, self.svc.jev.run(req, self._client_cancel(), path == "/v1/systemone",
-                                                    files=files, image_access=self._image_access(),
-                                                    take_turn=lambda control: self._take_turn(control=control)))
-                    return
                 if path in ("/sleep", "/wake"):
                     if req and set(req) != {"model"}:
                         raise ValueError('send an empty JSON object, or {"model": NAME}')
@@ -861,6 +789,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                 if self.svc is None:
                     self._unknown_model(path, requested)
                     return
+                audio_input.normalize(path, req, audio, self._check_audio)
                 if path in ("/v1/chat/completions", "/v1/messages", "/v1/responses"):
                     self.svc.monitor.begin(path, req)
                 self.svc.request_ctx.path = path
@@ -907,6 +836,9 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                     self._json(500, responses_error_body(str(e), "server_error", code="server_error"))
                 else:
                     self._json(500, {"error": {"type": "server_error", "message": str(e)}})
+            except audio_input.AudioError as e:
+                kind = "rate_limit_error" if e.status == 429 else "server_error" if e.status >= 500 else "invalid_request_error"
+                self._json(e.status, responses_error_body(str(e), kind))
             except (BadBody, BodyError) as e:
                 self.close_connection = True
                 if path == "/v1/responses":

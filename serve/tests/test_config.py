@@ -120,6 +120,12 @@ def built_flag_mismatch(listed: set[str]) -> tuple[set[str], set[str]] | None:
 
 
 class ConfigFile(unittest.TestCase):
+    def test_audio_shared_and_relative_to_config(self):
+        self.assertIsNone(build_parser().parse_args([]).audio)
+        p = conf({"server": {"audio": "speech/asr.basalt"}, "models": [{"model": "a"}, {"model": "b"}]})
+        for settings, *_ in model_settings(build_parser(), ["--config", p]):
+            self.assertEqual(settings.audio, str(Path(p).absolute().parent / "speech" / "asr.basalt"))
+
     def test_vision_cache_budget(self):
         self.assertEqual(parse([])[0].vision_cache_mib, 1024)
         self.assertEqual(parse(["--vision-cache-mib", "0"])[0].vision_cache_mib, 0)
@@ -766,7 +772,7 @@ class EveryOption(unittest.TestCase):
             return 0.5 if SAMPLING_KEYS[act.dest][0] is float else 7
         # a path the config file resolves against its own directory: absolute in this platform's own form, so the
         # resolution leaves it as it is
-        return str(Path(TMP.name) / "x") if act.dest in ("model", "tokenizer", "image_dir") else "x"
+        return str(Path(TMP.name) / "x") if act.dest in ("model", "tokenizer", "image_dir", "audio") else "x"
 
     def test_every_server_option_by_both_paths(self):
         ap = build_parser()

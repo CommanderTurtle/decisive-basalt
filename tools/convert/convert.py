@@ -21,7 +21,11 @@
     python3 tools/convert/convert.py --sections-from BASE.basalt --exl3 DIR --out MODEL.basalt [--dense-q8-0] [--ngram-from-base] \\
         [--name NAME] [--workers N] [--force]
 
+    python3 tools/convert/convert.py --audio DIR --out ASR.basalt [--name NAME] [--force]
+
 Inputs
+  --audio DIR        sherpa-onnx Qwen3-ASR directory to pack alone or alongside --gguf or --checkpoint.
+                     Replaces the audio from --sections-from; without this option any base audio is retained.
   --gguf FILE        the model's GGUF: shard 1 of a split model (the others are found beside it) or --gguf per shard
   --sections-from BASE.basalt  with --gguf: the drafter, DSpark and vision sections are copied from BASE byte for byte
                      (BASE's vocabulary must be the GGUF's; an unused id may be [PADn] in one and <|reserved_token_n|> in
@@ -182,7 +186,6 @@ import argparse
 import gc
 import hashlib
 import json
-import math
 import re
 import sys
 import tempfile
@@ -194,24 +197,16 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))   # for model_file, gguf_reader, tokenizer
 import arch as A  # noqa: E402
 import model_sections as S  # noqa: E402
+from pack_audio import prepare_audio  # noqa: E402
 import qwen4moe_spec as Q4  # noqa: E402
 import tiktoken_tokenizer as TT  # noqa: E402
 from model_file import TENSOR_ALIGN, ModelFile, ModelWriter  # noqa: E402
 from convert_job import (DryWriter, Job, MTP_LAYER_SECTIONS, die, fingerprint, mtp_lost_matrices,  # noqa: E402
-                         mtp_lost_note, source_record)
+                         json_safe, mtp_lost_note, source_record)
 from convert_splice import (add_dense_i8, add_dspark, check_dspark, dspark_record, splice_dense_i8,  # noqa: E402
                             splice_experts_mxfp8, splice_head_i8, splice_mtp, splice_one_copy, splice_ple)
 from convert_sources import from_checkpoint, from_exl3, requant_dense  # noqa: E402
 from convert_sources import exl3_meta  # noqa: E402,F401
-
-
-def json_safe(v):
-    """GGUF metadata as JSON: non-finite floats become strings, which JSON cannot carry."""
-    if isinstance(v, float) and not math.isfinite(v):
-        return repr(v)
-    if isinstance(v, list):
-        return [json_safe(x) for x in v]
-    return v
 
 
 def load_vision_helper():
@@ -534,6 +529,7 @@ def convert(a) -> None:
                 meta["sources"] += [{"path": f"hf/{n}", "size": (hf_dir / n).stat().st_size,
                                      "sha256": hashlib.sha256((hf_dir / n).read_bytes()).hexdigest()}
                                     for n in ("config.json", "LICENSE")]
+            copied.extend(job.audio(a, base))
             if base is not None:
                 meta["sections_from"] = {"path": Path(a.sections_from).name, "size": Path(a.sections_from).stat().st_size,
                                          "fingerprint_sha256_first_last_64mib_and_size": fingerprint(Path(a.sections_from)),
@@ -598,6 +594,7 @@ def main():
     ap.add_argument("--gguf", action="append", metavar="FILE",
                     help="the model's GGUF: shard 1 of a split model (the others are found beside it), or repeat per shard")
     ap.add_argument("--mmproj", help="vision projector GGUF (required unless --no-vision)")
+    ap.add_argument("--audio", type=Path, metavar="DIR", help="pack a sherpa-onnx Qwen3-ASR directory")
     ap.add_argument("--hf-dir", metavar="DIR", help="hy_v4_flash: the tencent/Hy4-flash directory (LICENSE, config.json)")
     ap.add_argument("--verify", metavar="PACK.basalt", help="read PACK back against its source --gguf and report; writes nothing")
     ap.add_argument("--dspark", metavar="FILE|DIR", help="deepseek41: DSpark GGUF or (with --gguf) the matching release directory")
@@ -717,6 +714,8 @@ def main():
     global _PART_CUT
     _PART_CUT = (a.out, int(a.max_part_gb * 1e9)) if a.out and not (a.into or a.dry_run or a.verify) else None
     ModelWriter.section_limit = int(a.max_part_gb * 1e9)
+    if prepare_audio(ap, a, Job):
+        return
     if a.no_checkpoint_mtp:
         if not a.checkpoint or a.sections_from or a.requant_dense_q6k or a.drafter or a.dflash2 or a.splice or a.into:
             ap.error("--no-checkpoint-mtp needs a standalone Qwen4 MoE --checkpoint")
@@ -859,7 +858,7 @@ def main():
         return
     if a.sections_from and a.checkpoint:
         if a.gguf or a.mmproj or a.mtp_source or a.draft_vocab or a.dry_run or a.dflash2:
-            ap.error("--checkpoint with --sections-from takes only --out, --name, --mtp-dense, --dense-q8-0, "
+            ap.error("--checkpoint with --sections-from takes only --out, --name, --audio, --mtp-dense, --dense-q8-0, "
                      "--workers and --force")
         if not Path(a.checkpoint).is_dir():
             ap.error(f"missing input: {a.checkpoint}")
@@ -874,7 +873,7 @@ def main():
         qwen4 = Path(a.checkpoint).is_dir() and checkpoint_model_type(Path(a.checkpoint)) in Q4.TEXT_TYPES
         if a.gguf or a.mmproj or a.mtp_source or a.mtp_dense or a.draft_vocab or (a.dense_q8_0 and not qwen4) \
                 or a.stream_shards or a.dry_run:
-            ap.error("--checkpoint without --sections-from takes only --out, --name, --drafter, --dflash2, --head, "
+            ap.error("--checkpoint without --sections-from takes only --out, --name, --audio, --drafter, --dflash2, --head, "
                      "--experts-mxfp8, --mlp-nvfp4, --workers and --force (a Qwen4 checkpoint also --dense-q8-0, "
                      "--ple-q, --head-i8, --expert-stats, --no-checkpoint-mtp and the --dense-i8 options)")
         if a.head_i8 and not qwen4:

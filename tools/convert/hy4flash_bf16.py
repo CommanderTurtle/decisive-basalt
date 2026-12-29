@@ -438,6 +438,7 @@ def build(a, Job, DryWriter, fingerprint, source_record, source_tensors, export_
                 **hf_meta,
                 "license": {**ARCH.license(kv), **hf_meta.get("license", {})},
             }
+            job.audio(a)
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
         ok = True

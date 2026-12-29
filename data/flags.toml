@@ -498,6 +498,9 @@ pool-spread.doc = {type = "switch", default = "off", text = "In request pools, r
 config.flag = {value = "FILE", scope = "command-line"}
 config.help = "a JSON file {\"server\": {...}, \"engine\": {...}, \"models\": [{\"model\": FILE, ...}]}: settings named without the dashes. \"server\" holds what the server shares, \"engine\" what applies to every model that takes it, a model entry that model's own; a list gives a flag several values; the command line wins over it, for every model"
 config.doc = {type = "path", default = "none", text = "The config file. Command line only."}
+audio.flag = {value = "DIR|PACK", path = true}
+audio.help = "transcribe audio on CPU with a local Qwen3-ASR directory or .basalt pack"
+audio.doc = {type = "path", default = "off", text = "One local [speech recognizer](../audio.md) shared by all models. Takes a Qwen3-ASR directory or a pack with audio sections."}
 vision.flag = {value = "MODE|GPU", type = "vision", action = "optional", const = "", default = "off", scope = "entry"}
 vision.help = "image input: off (default), dynamic (inside the engine: it borrows expert-cache slots on the main GPU while it reads an image, no standing VRAM), cpu (no VRAM, slow) or a GPU number, as nvidia-smi numbers them: the encoder sidecar, always on that card"
 vision.doc = {type = "`off`, `dynamic`, `cpu`, GPU number", default = "`off`", text = "Image input. A GPU number runs a sidecar on that card (a slice of its expert cache). `cpu` is slow. Needs a model with a vision projector. 32 MiB and 64 megapixels per image. [running](../running.md#vision---vision)"}

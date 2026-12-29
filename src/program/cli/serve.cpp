@@ -22,9 +22,10 @@ bool read_server_args(int argc, char** argv, ServerArgs& out) {
             out.args.insert(out.args.end(), {flag, real});
             return;
         }
-        const bool model = std::strcmp(flag, "--model") == 0;
+        const char* kind = std::strcmp(flag, "--model") == 0 ? "a .basalt model file" :
+                           std::strcmp(flag, "--audio") == 0 ? "an audio directory or pack" : "a basalt_config.json";
         out.problems.push_back("the path '" + path + "' (" + flag + ") cannot be made absolute: give the path of " +
-                               (model ? "a .basalt model file" : "a basalt_config.json"));
+                               kind);
     };
     for (int i = 2; i < argc; ++i) {
         const std::string a = argv[i];
@@ -34,16 +35,18 @@ bool read_server_args(int argc, char** argv, ServerArgs& out) {
             const size_t n = std::strlen(flag);
             return a.size() > n && a.compare(0, n, flag) == 0 && a[n] == '=' ? a.c_str() + n + 1 : nullptr;
         };
-        const bool takes_value = a == "--python" || a == "--model" || a == "--config";
+        const bool takes_value = a == "--python" || a == "--model" || a == "--config" || a == "--audio";
         if (takes_value && i + 1 >= argc) {
             basalt::log::error(tag.c_str(), "%s needs a value", a.c_str());
             return false;
         }
         if (const char* v = joined("--model")) { path_arg("--model", v); have_model = true; }
         else if (const char* v = joined("--config")) path_arg("--config", v);
+        else if (const char* v = joined("--audio")) path_arg("--audio", v);
         else if (a == "--python") out.python = value();
         else if (a == "--model") { path_arg("--model", value()); have_model = true; }
         else if (a == "--config") path_arg("--config", value());
+        else if (a == "--audio") path_arg("--audio", value());
         // only the first argument can be MODEL.basalt; a later bare word is the value of the option before it
         else if (i == 2 && !have_model && !a.empty() && a[0] != '-') { path_arg("--model", a); have_model = true; }
         else out.args.push_back(a);

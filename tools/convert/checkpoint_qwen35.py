@@ -910,6 +910,7 @@ def build(a, Job, fingerprint, die, plan_cls=Plan) -> None:
                     "bf16_projections": "Q8_0 (ggml reference rounding)",
                     "transforms": {k: METHODS[k] for k in used}},
             }
+            job.audio(a)
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
         ok = True

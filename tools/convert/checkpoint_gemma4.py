@@ -932,6 +932,7 @@ def build(a, Job, fingerprint, die) -> None:
                             + " as F8_E4M3 rows with an FP32 scale per row, amax / 448",
                     "router": "proj x scale / sqrt(hidden) in float64, rounded once to FP32"},
             }
+            job.audio(a)
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
         ok = True

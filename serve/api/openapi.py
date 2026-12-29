@@ -51,9 +51,15 @@ def _schemas() -> dict:
                                                                        "reasoning_wrap_up": _WRAP_UP}}}},
         "TextPart": text_part,
         "ImagePart": image_part,
+        "InputAudio": {"type": "object", "required": ["data", "format"], "additionalProperties": False,
+                       "properties": {"data": {"type": "string", "contentEncoding": "base64"},
+                                      "format": {"enum": ["wav", "mp3"]}}},
+        "AudioPart": {"type": "object", "required": ["type", "input_audio"],
+                      "description": "User audio is transcribed in place with --audio. Up to four clips, 25 MiB total.",
+                      "properties": {"type": {"const": "input_audio"}, "input_audio": _ref("InputAudio")}},
         # anyOf, not oneOf: a text part matches the text variant and the permissive object alike, and oneOf would
         # refuse it for matching twice
-        "ContentPart": {"anyOf": [text_part, image_part, {"type": "object", "properties": {
+        "ContentPart": {"anyOf": [text_part, image_part, _ref("AudioPart"), {"type": "object", "properties": {
             "type": {"type": "string"},
             "video_url": {"oneOf": [{"type": "string"},
                                     {"type": "object", "properties": {"url": {"type": "string"}}}]},
@@ -192,6 +198,12 @@ def _schemas() -> dict:
             "usage": _ref("Usage"), "store": {"type": "boolean"}}},
         "MessagesBlock": {"oneOf": [
             {"type": "object", "properties": {"type": {"const": "text"}, "text": {"type": "string"}}},
+            _ref("AudioPart"),
+            {"type": "object", "required": ["type", "source"], "properties": {
+                "type": {"const": "audio"}, "source": {"type": "object", "additionalProperties": False,
+                    "required": ["type", "media_type", "data"], "properties": {
+                        "type": {"const": "base64"}, "data": {"type": "string", "contentEncoding": "base64"},
+                        "media_type": {"enum": ["audio/wav", "audio/x-wav", "audio/wave", "audio/mpeg", "audio/mp3"]}}}}},
             {"type": "object", "properties": {"type": {"const": "thinking"}, "thinking": {"type": "string"},
                                               "signature": {"type": "string"}}},
             {"type": "object", "properties": {"type": {"const": "tool_use"}, "id": {"type": "string"},
@@ -318,6 +330,26 @@ def _paths() -> dict:
                 "encoding": {"request": {"contentType": "application/json"}}}
         return {"post": out}
 
+    def transcriptions():
+        fields = {"model": {"type": "string", "description": "qwen3-asr or a served chat model name"},
+                  "language": {"type": "string", "description": "Optional language code or name"},
+                  "response_format": {"enum": ["json", "text"], "default": "json"}}
+        content = {}
+        for media, key, schema in (("multipart/form-data", "file", {"type": "string", "format": "binary"}),
+                                   ("application/json", "input_audio", _ref("InputAudio"))):
+            content[media] = {"schema": {"type": "object", "required": ["model", key], "additionalProperties": False,
+                                         "properties": {**fields, key: schema}}}
+        success = {"description": "the transcript", "content": {
+            "application/json": {"schema": {"type": "object", "required": ["text"],
+                                              "properties": {"text": {"type": "string"}}}},
+            "text/plain": {"schema": {"type": "string"}}}}
+        return {"post": {"tags": ["Audio"], "operationId": "createTranscription",
+                         "summary": "Transcribe speech with the local --audio model",
+                         "description": "Upload a WAV, MP3, FLAC or Ogg/Vorbis file up to 25 MiB, or inline WAV/MP3.",
+                         "requestBody": {"required": True, "content": content},
+                         "responses": {"200": success, **{str(code): _err() for code in
+                                                          (400, 401, 403, 404, 413, 415, 429, 501, 503, 504)}}}}
+
     errors = {str(code): {"description": "Spotlight error", "content": {"application/json": {"schema": {
         "type": "object", "properties": {"error": {"type": "string"}, "message": {"type": "string"}}}}}}
         for code in (400, 401, 403, 404, 413, 415, 429, 499, 500, 503, 504)}
@@ -331,6 +363,7 @@ def _paths() -> dict:
         "/decision": decision("decision"),
         "/v1/decision": decision("v1Decision"),
         "/v1/systemone": decision("systemOne", systemone=True),
+        "/v1/audio/transcriptions": transcriptions(),
         "/v1/chat/completions": {"post": post(
             "Chat", "createChatCompletion", "one answer, streamed or not", "ChatRequest",
             {"responses": {"200": {"description": "the completion, or `text/event-stream` chunks under `stream`",

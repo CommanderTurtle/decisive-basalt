@@ -605,6 +605,7 @@ def build(a, Job, source_record) -> None:
             }
             if sizes["engram"] != engram_bytes:
                 raise S.ConvertError(f"engram: {sizes['engram']} bytes written, {engram_bytes} planned")
+            job.audio(a)
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
             w.close()
             ok = True

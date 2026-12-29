@@ -180,11 +180,17 @@ class ReleaseTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_ck(self, out, ck=None, stream=False):
+    def run_ck(self, out, ck=None, stream=False, audio=None):
         a = dict(checkpoint=str(ck or self.ck), out=str(self.t / out), stream_shards=stream, workers=2, name="Tiny-DS",
-                 force=False)
+                 force=False, audio=audio)
         D.build(type("A", (), a)(), convert.Job, convert.source_record)
         return ModelFile(str(self.t / out))
+
+    def test_external_audio(self):
+        from test_pack_audio import write_model
+        model = self.run_ck("ds.basalt", audio=write_model(self.t / "speech"))
+        self.assertEqual(model.read("audio/decoder.int8.onnx.data"), b"decoder.int8.onnx.data")
+        self.assertTrue(model.verify("audio/tokenizer/merges.txt"))
 
     def f32(self, name):
         return (self.src[name].astype(np.uint32) << 16).view(np.float32)

@@ -42,7 +42,7 @@ from serve.engine import lifeline  # noqa: E402
 from serve.engine import suspend  # noqa: E402
 from serve.engine.errors import EngineStartError  # noqa: E402
 from serve.engine.image_source import image_sources_of  # noqa: E402
-from serve.engine.flags import flag_int, flag_value  # noqa: E402
+from serve.engine.flags import debug_gap_words, debug_trace_words, flag_int, flag_value  # noqa: E402
 from serve.engine.mock import MockEngine  # noqa: E402
 from serve.engine.process import ProcessEngine  # noqa: E402
 from serve.engine.vision import (EngineVision, Vision, check_gpu, child_env, engine_args, flag_refused, gpu_card_name,  # noqa: E402
@@ -413,22 +413,6 @@ def engine_echo(engine):
     return echo_engine_line
 
 
-def debug_gap_words(debug: bool, known, margs: list[str]) -> list[str]:
-    """The engine words --debug adds to turn the engine's decode-gap warnings on: none when the engine does not know
-    the flag or the model's own args already carry one."""
-    if not debug or known is None or "--gap-warnings" not in known:
-        return []
-    return [] if any(w == "--gap-warnings" or w.startswith("--gap-warnings=") for w in margs) else ["--gap-warnings"]
-
-
-def debug_trace_words(debug: bool, known, margs: list[str]) -> list[str]:
-    """The engine words --debug adds to turn the engine's flight recorder on: none when the engine does not know
-    the flag or the model's own args already carry one."""
-    if not debug or known is None or "--trace-ring" not in known:
-        return []
-    return [] if any(w == "--trace-ring" or w.startswith("--trace-ring=") for w in margs) else ["--trace-ring"]
-
-
 def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
     """The Service of one checked model, unloaded. With several models a numbered vision sidecar waits for its model's
     turn too."""
@@ -712,6 +696,13 @@ def main() -> int:
     except ValueError as e:
         fail(str(e))
     shared = Shared(logs)
+    shared.audio = None
+    if a.audio:
+        from serve.engine.audio import Audio
+        try:
+            shared.audio = Audio(Path(a.audio))
+        except (OSError, ValueError) as e:
+            fail(f"--audio: {e}")
     shared.image_sources = image_sources
     shared.settings_view = settings_view(a.config, sys.argv[1:])
     shared.build = engine_build_of(engine_bin) if engine_bin else None   # the console shows it before any model loads
@@ -978,7 +969,7 @@ def main() -> int:
         if not rc:
             print("[server] stopping (Ctrl+C again to force)", flush=True)
         services = list(router.services)
-        closers = [router.stop, httpd.shutdown]
+        closers = [router.stop, httpd.shutdown, shared.audio.close if shared.audio else None]
         for s in router.engines:
             closers += [getattr(s.engine, "close", None), s.vision.close if s.vision else None]
         for close in filter(None, closers):

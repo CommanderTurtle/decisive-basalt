@@ -149,7 +149,7 @@ def build(a, Job, source_record) -> None:
     try:
         print(f"writing sections ({workers} workers, NVFP4 experts {total_bytes / (1 << 30):.3f} GiB):", flush=True)
         for name in base.names():
-            if name in ("experts", "experts.layout", "meta"):
+            if name in ("experts", "experts.layout", "meta") or name.startswith("audio/"):
                 continue
             job.file(name, str(src), *base.section(name))
 
@@ -177,6 +177,7 @@ def build(a, Job, source_record) -> None:
         # BASE's records say where the copied sections came from; the routed experts came from the checkpoint, so its
         # shards are recorded beside them (convert.py's own --checkpoint path appends its records the same way).
         meta["sources"] = list(base_meta.get("sources", [])) + [source_record(ck_dir / n) for n in sorted(needed_shards)]
+        job.audio(a, base)
         job.bytes("meta", json.dumps(meta, indent=2).encode() + b"\n")
         w.close()
         ok = True
