@@ -73,7 +73,8 @@ or contexts share a long prefix; check the actual batch size in `timings.largest
 | Prompt cache | Shared prefixes use existing checkpoints, including recurrent state, indexer tails and PLE history. Their count remains bounded by `prompt-cache`; `0` works by recomputing prefixes. More checkpoints improve reuse at the existing RAM cost. |
 | Conversation cache | Follows the existing RAM/disk policy; chat conversations can be parked or evicted as with other requests. Enabling Jev reserves no extra conversation pool. |
 | Sampling and grammar | Chat settings remain unchanged. Decision rows use allowed-token probabilities, independently of chat temperature, top-k, penalties, relaxed drafting and output grammar. |
-| Vision | With `vision` on, SystemOne accepts SDK `assets` or the local `images` list. `/v1/decision` contexts stay text. |
+| Vision | With `vision` on, SystemOne accepts SDK image `assets` or the local `images` list. |
+| Speech | With an embedded speech projector, reference [speech assets](../audio.md#speech-assets-for-jev-and-spotlight) in SystemOne state or decision contexts. |
 
 Native `INFO` reports the supported lanes and row capacity. The solo path reserves no GPU KV
 for branches. Additional lanes can advance independent suffixes through batch windows without changing
@@ -229,7 +230,8 @@ Oversized prompts receive HTTP 400 rather than truncation.
 Responses are JSON with `Cache-Control: no-store`. The usual API key, Host and CORS rules apply.
 Send one `Content-Encoding` at most: `identity`, `gzip`, `x-gzip`, `deflate` or `zstd` (8 MiB window limit).
 The body must fit **both before and after** decompression: 4 MiB, or 32 MiB for `/v1/systemone` with
-`TypeSafe-Danger-Zone-Images: true`. For ranking, see [Spotlight limits](spotlight.md#limits).
+`TypeSafe-Danger-Zone-Images: true`. For speech, `X-Basalt-Audio-Assets: true` allows the base64
+size of 25 MiB plus 64 KiB on either route. For ranking, see [Spotlight limits](spotlight.md#limits).
 These limits are separate from
 [image and state limits](decisions/system-one.md#limits) and the model's token context.
 

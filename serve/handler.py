@@ -27,12 +27,13 @@ from serve.security import host_allowed, host_names_for, key_matches, origin_all
 from serve.service import LOG_FIRST_LINES, LOG_MAX_LINES, Service, _debug_req
 from serve.api.structured import anthropic_format, check_format
 from serve.util.text import stop_strings
-from serve.decision import assets, spotlight
+from serve.decision import assets, speech, spotlight
 from serve.decision.admission import DecisionError
 from serve.decision.transport import BodyError, decode
 
 
 BODY_MAX = 256 << 20                        # the most a JSON request body may hold (read into memory)
+DECISION_BODY_MAX = 4 << 20
 CONTROL_BODY_MAX = 64 << 10                 # the unused body of /load and /unload
 
 
@@ -428,7 +429,12 @@ def make_handler(svc: Service):
                     self._watch_client(cancel)
                     return self._json(200, spotlight.run(svc.jev, req, cancel, lambda _: svc.jev))
                 if path in ("/decision", "/v1/decision", "/v1/systemone"):
-                    limit = assets.BODY_MAX if path == "/v1/systemone" and assets.enabled(self.headers) else 4 << 20
+                    audio_assets = self.headers.get("X-Basalt-Audio-Assets", "").strip().lower() == "true"
+                    limit = DECISION_BODY_MAX
+                    if path == "/v1/systemone" and assets.enabled(self.headers):
+                        limit = assets.BODY_MAX
+                    elif audio_assets and audio is not None:
+                        limit = audio_input.body_limit(self.headers)
                     body = decode(self._body(limit), self.headers.get_all("Content-Encoding", []), limit)
                 else:
                     body = self._body()
@@ -441,6 +447,8 @@ def make_handler(svc: Service):
                     raise ValueError("send a JSON object")
                 # ---- Jev: preserve auth, body, disconnect and error boundaries ----
                 if path in ("/decision", "/v1/decision", "/v1/systemone"):
+                    if audio_assets and not speech.has_audio(req):
+                        raise ValueError("X-Basalt-Audio-Assets requires audio assets")
                     if svc.jev is None:
                         self._json(404, {"error": {"message": "not found"}})
                         return

@@ -129,6 +129,63 @@ context on either side of the cut and discard emissions outside their own range.
 and word boundaries. This is an estimate of speech timing, separate from trained voice
 activity detection, speaker diarization or recognition of non-speech sounds.
 
+### Speech assets for Jev and Spotlight
+
+Start an audio-capable model with `--jev 1`. Speech is a local extension to the
+[System One asset pattern](https://docs.typesafe.ai/sdk/python/api/types/assets).
+A clip is transcribed once per named asset in a request and becomes ordinary **input text**.
+The host judges what was said. Use the speech API directly when you also want the transcript.
+
+```python
+import base64
+import json
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+def post(route, **body):
+    headers = {"Content-Type": "application/json"}
+    if "assets" in body:
+        headers["X-Basalt-Audio-Assets"] = "true"
+    req = Request("http://127.0.0.1:8080/v1/" + route, json.dumps(body).encode(), headers)
+    with urlopen(req) as reply:
+        return json.load(reply)["answers"]
+
+clip = {"type": "audio", "format": "wav",
+        "data_base64": base64.b64encode(Path("speech.wav").read_bytes()).decode()}
+print(post("systemone", state={"meeting": "@meeting"}, assets={"@meeting": clip},
+           questions={"release": {"type": "noul", "instructions": "Did anyone approve a release?"}}))
+```
+
+Use JSON and 1–4 named clips, 25 MiB combined before base64. The same formats and upload
+duration apply as above. Names start with `@` followed by 1–128 ASCII letters, digits,
+`_`, `-` or `.`. A reference occupies a whole string value. Use all declared references.
+Keep images and audio in separate decision requests. No files or session IDs are retained
+for reuse. Authentication, model selection, decision deadlines and token limits still apply.
+For requests over 4 MiB on the decision and System One routes, send
+`X-Basalt-Audio-Assets: true` to allow the base64 size of 25 MiB plus 64 KiB of metadata.
+Spotlight uses its usual 32 MiB request limit.
+
+| Route | Where to put `"@meeting"` |
+| --- | --- |
+| `/v1/systemone` | `state` or a nested value inside it |
+| `/v1/decision` | One or more `contexts` entries |
+| `/v1/spotlight` | `state.intent`, `state.task` or an `items` entry |
+
+To **search a long recording**, use the saved `transcript.json` instead of sending the
+audio again. With the helper above, score each span in order and recover the matching
+time range. An entire clip sent as a single item would yield just one score.
+
+```python
+spans = json.loads(Path("transcript.json").read_text(encoding="utf-8"))["segments"]
+if spans:
+    result = post("spotlight", state={"intent": "release approval"},
+                  items=[s["text"] for s in spans],
+                  questions={"hit": {"probe": "For {intent}, the relevant passage is: "}})
+    scores = result["hit"]["scores"]
+    for i in sorted(range(len(scores)), key=scores.__getitem__, reverse=True)[:3]:
+        print(spans[i]["start"], spans[i]["end"], spans[i]["text"])
+```
+
 ### Inline chat audio
 
 Use short recordings in user messages:

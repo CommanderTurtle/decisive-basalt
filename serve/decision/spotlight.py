@@ -7,6 +7,7 @@ import re
 from array import array
 from uuid import uuid4
 
+from serve.decision import speech
 from serve.decision.admission import Control, DecisionError
 from serve.decision.transport import BodyError, decode
 from serve.engine.errors import EngineError
@@ -161,9 +162,11 @@ def access(services):
     return 503, "load an engine with Spotlight support"
 
 
-def run(decisions, body, cancel, take_turn):
+def run(decisions, body, cancel, take_turn, *, check_audio=None):
     control = Control(cancel, decisions.timeout)
     with decisions.gate.admit():
+        if "assets" in body:
+            body = speech.resolve(body, "items", parse, decisions.svc, control, check_audio, BODY_MAX)
         parsed = parse(body)
         selected = take_turn(control)
         if selected is None:

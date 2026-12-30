@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-from serve.decision import schema, systemone
+from serve.decision import schema, speech, systemone
 from serve.decision.admission import Control, Gate
 from serve.decision.assets import Layout
 from serve.decision.batches import Batches
@@ -58,7 +58,15 @@ class Decisions:
         started = time.monotonic()
         control = Control(cancel, self.timeout)
         with self.gate.admit():
-            parsed = systemone.parse(body, files) if system_one else schema.parse(body, self.tree_max)
+            def parse(request):
+                return systemone.parse(request, files) if system_one else schema.parse(request, self.tree_max)
+
+            has_assets = "assets" in body
+            if has_assets and (not system_one or speech.has_audio(body)):
+                schema.require(not files, "audio assets require JSON")
+                body = speech.resolve(body, "state" if system_one else "contexts", parse,
+                                      self.svc, control, None)
+            parsed = parse(body)
             if not callable(getattr(self.svc.engine, "score", None)):
                 raise EngineError("Jev requires the native Basalt scoring engine")
             if not self.svc.loaded() or getattr(self.svc.engine, "asleep", False) is True:
@@ -89,7 +97,7 @@ class Decisions:
                     combined["results"][0]["fields"].update(result["results"][0]["fields"])
                     combined["usage"]["prompt_tokens"] += result["usage"]["prompt_tokens"]
             return systemone.format_response(combined, parsed[1], parsed[6], self.svc.model,
-                                             sdk=layout is not None or body.get("model") == "jev-latest")
+                                             sdk=has_assets or body.get("model") == "jev-latest")
 
     def evaluate(self, parsed, control, started, retain, picture, layout, remaining):
         instructions, fields, contexts, mode, threshold, cache = parsed
