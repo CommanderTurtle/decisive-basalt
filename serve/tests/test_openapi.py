@@ -23,7 +23,7 @@ TEMPLATE = ROOT / "serve/chat_template.jinja"
 # What the document names: every POST route of the server, the model list and one model, the tokenizer, the
 # server's own figures and the controls. A route added without a word in the document fails the drift check.
 COVERED = set(POST_ONLY_PATHS) | {
-    "/v1/spotlight",
+    "/v1/spotlight", "/v1/realtime",
     "/v1/models", "/v1/models/{model}", "/health", "/metrics", "/props", "/slots", "/status", "/v1/status",
     "/v1/load", "/v1/unload", "/sleep", "/wake", "/pause", "/v1/vram", "/v1/trim", "/v1/trace", "/v1/cache/clear",
     "/v1/answer_now", "/apply-template",
@@ -84,6 +84,19 @@ class Spec(unittest.TestCase):
         body = paths["/v1/systemone"]["post"]["requestBody"]["content"]
         self.assertEqual(body["application/json"]["schema"],
                          body["multipart/form-data"]["schema"]["properties"]["request"])
+
+    def test_recording_formats_do_not_widen_inline_chat_audio(self):
+        spec = openapi.spec()
+        paths = spec["paths"]
+        self.assertIn("101", paths["/v1/realtime"]["get"]["responses"])
+        route = paths["/v1/audio/transcriptions"]["post"]
+        self.assertIn("text/event-stream", route["responses"]["200"]["content"])
+        body = route["requestBody"]["content"]["application/json"]["schema"]
+        clip = {"format": "flac", "data": "AA=="}
+        Draft202012Validator(body).validate({"model": "local", "input_audio": clip,
+                                            "response_format": "verbose_json", "timestamp_granularities": ["segment"]})
+        with self.assertRaises(ValidationError):
+            Draft202012Validator(spec["components"]["schemas"]["InputAudio"]).validate(clip)
 
     def test_the_pages_render_the_spec_by_a_relative_url(self):
         for kind, marker in (("/docs", "swagger-ui-bundle"), ("/redoc", "redoc.standalone")):
