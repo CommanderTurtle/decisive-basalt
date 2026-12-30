@@ -15,6 +15,7 @@ struct Diag {
     double trace_gap_ms = 0;   ///< --trace-gap-ms MS: a decode gap of MS or more dumps the flight recorder (at most once a minute)
     bool zero_doorbell = false;   ///< --force-zero-doorbell: every window on the zero-doorbell graph (a scheduling test)
     bool main_card_bits = false;   ///< --diag-main-card-bits: a stage on another card computes the main card's bits (its cuBLAS algorithms, the SM count its kernels plan by): the bitwise A/B of a peer or a split against one card
+    bool int8_moe = false;   ///< --int8-moe on: the prompt path's row-major MXFP4 experts on the int8 tensor-core path (sm_80 and newer, experimental); off: the existing products
 };
 
 inline Diag& diagnostics() {

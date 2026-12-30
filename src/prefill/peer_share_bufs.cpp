@@ -275,6 +275,7 @@ PeerShare::Impl::~Impl() {
         cv.notify_all();
         worker.join();
     }
+    drop_events(prev_);   // the last profiled reduction's set: nothing is left to sample it
     if (main >= 0) {
         const core::OnDevice od(main);
         for (cudaStream_t s : {s_main, s_rows})

@@ -12,7 +12,9 @@
 namespace basalt::prefill::peer_share_detail {
 
 // Free device memory left untouched on the second card above peer_reserve_bytes when allocating d_acc.
-constexpr uint64_t kReduceHeadroom = 32ull << 20;
+// The peer planner already spends the second card's free memory, and the on-demand FP32 reduction accumulator then failed
+// to allocate at the old 32 MiB.
+constexpr uint64_t kReduceHeadroom = 4ull << 20;
 // Free device memory left untouched on the second card above peer_reserve_bytes when expanding optional staging
 // (covers lazy MMQ stream-k fixup pool allocations and CUDA allocator slab rounding).
 constexpr uint64_t kExtraStageHeadroom = 48ull << 20;

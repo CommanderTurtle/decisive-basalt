@@ -19,6 +19,9 @@
 
 #include "basalt/core/card_link.hpp"
 #include "basalt/kernels/elementwise.hpp"
+#include "basalt/log.hpp"
+
+#include <cstdlib>
 
 namespace basalt::prefill {
 using namespace peer_share_detail;
@@ -143,6 +146,7 @@ bool PeerShare::open(int main_device, int peer_device, const Dims& d, std::strin
         return false;
     }
     auto m = std::make_unique<Impl>();
+    m->prof_ = std::getenv("BASALT_PEER_PROF") != nullptr && std::getenv("BASALT_PEER_PROF")[0] != '0';
     m->d = d;
     m->stage_count = d.stage_bufs;
     bool ok = true;
@@ -407,6 +411,24 @@ bool PeerShare::run(const Layer& L, const float* x, int n_tokens, const std::vec
     }
     const int64_t w_count = use_reduce ? reduce->w_count : 0;
     float* const acc_dst = use_reduce ? reduce->acc_dst : nullptr;
+    const char* fprof = std::getenv("BASALT_FFN_PROF");
+    if (fprof && fprof[0] != '0') {   // the same reading as the FFN's: a present `0` is off
+        size_t fb = 0, tb = 0;
+        { core::OnDevice od(m.peer); cudaMemGetInfo(&fb, &tb); }
+        basalt::log::info(d.log_area, "PEERSHARE n=%d r=%lld all_pairs=%d reduce=%d prepared=%d groups=%zu acc_mb=%.0f free_peer_mb=%.0f stages=%d lexp=%d lrows=%lld bufs=%d",
+            n_tokens, (long long) r, (int) all_pairs, (int) use_reduce, prepared, groups.size(),
+            acc_bytes / 1048576.0, fb / 1048576.0, d.stage_bufs, d.launch_experts, (long long) d.launch_rows, d.bufs);
+    }
+    Impl::PrevEv cur{};
+    if (m.prof_ && use_reduce) {
+        cudaEvent_t* all[8] = {&cur.q0, &cur.q1, &cur.h0, &cur.h1, &cur.i0, &cur.i1, &cur.c1, &cur.d0};
+        for (int i = 0; i < 8 && m.prof_; ++i) {
+            const core::OnDevice od(i < 4 ? m.main : m.peer);
+            if (cudaEventCreate(all[i]) != cudaSuccess) { (void) cudaGetLastError(); m.prof_ = false; }
+        }
+        if (!m.prof_) m.drop_events(cur);   // a half-built set is no one else's to free
+        cur.n = n_tokens;
+    }
     if (r > 0) {   // the layer's activations to the peer directly (P2P) or via mapped host memory
         const core::OnDevice od(m.main);
         cudaError_t me = cudaSuccess;
@@ -419,6 +441,7 @@ bool PeerShare::run(const Layer& L, const float* x, int n_tokens, const std::vec
         take(cudaStreamWaitEvent(m.s_main, ready_ev, 0));
         take(cudaStreamWaitEvent(m.s_rows, ready_ev, 0));
         take(cudaStreamWaitEvent(m.s_main, m.ev_xin, 0));
+        if (m.prof_ && use_reduce) { (void) cudaEventRecord(cur.q0, m.s_main); (void) cudaGetLastError(); }
         if (use_reduce) {
             if (m.p2p_m2p)
                 take(cudaMemcpyPeerAsync(m.w_dev, m.peer, reduce->w_main, m.main, (size_t) w_count * 4, m.s_main));
@@ -438,6 +461,7 @@ bool PeerShare::run(const Layer& L, const float* x, int n_tokens, const std::vec
                                    (size_t) nr * bb, kb, act_kind, m.s_main));
         }
         take(cudaEventRecord(m.ev_xq, m.s_main));
+        if (m.prof_ && use_reduce) { (void) cudaEventRecord(cur.q1, m.s_main); (void) cudaGetLastError(); }
         const cudaError_t q = cudaStreamQuery(m.s_main);
         if (q != cudaSuccess && q != cudaErrorNotReady) take(q);
         if (me != cudaSuccess) {
@@ -460,7 +484,7 @@ bool PeerShare::run(const Layer& L, const float* x, int n_tokens, const std::vec
     }
     Impl* w = &m;
     m.post([w, L, n_tokens, act_copy, acc_bytes, use_reduce, nonreduce_bufs, w_count, acc_dst, dst, r, nb, tok, pair, bounds, prepared,
-            groups = std::move(groups), sbs = std::move(sbs), blobs = std::move(blobs)] {
+            cur, prof = m.prof_, groups = std::move(groups), sbs = std::move(sbs), blobs = std::move(blobs)] {
         Impl& m = *w;
         const Dims& d = m.d;
         const cudaStream_t mr = m.s_rows, ps = m.s_prod, so = m.s_out;
@@ -474,12 +498,14 @@ bool PeerShare::run(const Layer& L, const float* x, int n_tokens, const std::vec
                 m.note_err(cudaMemsetAsync(m.d_acc, 0, acc_bytes, ps));
                 m.note_err(cudaStreamWaitEvent(ps, m.ev_out[0], 0));
             }
+            if (prof && use_reduce) { (void) cudaEventRecord(cur.i0, ps); (void) cudaGetLastError(); }
             m.note_err(cudaStreamWaitEvent(ps, m.ev_xq, 0));
             if (!m.p2p_m2p) {
                 if (use_reduce) m.note_err(cudaMemcpyAsync(m.w_dev, m.hw, (size_t) w_count * 4, cudaMemcpyHostToDevice, ps));
                 if (act_copy > 0) m.note_err(cudaMemcpyAsync(m.d_act, m.hxq, act_copy, cudaMemcpyHostToDevice, ps));
                 m.note_err(cudaEventRecord(m.ev_xin, ps));
             }
+            if (prof && use_reduce) { (void) cudaEventRecord(cur.i1, ps); (void) cudaGetLastError(); }
             m.flush_stream(ps);
         }
         for (size_t gi = 0; gi < groups.size(); ++gi) {
@@ -550,7 +576,9 @@ bool PeerShare::run(const Layer& L, const float* x, int n_tokens, const std::vec
         if (use_reduce) {
             const core::OnDevice op(m.peer);
             m.note_err(cudaEventRecord(m.ev_done[0], ps));
+            if (prof) { (void) cudaEventRecord(cur.c1, ps); (void) cudaGetLastError(); }
             m.flush_stream(ps);
+            { const core::OnDevice om(m.main); if (prof) { (void) cudaEventRecord(cur.h0, m.s_rows); (void) cudaGetLastError(); } }
             m.note_err(cudaStreamWaitEvent(so, m.ev_done[0], 0));
             // Keep D2H -> copy_from_mapped chunks small (~1024 rows) so return pipelining starts early even when
             // launch_rows is wide.
@@ -573,6 +601,7 @@ bool PeerShare::run(const Layer& L, const float* x, int n_tokens, const std::vec
                 m.flush_stream(mr);
             }
             m.note_err(cudaEventRecord(m.ev_acc_out, so));
+            if (prof) { (void) cudaEventRecord(cur.d0, so); (void) cudaGetLastError(); }
             m.flush_stream(so);
             m.note_err(cudaGetLastError());
         } else {
@@ -580,9 +609,18 @@ bool PeerShare::run(const Layer& L, const float* x, int n_tokens, const std::vec
             m.note_err(cudaGetLastError());
         }
         const core::OnDevice od(m.main);
+        if (prof && use_reduce) { (void) cudaEventRecord(cur.h1, mr); (void) cudaGetLastError(); }
         m.note_err(cudaEventRecord(m.ev_end, mr));
         m.flush_stream(mr);
         m.note_err(cudaGetLastError());
+        if (prof) {
+            m.prof_sample();
+            if (use_reduce) {
+                m.drop_events(m.prev_);   // a set the sample above left unread is still ours: cur replaces it
+                m.prev_ = cur;
+                m.prev_valid_ = true;
+            }
+        }
     });
     return true;
 }

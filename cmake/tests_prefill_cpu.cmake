@@ -38,6 +38,13 @@ if(BUILD_TESTING)
     set_property(SOURCE tests/prefill/peer_share_parity.cu APPEND PROPERTY COMPILE_OPTIONS
                  ${BASALT_PEER_ARCH_FLAGS})
   endif()
+  # the int8 v2 MXFP4 products against a CPU reference and the production mxfp4_run; `b` times them (exit 77
+  # without an sm_80 or newer card); see tests/prefill/moe_mxfp4_i8_v2.md
+  add_executable(moe_mxfp4_i8_v2_test tests/prefill/moe_mxfp4_i8_v2.cu)
+  target_include_directories(moe_mxfp4_i8_v2_test PRIVATE src/prefill)
+  target_link_libraries(moe_mxfp4_i8_v2_test PRIVATE mmq ${_gpu_runtime_target})
+  basalt_gpu_test(NAME moe_mxfp4_i8_v2_test COMMAND moe_mxfp4_i8_v2_test)
+  set_tests_properties(moe_mxfp4_i8_v2_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
   if(BASALT_MODEL_QWEN4EXP)
   add_executable(prefill_pinned_copy_test tests/models/qwen4exp/prefill/prefill_pinned_copy_test.cpp)
   target_include_directories(prefill_pinned_copy_test PRIVATE src)

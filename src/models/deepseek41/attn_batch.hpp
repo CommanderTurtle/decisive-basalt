@@ -26,7 +26,7 @@ struct AttnCaches {
     const int* adapter = nullptr;                ///< the conversation's adapter (LayerOps::set_adapter)
 };
 
-constexpr int kAttnBatchRows = 1024;   ///< tokens per dense sub-chunk
+constexpr int kAttnBatchRows = 2048;   ///< tokens per dense sub-chunk
 
 class AttnBatch {
 public:

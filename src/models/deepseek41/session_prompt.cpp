@@ -324,10 +324,13 @@ bool Session::make_prefill_fit(int tokens, std::string& err) {
         if (const core::ExpertTier* tier = op_[(size_t) c]->expert_tier(te)) floor_b = std::max(floor_b, tier->free_floor());
     const bool beside = short_prompt_;
     const uint64_t margin = std::max(beside ? prefillp::kShortMargin : prefillp::kMargin, floor_b);
-    // a short read keeps its reusable 1024-token workspace when the tiers leave room for it; when they do not,
-    // plan for its own size: the chunk this prompt needs may be smaller and still fit beside them, so the run
-    // reads it without lending the VRAM expert tier
-    int plan_t = beside ? prefillp::kShortChunk : tokens;   // the token count the standing plan was made for
+    // A short read keeps its reusable short-chunk workspace, and a read LONGER than one short chunk is
+    // still planned as ONE chunk when the room beside the tier holds its workspaces: the tail of a few
+    // hundred tokens must not open a second chunk and pay the per-layer host round-trips all over again
+    // (measured here: a second chunk costs what the first one costs, ~0.7 s of pure overhead). Asking is
+    // safe - plan_chunk() answers with a smaller chunk when the memory says no - and a read shorter than
+    // the short chunk keeps asking for exactly kShortChunk, so its workspaces stay warm between reads.
+    int plan_t = beside ? std::max(prefillp::kShortChunk, tokens) : tokens;   // the token count the standing plan was made for
     prefillp::Fit fit = prefillp::plan_chunk(d, free_b, margin, plan_t);
     // If the budget changed, let the caller retry without the retained slots before narrowing a chunk.
     const auto* direct = !beside && !split_ ? ops_->expert_tier(te) : nullptr;
@@ -337,6 +340,12 @@ bool Session::make_prefill_fit(int tokens, std::string& err) {
         plan_t = tokens;
         fit = prefillp::plan_chunk(d, free_b, margin, plan_t);
     }
+    basalt::log::info("basalt deepseek41", "FIT tokens=%d free=%.2fGiB margin=%.2fGiB floor=%.2fGiB chunk8192=%.2fGiB chunk16384=%.2fGiB ahead=%.2fGiB n_embd=%lld n_used=%lld n_ff=%lld blob=%llu attn_fixed=%llu attn_tok=%llu engram_cols=%lld engram_row=%llu fit=%d",
+        tokens, free_b/1073741824.0, margin/1073741824.0, floor_b/1073741824.0,
+        prefillp::chunk_bytes(d,8192,tokens)/1073741824.0, prefillp::chunk_bytes(d,16384,tokens)/1073741824.0,
+        prefillp::ahead_bytes(d)/1073741824.0, (long long)d.n_embd, (long long)d.n_used, (long long)d.n_ff_exp,
+        (unsigned long long)d.expert_blob_bytes, (unsigned long long)d.attn_fixed_bytes, (unsigned long long)d.attn_token_bytes,
+        (long long)d.engram_cols, (unsigned long long)d.engram_row_bytes, fit.chunk);
     if (!fit.chunk) {
         err = "deepseek41: " + fit.error;
         return false;

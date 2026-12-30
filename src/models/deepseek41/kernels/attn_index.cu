@@ -73,6 +73,7 @@ void rope_freq_table(const RopeParams& p, float* out) {
 #include "attn_index_score.cuh"
 #include "attn_index_topk.cuh"
 #include "attn_index_batch.cuh"
+#include "attn_index_tc.cuh"   // after the batch part: its dispatcher wants device_sms()
 
 namespace basalt::models::deepseek41 {
 
@@ -199,6 +200,15 @@ struct IdxWs {
 // Both decode and prefill consume the row format written by put_idx.
 void score_rows(const IndexerArgs& a, const IdxWs& w, const int32_t* pos, int n_tokens, int n_blk,
                 float w_scale, cudaStream_t s) {
+#if BASALT_CUDA_CC >= 80 && BASALT_CUDA_CC < 100
+    // The Ampere tensor-core scorer takes the Fp16 key rows (and the Fp8 ones when BASALT_IDX_TC_F8 asks for them).
+    // BASALT_IDX_SCALAR=1 forces the scalar loop, as do row counts under one mma tile and a launch the driver
+    // refuses; the scalar loop below stays the fallback of record and is what it runs when this returns false.
+    if (idx_mma_wanted(a) && run_score_mma(a, w.iq, w.iw, pos, n_tokens, n_blk, w_scale,
+                                           a.mode == IndexMode::Level2 ? w.blk_ok : nullptr, w.scores, s)) {
+        return;
+    }
+#endif
     const dim3 grid(std::min((a.n_comp + 127) / 128, kScoreBlocks), n_tokens);
     auto kernel = idx_score_kernel<CacheFormat::Fp16>;
 #if BASALT_CUDA_CC < 100

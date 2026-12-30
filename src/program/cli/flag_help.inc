@@ -250,6 +250,8 @@
 "  --draft-log FILE     one line per decode window for draft-policy study\n"
 "  --reproducible       decisions use fixed costs instead of measured times, so greedy requests replayed\n"
 "                       one at a time repeat their text and expert placement (benchmarks)\n"
+"  --int8-moe on|off    prompt-path MoE: row-major MXFP4 experts on the int8 tensor-core path\n"
+"                       (`sm_80` and newer, experimental).  Default off: the existing products\n"
 "  --force-zero-doorbell  TEST: every decode window on the zero-doorbell graph; the routed\n"
 "                       experts not in VRAM drop out, so the output is wrong (serve path)\n"
 "  --ppl-base FILE      llama.cpp KL-divergence base for ppl= requests (wikitext KLD gate)\n"

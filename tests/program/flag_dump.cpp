@@ -135,6 +135,7 @@ void dump_globals() {
     put("diag.gap_warnings", d.gap_warnings); put("diag.gap_warnings_bar_ms", d.gap_warnings_bar_ms); put("diag.gap_warnings_all", d.gap_warnings_all);
     put("diag.trace_ring_s", d.trace_ring_s); put("diag.trace_dir", n.trace_dir); put("diag.trace_gap_ms", d.trace_gap_ms);
     put("diag.draft_log", n.draft_log); put("diag.zero_doorbell", d.zero_doorbell); put("diag.main_card_bits", d.main_card_bits);
+    put("diag.int8_moe", d.int8_moe);
     put("diag.exp", n.exp); put("diag.exp_case", n.exp_case);
 #if BASALT_MODEL_INKLING2
     put("inkling2.draft_vocab", basalt::models::inkling2::dflash2_vocab_file());

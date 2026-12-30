@@ -67,6 +67,13 @@ public:
     /// [T][k] device). The router selects the experts. An early weight copy is usable only for its matching expert.
     virtual bool routed(int layer, int n_tokens, const float* x, const int32_t* ids, const float* weights, float* out,
                         void* stream, std::string& err) = 0;
+    /// Plans this layer's share before shared() runs: the second card's experts and the CPU's rows start beside the
+    /// shared expert, so routed() for the same layer reuses the routing and share. The default does nothing.
+    virtual bool plan_routed(int layer, int n_tokens, const int32_t* ids, const float* x, const float* weights,
+                             void* stream, std::string& err) {
+        (void) layer; (void) n_tokens; (void) ids; (void) x; (void) weights; (void) stream; (void) err;
+        return true;
+    }
     /// The layers with routed experts in the chunk about to start, 0.. in order: the tokens each one takes. With a layer
     /// split, the card's own layers, in its order (the first is the model's layer tier_lo(card)).
     virtual void chunk_layers(const std::vector<int>& tokens) = 0;

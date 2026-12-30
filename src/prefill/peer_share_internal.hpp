@@ -7,6 +7,7 @@
 #include "basalt/core/on_device.hpp"
 #include "basalt/prefill/moe_mmq.hpp"
 
+#include "basalt/log.hpp"
 #include <cuda_runtime.h>
 
 #include <algorithm>
@@ -126,6 +127,48 @@ struct PeerShare::Impl {
     std::vector<const uint8_t*> prepared_blobs;
     std::vector<uint32_t> tok_stamp;
     uint32_t tok_gen = 0;
+
+    // BASALT_PEER_PROF=1: per-layer peer phases, sampled one layer late so the worker never waits.
+    bool prof_ = false;
+    struct PrevEv {
+        cudaEvent_t q0 = nullptr, q1 = nullptr;   // main: quantize span
+        cudaEvent_t i0 = nullptr, i1 = nullptr;   // peer: input H2D span
+        cudaEvent_t c1 = nullptr;                 // peer: compute end
+        cudaEvent_t d0 = nullptr;                 // peer: d_acc D2H end
+        cudaEvent_t h0 = nullptr, h1 = nullptr;   // main: acc H2D span
+        int n = 0;
+    };
+    PrevEv prev_{};
+    bool prev_valid_ = false;
+    void prof_sample() {
+        if (!prev_valid_ || cudaEventQuery(prev_.h1) != cudaSuccess) return;
+        float q = 0, i = 0, c = 0, e = 0, h = 0;
+        if (cudaEventElapsedTime(&q, prev_.q0, prev_.q1) != cudaSuccess ||
+            cudaEventElapsedTime(&i, prev_.i0, prev_.i1) != cudaSuccess ||
+            cudaEventElapsedTime(&c, prev_.i1, prev_.c1) != cudaSuccess ||
+            cudaEventElapsedTime(&e, prev_.c1, prev_.d0) != cudaSuccess ||
+            cudaEventElapsedTime(&h, prev_.h0, prev_.h1) != cudaSuccess) { (void) cudaGetLastError(); }
+        else
+            basalt::log::info(d.log_area, "PEERPROF n=%d quant=%.1f in=%.1f compute=%.1f d2h=%.1f h2d=%.1f",
+                              prev_.n, q, i, c, e, h);
+        drop_events(prev_);
+    }
+    // A profiled set belongs to prev_ until the layer after it reads it.  The last layer's set has no next layer, a
+    // set whose end was not ready when the next layer came is passed over, and a set that failed halfway was never
+    // handed to anyone: those are freed here, each event on the card that made it.
+    void drop_events(PrevEv& ev) {
+        if (main >= 0) {
+            const core::OnDevice od(main);
+            for (cudaEvent_t* p : {&ev.q0, &ev.q1, &ev.h0, &ev.h1})
+                if (*p) { (void) cudaEventDestroy(*p); *p = nullptr; }
+        }
+        if (peer >= 0) {
+            const core::OnDevice od(peer);
+            for (cudaEvent_t* p : {&ev.i0, &ev.i1, &ev.c1, &ev.d0})
+                if (*p) { (void) cudaEventDestroy(*p); *p = nullptr; }
+        }
+        prev_valid_ = false;
+    }
 
     // The second card's calls are issued by a thread of its own: when its queues are full a call waits, and the main card's
     // thread must not.
