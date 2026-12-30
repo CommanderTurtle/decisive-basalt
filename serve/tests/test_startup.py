@@ -394,7 +394,7 @@ class BackgroundChecks(unittest.TestCase):
     def test_jev_lanes_reach_single_and_pool_plans(self):
         for mode, planner in ((None, "model_plan"), ("pool", "pool_plans")):
             for lanes in (0, 8):
-                with self.subTest(mode=mode, lanes=lanes), mock.patch.object(server, planner) as plan:
+                with self.subTest(mode=mode, lanes=lanes), mock.patch("serve.start_models." + planner) as plan:
                     server.plan_of(self.a(gpu_mode=mode, jev=lanes), ["--batch", "1"], ["--spec", "0"])
                     expected = ["--batch", "1", "--spec", "0"] + (["--jev", "8"] if lanes else [])
                     self.assertEqual(plan.call_args.args[3], expected)
@@ -457,7 +457,7 @@ class EngineLogTail(unittest.TestCase):
             "min_free_vram_mib": 0, "reasoning_budget_tokens": 0, "reasoning_wrap_up": "",
             "answer_room": False, "reasoning_effort": None, "terse": False, "thinking_loop_tokens": 0,
             "thinking_cycle_tokens": 0, "thinking_max_codeblocks": 0, "force_call_on_reopen": False,
-            "max_running": 0, "script": ["hi"], "tokenizer": d})
+            "max_running": 0, "script": ["hi"], "tokenizer": d, "jev": 0})
 
     def test_shared_log_is_followed_once_and_any_ready_engine_echoes(self):
         threads = []
