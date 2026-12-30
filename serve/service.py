@@ -710,6 +710,9 @@ class Service:
     def encode_prompt(self, messages, tools, kwargs) -> list[int]:
         """The rendered, tokenized prompt (see render_text)."""
         prompt, plain = self.render_text(messages, tools, kwargs)
+        if spans := getattr(self.request_ctx, "audio", None):
+            from serve.audio_input import encode_projected
+            return encode_projected(self.tok, prompt, plain, spans)
         if not plain:
             return self.tok.encode(prompt, parse_special=True)
         return self.tok.encode(prompt, parse_special=True, plain=plain)
@@ -793,7 +796,8 @@ class Service:
         return prompt, kwargs.get("enable_thinking", True) is not False, max_new
 
     def _prepare(self, messages, tools, kwargs, max_new, force):
-        if getattr(self.engine, "takes_text", False) and not images_of(messages) and not getattr(self.engine, "batch", 0):
+        if (getattr(self.engine, "takes_text", False) and not images_of(messages)
+                and not getattr(self.engine, "batch", 0) and not getattr(self.request_ctx, "audio", None)):
             return self._prepare_text(messages, tools, kwargs, max_new, force)
         ids = self.encode_prompt(messages, tools, kwargs)
         if force and kwargs.get("enable_thinking", True) is False:
@@ -802,6 +806,9 @@ class Service:
         counts = self.vision_encode(images)
         if counts:
             ids = self.expand_image_pads(ids, counts)
+        if getattr(self.request_ctx, "audio", None):
+            from serve.engine.audio import attach_rows
+            attach_rows(ids, self.embeddings)
         ctx = self.engine.max_context
         if ctx <= 0:
             if getattr(self.engine, "starting", False):   # starting, not an oversized prompt

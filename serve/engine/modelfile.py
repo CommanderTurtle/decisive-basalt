@@ -112,6 +112,8 @@ def model_config(path: str, engine_bin: str, vision: bool | str = False,
     cfg = {"engine_bin": os.path.abspath(engine_bin), "args": args, "model_name": meta.get("name") or "basalt",
            "sampling": dict(meta.get("sampling") or {}), "log": str(cdir / "engine.log"),
            "tokenizer": str(extract_tokenizer(mf))}
+    if "audio/mmproj" in mf.sections:
+        cfg["audio"] = path
     v = vision_config(mf, engine_bin, sidecar=vision != "dynamic") if vision else None
     if v:
         v["mode"] = vision

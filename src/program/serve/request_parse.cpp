@@ -141,7 +141,8 @@ Flow Request::parse() {
 
     if (geni && endp != nullptr) {
         while (*endp == ' ') ++endp;
-        char* gap = std::strchr(endp, ' ');
+        // The final operand is the comma-separated ID list. A scratch path can contain spaces.
+        char* gap = std::strrchr(endp, ' ');
         if (gap != nullptr) { emb_path.assign(endp, (size_t) (gap - endp)); endp = gap; }
     }
 
@@ -225,7 +226,6 @@ Flow Request::parse() {
 
     grammar_resamples = 0;
     runtime_.req_imgs.clear();
-    if (geni && !runtime_.o.vision) { std::printf("ERR this engine was started without --vision\n"); return Flow::next; }
 
     return Flow::proceed;
 }

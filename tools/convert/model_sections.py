@@ -113,6 +113,14 @@ class SourceModel:
         self.files = [GGUFFile(p) for p in self.paths]
         self.sizes = [p.stat().st_size for p in self.paths]
         check_split(self.files)
+        self.audio = None
+        if any(any(k.startswith("basalt_audio.") for k in g.metadata)
+               or any(t.name.startswith("basalt_audio.") for t in g.tensors) for g in self.files):
+            from audio_gguf import split_audio
+            try:
+                self.audio = split_audio(self.files)
+            except ValueError as e:
+                raise ConvertError(str(e)) from e
         self._maps: dict[pathlib.Path, np.ndarray] = {}
         self.where: dict[str, tuple] = {}
         for p, g, size in zip(self.paths, self.files, self.sizes):

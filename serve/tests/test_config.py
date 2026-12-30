@@ -66,12 +66,6 @@ def engine_parser_flags() -> dict:
 
 
 class ConfigFile(unittest.TestCase):
-    def test_audio_is_opt_in_and_relative_to_config(self):
-        self.assertIsNone(build_parser().parse_args([]).audio)
-        p = conf({"server": {"audio": "speech/asr.basalt"}})
-        argv, _ = load_config_file(p, build_parser())
-        self.assertEqual(argv, ["--audio", str(Path(p).resolve().parent / "speech" / "asr.basalt")])
-
     def test_server_and_engine_sections(self):
         ap = build_parser()
         argv, engine = load_config_file(conf({"server": {"port": 9000, "vision": 2, "lazy": False,
@@ -363,7 +357,7 @@ class EveryOption(unittest.TestCase):
             return 0.5 if SAMPLING_KEYS[act.dest][0] is float else 7
         # a path the config file resolves against its own directory: absolute in this platform's own form, so the
         # resolution leaves it as it is
-        return str(Path(TMP.name) / "x") if act.dest in ("model", "tokenizer", "audio") else "x"
+        return str(Path(TMP.name) / "x") if act.dest in ("model", "tokenizer") else "x"
 
     def test_every_server_option_by_both_paths(self):
         ap = build_parser()

@@ -49,6 +49,8 @@ class Checkpoint:
             raise S.ConvertError(f"{self.dir}: no model-NNNNN-of-NNNNN.safetensors shards")
         self.t, self.order = {}, []
         for p in self.files:
+            if p.name == "basalt-audio.safetensors":
+                continue  # validated and streamed separately by pack_audio
             head, base = S.read_safetensors_header(p)
             items = sorted(((k, v) for k, v in head.items() if k != "__metadata__"),
                            key=lambda kv: kv[1]["data_offsets"][0])

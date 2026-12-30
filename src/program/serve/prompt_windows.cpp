@@ -11,6 +11,7 @@ namespace basalt::program::serve {
 // and its header still goes through the windows.  Picture rows need the batched path.
 bool Request::windows_ok(int64_t a, int64_t b) {
     if ((in_slot && !solo_req) || b - a > runtime_.o.short_read) return false;   // (the verifier is bound to this request's state)
+    if (!core::mixtures_in(mixtures, a, b).empty()) return false;
     if (runtime_.sp.embd_rows != nullptr)
         for (int64_t i = a; i < b; ++i)
             if (runtime_.sp.embd_rows[i] != nullptr) return false;

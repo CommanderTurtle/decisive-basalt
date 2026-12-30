@@ -7,6 +7,7 @@ Flow Request::execute() {
     struct Scope {   // what tells the idle conversations' parking where this request works, until it ends
         Runtime& r;
         ~Scope() {
+            r.sp.mixtures = {};
             if (r.jev_scoring && r.jev_cache.armed) r.jev_cache.touch();
             r.solo_out = nullptr; r.solo_busy = false; r.park_keep = -1; r.jev_scoring = false;
         }

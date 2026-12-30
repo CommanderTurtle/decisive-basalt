@@ -378,10 +378,10 @@ def make_handler(svc: Service):
                     if audio is None:
                         return self._json(404, {"error": {"message": "audio input is disabled"}})
                     limit = audio_input.body_limit(self.headers)
-                    model, data, language, fmt = audio_input.upload(self._body(limit), self.headers)
-                    if model != audio.model and model not in svc.served_names():
+                    model, data, fmt = audio_input.upload(self._body(limit), self.headers)
+                    if model not in svc.served_names():
                         return self._unknown_model(path, model)
-                    text = audio.transcribe(data, language=language)
+                    text = audio.transcribe(data)
                     if fmt == "json":
                         return self._json(200, {"text": text})
                     body = text.encode()
@@ -472,7 +472,7 @@ def make_handler(svc: Service):
                 if not (isinstance(requested, str) and requested in svc.served_names()):
                     self._unknown_model(path, requested)
                     return
-                audio_input.normalize(path, req, audio)
+                svc.request_ctx.audio = audio_input.normalize(path, req, audio)
                 svc.request_ctx.path = path
                 svc.request_ctx.model = svc.model            # always the served name, never the requested one
                 if path == "/v1/responses":
@@ -515,6 +515,8 @@ def make_handler(svc: Service):
                 self._json(503, {"error": {"type": "server_error", "message": str(e)}})
 
             finally:
+                svc.request_ctx.audio = None
+                svc.drop_embeddings(getattr(svc.embeddings, "path", None))
                 if self.watch_done is not None:
                     self.watch_done.set()
 

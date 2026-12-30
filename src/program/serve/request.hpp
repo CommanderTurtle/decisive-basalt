@@ -48,6 +48,7 @@ private:
     std::vector<float> req_bias{};
     std::string emb_path{};
     std::vector<int64_t> ids{};
+    std::vector<core::TokenMixture> mixtures{};
     std::string pe{};
     bool ids_ok{};
     bool from_text{};

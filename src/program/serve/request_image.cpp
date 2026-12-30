@@ -1,5 +1,6 @@
 // src/program/serve/request_image.cpp - request prepare_image operations.
 #include "request.hpp"
+#include "token_mixture.hpp"
 
 namespace basalt::program::serve {
 
@@ -20,8 +21,10 @@ Flow Request::prepare_image() {
         // positions for every cell this request can reach; the identity again for a text request
         std::string ve;
         runtime_.row_ptr.assign((size_t) n, nullptr);
-        const int64_t cells = (int64_t) runtime_.mrope_host.size() / 3;
+        const bool vision = runtime_.o.vision;
+        const int64_t cells = vision ? (int64_t) runtime_.mrope_host.size() / 3 : runtime_.o.max_context;
         auto put = [&](int64_t c, int64_t t, int64_t h, int64_t w) {
+            if (!vision) return;
             runtime_.mrope_host[(size_t) c * 3] = (int32_t) t;
             runtime_.mrope_host[(size_t) c * 3 + 1] = (int32_t) h;
             runtime_.mrope_host[(size_t) c * 3 + 2] = (int32_t) w;
@@ -32,13 +35,21 @@ Flow Request::prepare_image() {
             struct Img { int64_t n, nx, ny; size_t off; };
             std::vector<Img> imgs;
             runtime_.img_rows.clear();
-            std::FILE* f = std::fopen(emb_path.c_str(), "rb");
+            std::FILE* f = basalt::platform::open_file_utf8(emb_path, "rb");
             if (!f) ve = "cannot open " + emb_path;
+            int64_t remaining = n;
             while (f && ve.empty()) {
                 int32_t hdr[5];
-                const size_t got = std::fread(hdr, sizeof(int32_t), 5, f);
-                if (got == 0) break;
-                if (got != 5 || hdr[0] != 0x31455653 || hdr[1] < 1 || hdr[2] < 1 || hdr[3] < 1 ||
+                const size_t got = std::fread(hdr, 1, sizeof hdr, f);
+                if (got == 0 && std::feof(f)) break;
+                if (got != sizeof hdr) { ve = "short embeddings header"; break; }
+                if (hdr[0] == kMixtureMagic) {
+                    if (!read_mixture(f, hdr, ids, runtime_.n_vocab, runtime_.kImagePad, -1, mixtures))
+                        ve = "bad token mixture";
+                    continue;
+                }
+                if (!vision) { ve = "this engine was started without --vision"; break; }
+                if (!mixtures.empty() || hdr[0] != 0x31455653 || hdr[1] < 1 || hdr[1] > remaining || hdr[2] < 1 || hdr[3] < 1 ||
                     (int64_t) hdr[2] * hdr[3] != hdr[1] || hdr[4] != (int32_t) runtime_.g.n_embd) {
                     ve = "bad embeddings file (expected basalt-vision records of width " +
                          std::to_string((long long) runtime_.g.n_embd) + ")";
@@ -48,8 +59,10 @@ Flow Request::prepare_image() {
                 runtime_.img_rows.resize(off + cnt);
                 if (std::fread(runtime_.img_rows.data() + off, sizeof(float), cnt, f) != cnt) { ve = "short embeddings file"; break; }
                 imgs.push_back({hdr[1], hdr[2], hdr[3], off});
+                remaining -= hdr[1];
             }
             if (f) std::fclose(f);
+            if (ve.empty() && !vision && mixtures.empty()) ve = "missing token mixtures";
             // the table holds one entry per cell: a longer prompt is refused before any is written
             if (ve.empty() && (n > cells || n > runtime_.o.max_context))
                 ve = "prompt (" + std::to_string((long long) n) + " tokens) exceeds the context (" +
@@ -80,11 +93,13 @@ Flow Request::prepare_image() {
             }
             if (ve.empty() && k != imgs.size()) ve = "the embeddings file has more images than the prompt";
             if (ve.empty() && n > 0 && ids[(size_t) (n - 1)] == runtime_.kImagePad) ve = "the prompt cannot end in an image";
-            for (int64_t c = n; ve.empty() && c < cells; ++c) put(c, p + (c - n), p + (c - n), p + (c - n));
+            if (ve.empty()) add_mixture_keys(runtime_.req_imgs, mixtures, fnv1a);
+            for (int64_t c = n; vision && ve.empty() && c < cells; ++c) put(c, p + (c - n), p + (c - n), p + (c - n));
         }
-        cudaDeviceSynchronize();
         // CUDA0's table and, with a layer split, every later stage's (each device reads its own)
         auto upload_mrope = [&]() -> bool {
+            if (!vision) return true;
+            cudaDeviceSynchronize();
             bool ok = cudaMemcpy(runtime_.d_mrope, runtime_.mrope_host.data(), runtime_.mrope_host.size() * sizeof(int32_t),
                                  cudaMemcpyHostToDevice) == cudaSuccess;
             for (auto& st : runtime_.stages) {
@@ -98,16 +113,17 @@ Flow Request::prepare_image() {
         if (ve.empty() && !upload_mrope()) ve = "the image position upload failed";
         if (!ve.empty()) {
             // leave the table as the identity so the next text request is untouched
-            for (int64_t c = 0; c < cells; ++c) put(c, c, c, c);
+            for (int64_t c = 0; vision && c < cells; ++c) put(c, c, c, c);
             upload_mrope();
             runtime_.mrope_identity = true;
             std::printf("ERR %s\n", ve.c_str());
             std::fflush(stdout);
             return Flow::next;
         }
-        runtime_.mrope_identity = !geni;
+        runtime_.mrope_identity = !geni || !vision;
     }
-    runtime_.sp.embd_rows = geni ? runtime_.row_ptr.data() : nullptr;
+    runtime_.sp.embd_rows = geni && runtime_.o.vision ? runtime_.row_ptr.data() : nullptr;
+    runtime_.sp.mixtures = mixtures;
     if (from_text && req_clip && runtime_.admit_slot < 0) {
         const long long room = (long long) (runtime_.o.max_context - 8 - n);
         if (room < 1) {

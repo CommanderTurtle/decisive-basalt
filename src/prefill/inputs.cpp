@@ -1,4 +1,5 @@
 #include "run.hpp"
+#include "basalt/kernels/elementwise.hpp"
 #include "basalt/prefill/prefill.hpp"
 #include "basalt/core/mtp.hpp"
 #include "basalt/core/layout.hpp"
@@ -67,6 +68,13 @@ bool Prefill::Run::Chunk::inputs() {
         } else if (!core::embed_row(*m.wt, g, tokens[c0 + t], m.emb + t * N, m.cs, err)) {
             return false;
         }
+    }
+    if (first_stage && !owner.mixtures.empty()) {
+        const auto rows = core::mixtures_in(owner.mixtures, p0, p0 + T);
+        if (!core::mix_token_rows(rows, p0, N, m.emb, m.R,
+                [&](int32_t id, float* x) { return core::embed_row(*m.wt, g, id, x, m.cs, err); },
+                [&](float* x, float w) { basalt::kernels::scale_inplace(x, N, w, m.cs); },
+                [&](float* x, const float* y) { basalt::kernels::add_inplace(x, y, N, m.cs); })) return false;
     }
     if (first_stage) gr_broadcast(m.emb, m.R, T, m.cs);
     // ---- the PLE rows of the whole chunk, one batched SSD request on a thread (see ple_gather).  A later chunk's

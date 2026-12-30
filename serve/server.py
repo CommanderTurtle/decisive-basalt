@@ -213,13 +213,9 @@ def main() -> int:
                   sampling_defaults=sampling_defaults, fit_max_tokens=a.fit_max_tokens, grammar=a.grammar,
                   grammar_engine=bool(a.mock_engine or has_grammar))
     svc.logs = logs
-    svc.audio = None
-    if a.audio:
+    if cfg.get("audio"):
         from serve.engine.audio import Audio
-        try:
-            svc.audio = Audio(Path(a.audio))
-        except (OSError, ValueError) as e:
-            fail(f"--audio: {e}")
+        svc.audio = Audio(cfg["audio"], tok)
     # ---- Jev: construct no decision gate or service when disabled ----
     if a.jev:
         from serve.decision.engine import Decisions
@@ -311,8 +307,7 @@ def main() -> int:
     except KeyboardInterrupt:
         if not rc:
             print("[server] stopping (Ctrl+C again to force)", flush=True)
-        closers = [svc.stop, httpd.shutdown, svc.audio.close if svc.audio else None,
-                   getattr(engine, "close", None), vision.close if vision else None]
+        closers = [svc.stop, httpd.shutdown, getattr(engine, "close", None), vision.close if vision else None]
         for close in filter(None, closers):
             try:
                 close()

@@ -7,11 +7,11 @@
     python3 tools/convert/convert.py --sections-from BASE.basalt --checkpoint DIR --out MODEL.basalt [--dense-q8-0] [--mtp-dense FILE] \\
         [--name NAME] [--workers N] [--force]
 
-    python3 tools/convert/convert.py --audio DIR --out ASR.basalt [--name NAME] [--force]
+    python3 tools/convert/convert.py --gguf MODEL.gguf --mmproj VISION.gguf --audio AUDIO.gguf --out MODEL.basalt
 
 Inputs
-  --audio DIR        sherpa-onnx Qwen3-ASR directory to pack alone or alongside --gguf or --checkpoint.
-                     Replaces the audio from --sections-from; without this option any base audio is retained.
+  --audio DIR_OR_GGUF  audio projector from patch_audio.py or its patched checkpoint directory.
+                     A combined GGUF or patched checkpoint supplies audio automatically before --sections-from.
   --gguf FILE        the model's GGUF: shard 1 of a split model (the others are found beside it) or --gguf per shard
   --sections-from BASE.basalt  with --gguf: the drafter, profile, hc8 and vision sections are copied from BASE byte for
                      byte (BASE's vocabulary must be the GGUF's); replaces --mmproj, --mtp-*, --draft-vocab, --profile*, --hc8
@@ -217,7 +217,11 @@ def convert(a) -> None:
     try:
         print("reading the source GGUFs ...", flush=True)
         model = S.SourceModel(source_paths(a.gguf))
+        if model.audio and getattr(a, "audio", None):
+            die("the GGUF already contains audio; omit --audio")
         kv, tensors = source_tensors(model)
+        if getattr(a, "audio", None) and kv.get("general.architecture") != "qwen4exp":
+            die("--audio needs a Qwen Flash Next GGUF")
         dense = S.Dense(model, a.compat_bf16)
         experts = S.Experts(model)
         mtp = S.Mtp(a.mtp_source, a.mtp_dense) if a.mtp_source else None
@@ -341,7 +345,7 @@ def convert(a) -> None:
                 meta["sections_from"] = {"path": Path(a.sections_from).name, "size": Path(a.sections_from).stat().st_size,
                                          "fingerprint_sha256_first_last_64mib_and_size": fingerprint(Path(a.sections_from)),
                                          "copied": copied, "regenerated": ["vision/text_vocab"]}
-            copied.extend(add_audio(job, a, base))
+            copied.extend(add_audio(job, a, base, model.audio))
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
         ok = True
@@ -592,7 +596,7 @@ def main():
     ap.add_argument("--gguf", action="append", metavar="FILE",
                     help="the model's GGUF: shard 1 of a split model (the others are found beside it), or repeat per shard")
     ap.add_argument("--mmproj", help="vision projector GGUF (required unless --no-vision)")
-    ap.add_argument("--audio", type=Path, metavar="DIR", help="pack a sherpa-onnx Qwen3-ASR directory")
+    ap.add_argument("--audio", type=Path, metavar="DIR_OR_GGUF", help="include a native audio projector from patch_audio.py")
     ap.add_argument("--out", required=True, help="the .basalt file to write")
     ap.add_argument("--mtp-source", metavar="DIR", help="the drafter's BF16 tensors written by tools/convert/mtp_fetch.py fetch")
     ap.add_argument("--mtp-dense", metavar="FILE", help="a tuned (self-distilled) mtp/dense section to embed (needs --mtp-source)")
@@ -615,8 +619,7 @@ def main():
     ap.add_argument("--workers", type=int, default=16, help="with --checkpoint: converter processes")
     ap.add_argument("--force", action="store_true", help="overwrite --out")
     a = ap.parse_args()
-    if prepare_audio(ap, a, Job):
-        return
+    prepare_audio(ap, a)
     if a.requant_dense_q6k:
         if a.sections_from or a.gguf or a.dense_q8_0:
             ap.error("--requant-dense-q6k takes only --checkpoint, --out, --workers and --force")

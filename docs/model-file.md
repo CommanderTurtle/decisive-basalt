@@ -26,8 +26,8 @@ python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPRO
 
 `python3 tools/convert/convert.py --help` describes every input.
 
-For [speech input](audio.md), add `--audio DIR` to a GGUF or checkpoint conversion, or pack the speech
-model separately with `python3 tools/convert/convert.py --audio DIR --out ASR.basalt`.
+For Flash Next [speech input](audio.md), add `--audio AUDIO.gguf` alongside the vision projector.
+The resulting file includes `audio/mmproj`; the server detects it automatically.
 
 ## Packs
 
