@@ -7,11 +7,18 @@ with `python3 -m pip install -r requirements.txt` for MP3, FLAC, Ogg Vorbis and 
 
 ## Build a model
 
-Use the [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) checkpoint
-(`*.safetensors` containing `thinker.audio_tower.*`, plus `vocab.json`) and the matching
-[CTC head](https://huggingface.co/JazerJu/qwen3-asr-ctc)
-(`ctc_head.safetensors` and `vocab_compact.json`). Keep both donors at their trained precision.
-Use the converter and server from the same checkout.
+Choose **one pair**. Supply local directories as `--tower ASR_DIR --head CTC_DIR`.
+Keep the weights at their trained precision. Use the converter and server from the same checkout.
+
+| Tower | Matching CTC head |
+| --- | --- |
+| [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B): safetensors with `thinker.audio_tower.*`, `vocab.json` | [qwen3-asr-ctc](https://huggingface.co/JazerJu/qwen3-asr-ctc): `ctc_head.safetensors`, `vocab_compact.json` |
+| [GLM-ASR-Nano-2512](https://huggingface.co/zai-org/GLM-ASR-Nano-2512): safetensors with `audio_tower.*`, `tokenizer.json` | [glm-asr-ctc](https://huggingface.co/JazerJu/glm-asr-ctc): `ctc_head.safetensors`, `config.json`, `tokens-phase2.txt` |
+
+Prefer Qwen for speech latency. GLM adds 675,046,912 parameters and computes 50 frames/s
+with whole-clip attention versus Qwen's 13 frames/s with local windows. The pack contains
+only the encoder, trained CTC head and token mapping from the chosen pair. Switching pairs
+replaces the audio section. Both run only on audio requests.
 
 **Existing Basalt model.** Keep the quantization, PLE, vision, draft weights and profile:
 
@@ -103,7 +110,9 @@ print(json.dumps({"model": sys.argv[2], "messages": [{"role": "user", "content":
 ## How the projection works
 
 The in-process CPU encoder resamples to 16 kHz, computes 128 log-mel bands and runs the frozen
-24-layer Qwen tower, its learned projection and the trained CTC head. OpenBLAS defaults to four
+24-layer Qwen tower with its learned projection or the 32-layer GLM tower, then the matching
+CTC head. GLM's Unicode labels validate the mapping; the original byte vocabulary preserves
+characters split across labels. OpenBLAS defaults to four
 threads for these short clips; set `OPENBLAS_NUM_THREADS` before starting Basalt to override it.
 
 The decoder sums CTC paths with an eight-prefix beam. It maps donor BPE spellings to Flash Next

@@ -23,6 +23,60 @@ class Acoustic(unittest.TestCase):
         self.assertEqual(dims["head.ctc_lo.weight"], (72468, 512))
         self.assertEqual(sum(math.prod(v) for k, v in dims.items() if k.startswith("head.")), 48344468)
 
+    def test_glm_geometry(self):
+        dims = shapes(glm=True)
+        self.assertEqual(len(dims), 486 + 88)
+        self.assertEqual(dims["tower.conv2.weight"], (1280, 1280, 3))
+        self.assertNotIn("tower.layers.31.self_attn.k_proj.bias", dims)
+        self.assertEqual(dims["head.linear1.weight"][1], dims["tower.norm.weight"][0])
+        self.assertEqual(dims["head.ctc_lo.weight"], (59264, 512))
+        self.assertEqual(sum(math.prod(v) for k, v in dims.items() if k.startswith("tower.")), 635048960)
+        self.assertEqual(sum(math.prod(v) for k, v in dims.items() if k.startswith("head.")), 39997952)
+
+    def test_glm_frontend_and_half_rotary(self):
+        from serve.engine.acoustic_ops import _conv1d, _rotate
+
+        x = np.arange(10, dtype=np.float32).reshape(5, 2)
+        weights = {"conv.weight": np.array([[[1, 0, 0], [0, 0, 1]]], dtype=np.float32),
+                   "conv.bias": np.array([-3.], dtype=np.float32)}
+        np.testing.assert_allclose(_conv1d(x, weights, "conv", 2)[:, 0],
+                                   [gelu(v) for v in (0, 6, 3)], atol=1e-6)
+        x = np.arange(256, dtype=np.float32).reshape(2, 128)
+        original = x.copy()
+        angles = np.array([0, np.pi / 2])[:, None, None]
+        _rotate(x, np.cos(angles), np.sin(angles))
+        np.testing.assert_array_equal(x[0], original[0])
+        for start in (0, 64):
+            np.testing.assert_array_equal(x[1, start:start + 16], -original[1, start + 16:start + 32])
+            np.testing.assert_array_equal(x[1, start + 16:start + 32], original[1, start:start + 16])
+            np.testing.assert_array_equal(x[1, start + 32:start + 64], original[1, start + 32:start + 64])
+
+    def test_glm_partial_frame_and_blank_only_head(self):
+        from unittest.mock import patch
+
+        from serve.engine.audio import Audio
+        from tools.tokenizer import Tokenizer
+
+        tensors = {}
+        for key, dims in shapes(glm=True).items():
+            shape = tuple(3 if n == 59264 else min(64, n) for n in dims)
+            if key == "tower.conv1.weight":
+                shape = (64, 128, 3)
+            tensors[key] = np.zeros(shape, dtype=np.float32)
+        tensors["head.ctc_lo.bias"][0] = 20.
+        samples = np.zeros(11 * 160, dtype=np.float32)
+        self.assertEqual(logits(samples, tensors).shape, (5, 3))
+        with patch("serve.engine.waveform.waveform", return_value=samples), \
+                patch("tools.audio_pack.load_audio", return_value=(tensors, ["a", "b"])):
+            audio = Audio("test.basalt", Tokenizer(["b", "a"], []))
+            self.assertEqual(audio.transcribe(b"wav"), "a")
+
+    def test_global_attention_across_tiles(self):
+        q = np.zeros((577, 64), dtype=np.float32)
+        v = q.copy()
+        v[-1, :] = len(v)
+        np.testing.assert_allclose(_attention(q, q, v, window=len(q)), 1., atol=1e-6)
+
     def test_invalid_inputs_before_tensors(self):
         for samples in (np.zeros((1600, 2)), np.zeros(159), np.zeros(480001), np.full(1600, np.nan)):
             with self.assertRaisesRegex(ValueError, "16 kHz"):

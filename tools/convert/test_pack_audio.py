@@ -129,6 +129,56 @@ class AudioPackTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.d = Path(tmp.name)
 
+    def test_glm_preserves_fragment_ids_and_schema(self):
+        from audio_gguf import merge_audio, split_audio
+        from gguf_writer import GGUFWriter
+
+        from tools.tokenizer import BYTE_TO_UNICODE
+
+        tower, head = self.d / "glm", self.d / "head"
+        tower.mkdir()
+        head.mkdir()
+        safetensors(tower / "model.safetensors", {
+            "audio_tower.proj.weight": ("BF16", np.arange(6, dtype="<u2").reshape(2, 3)),
+            "language_model.unused": ("F32", np.ones(1, dtype="<f4")),
+        })
+        safetensors(head / "ctc_head.safetensors", {
+            "linear.weight": ("F32", np.arange(4, dtype="<f4").reshape(4, 1)),
+        })
+        config = {"encoder_family": "glm-asr-nano", "base_encoder": "zai-org/GLM-ASR-Nano-2512",
+                  "frame_rate_hz": 50, "sample_rate": 16000, "num_heads": 8,
+                  "encoder_dim": 1280, "vocab_size": 4, "blank_id": 3}
+        (head / "config.json").write_text(json.dumps(config))
+        pieces = [BYTE_TO_UNICODE[b] for b in "é".encode()]
+        tokenizer = {"model": {"vocab": {p: i for i, p in enumerate(pieces)}},
+                     "added_tokens": [{"id": 2, "content": "[MASK]"}]}
+        (tower / "tokenizer.json").write_text(json.dumps(tokenizer))
+        labels = head / "tokens-phase2.txt"
+        labels.write_text('"\ufffd"\t0\n"\ufffd"\t1\n"[MASK]"\t2\n"<blank>"\t3\n', encoding="utf8")
+        with patch.object(A, "GLM_BLANK", 3):
+            projector = Projector.from_donors(tower, head)
+            self.assertEqual(projector.tokens, pieces + ["[MASK]"])
+            self.assertEqual(projector.schema, A.GLM)
+            projector.write_shard(self.d / SHARD)
+            restored = Projector.from_checkpoint(self.d)
+            self.assertEqual(restored.schema, A.GLM)
+            self.assertEqual(restored.header(), projector.header())
+            w = GGUFWriter()
+            w.add("general.architecture", "qwen4exp")
+            w.add_f32("w", np.ones(16, dtype="<f4"))
+            joined = self.d / "joined.gguf"
+            merge_audio(w.write(self.d / "host.gguf"), restored, joined)
+            g = A.GGUFFile(joined)
+            self.assertNotIn(PREFIX + "unk_id", g.metadata)
+            g.metadata[PREFIX + "unk_id"] = 4
+            with self.assertRaisesRegex(ValueError, "invalid embedded audio metadata"):
+                split_audio([g])
+            del g.metadata[PREFIX + "unk_id"]
+            self.assertEqual(split_audio([g]).header(), projector.header())
+            labels.write_text('"a"\t0\n"b"\t1\n"[MASK]"\t2\n"<blank>"\t3\n')
+            with self.assertRaisesRegex(ValueError, "disagrees"):
+                Projector.from_donors(tower, head)
+
     def test_gguf_and_existing_pack(self):
         gguf = write_model(self.d)
         src, pack = self.d / "source.basalt", self.d / "result.basalt"

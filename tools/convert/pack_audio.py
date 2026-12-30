@@ -1,4 +1,4 @@
-"""Stream a Qwen audio tower and its CTC adapter into a Basalt audio GGUF."""
+"""Stream a speech tower and its matching CTC adapter into a Basalt audio GGUF."""
 from __future__ import annotations
 
 import json
@@ -65,28 +65,74 @@ def tensors(path: Path, prefix: str, target: str, into: dict[str, Tensor]) -> di
     return meta
 
 
+def glm_tokens(tower: Path, head: Path) -> list[str]:
+    from tools.tokenizer import BYTE_TO_UNICODE, UNICODE_TO_BYTE
+
+    # The head's Unicode labels alone collapse distinct UTF-8 fragments to U+FFFD.
+    tok = json.loads((tower / "tokenizer.json").read_bytes())
+    if not isinstance(tok, dict) or not isinstance(tok["model"], dict) or not isinstance(tok["model"]["vocab"], dict):
+        raise TypeError("invalid GLM tokenizer")
+    pieces = {idx: piece for piece, idx in tok["model"]["vocab"].items()}
+    for token in tok["added_tokens"]:
+        content = token["content"]
+        if not isinstance(content, str):
+            raise TypeError("invalid GLM added token")
+        pieces[token["id"]] = "".join(BYTE_TO_UNICODE[b] for b in content.encode())
+    if (len(tok["model"]["vocab"]) + len(tok["added_tokens"]) != A.GLM_BLANK
+            or set(pieces) != set(range(A.GLM_BLANK))):
+        raise ValueError("inconsistent GLM byte vocabulary")
+    labels = {}
+    with (head / "tokens-phase2.txt").open(encoding="utf-8") as f:
+        for line in f:
+            label, idx = line.rstrip("\n").rsplit("\t", 1)
+            token_id = int(idx)
+            if token_id in labels:
+                raise ValueError("duplicate GLM CTC label")
+            labels[token_id] = json.loads(label)
+    if len(labels) != A.GLM_BLANK + 1 or labels.get(A.GLM_BLANK) != "<blank>":
+        raise ValueError("invalid GLM CTC labels or blank")
+    for i, piece in pieces.items():
+        if bytes(UNICODE_TO_BYTE[c] for c in piece).decode("utf-8", "replace") != labels.get(i):
+            raise ValueError(f"GLM CTC label {i} disagrees with the donor vocabulary")
+    return [pieces[i] for i in range(A.GLM_BLANK)]
+
+
 @dataclass
 class Projector:
     weights: dict[str, Tensor]
     tokens: list[str]
+    schema: str = A.SCHEMA
 
     def __post_init__(self):
-        A.check_tensors({k: (v.dtype, v.shape) for k, v in self.weights.items()})
-        A.check_tokens(self.tokens)
+        A.check_tokens(self.tokens, self.schema)
+        A.check_tensors({k: (v.dtype, v.shape) for k, v in self.weights.items()}, self.schema)
 
     @classmethod
     def from_donors(cls, tower: Path, head: Path):
+        config = {}
         if (head / "config.json").is_file():
             config = json.loads((head / "config.json").read_bytes())
-            expected = {"sample_rate": 16000, "encoder_family": "qwen3-asr", "vocab_size": A.UNKNOWN + 1,
-                        "blank_id": A.BLANK, "unk_id": A.UNKNOWN}
-            for key, value in expected.items():
-                if key in config and config[key] != value:
-                    raise ValueError(f"{head}: expected {key}={value} for {A.SCHEMA}")
+        if not isinstance(config, dict):
+            raise TypeError(f"{head}: invalid CTC configuration")
+        glm = config.get("encoder_family") == "glm-asr-nano"
+        schema = A.GLM if glm else A.SCHEMA
+        expected = {"sample_rate": 16000, **A.special_ids(schema), "num_heads": 8}
+        if glm:
+            expected.update(encoder_dim=1280, vocab_size=A.GLM_BLANK + 1, frame_rate_hz=50,
+                            base_encoder="zai-org/GLM-ASR-Nano-2512")
+        else:
+            expected.update(encoder_family="qwen3-asr", vocab_size=A.UNKNOWN + 1)
+        for key, value in expected.items():
+            if (glm or key in config) and config.get(key) != value:
+                raise ValueError(f"{head}: expected {key}={value} for {schema}")
         weights = {}
         for p in sorted(tower.glob("*.safetensors")):
-            tensors(p, "thinker.audio_tower.", "tower.", weights)
+            tensors(p, "audio_tower." if glm else "thinker.audio_tower.", "tower.", weights)
+        if not weights:
+            raise ValueError(f"{tower}: no matching audio tower for {schema}")
         tensors(head / "ctc_head.safetensors", "", "head.", weights)
+        if glm:
+            return cls(weights, glm_tokens(tower, head), schema)
         compact = json.loads((head / "vocab_compact.json").read_bytes())
         if compact["blank_id"] != A.BLANK or compact["unk_id"] != A.UNKNOWN:
             raise ValueError("wrong CTC blank or unknown token id")
@@ -105,25 +151,25 @@ class Projector:
     def from_checkpoint(cls, folder: Path):
         weights = {}
         meta = tensors(folder / SHARD, PREFIX, "", weights)
-        if meta.get("schema") != A.SCHEMA:
+        if meta.get("schema") not in (A.SCHEMA, A.GLM):
             raise ValueError(f"{folder}: missing or incompatible {SHARD} metadata")
-        return cls(weights, json.loads(meta["tokens"]))
+        return cls(weights, json.loads(meta["tokens"]), meta["schema"])
 
     @classmethod
     def from_gguf(cls, path: Path):
         g = A.read_projector(path, 0, path.stat().st_size)
         weights = {t.name: Tensor(path, g.data_start + t.offset, t.expected_bytes(), t.type_name, tuple(t.shape[::-1]))
                    for t in g.tensors}
-        return cls(weights, g.metadata["basalt_audio.tokens"])
+        return cls(weights, g.metadata["basalt_audio.tokens"], g.metadata["basalt_audio.schema"])
 
     def layout(self, prefix="", offset=0, alignment=32):
         """GGUF metadata and tensor directory; a merged model retains the host's architecture and alignment."""
         w = GGUFWriter()
         if not prefix:
             w.add("general.architecture", "basalt_audio")
-        w.add("basalt_audio.schema", A.SCHEMA)
-        w.add("basalt_audio.blank_id", A.BLANK, "u32")
-        w.add("basalt_audio.unk_id", A.UNKNOWN, "u32")
+        w.add("basalt_audio.schema", self.schema)
+        for key, value in A.special_ids(self.schema).items():
+            w.add(PREFIX + key, value, "u32")
         w.add("basalt_audio.tokens", self.tokens)
         meta = b"".join(w._kv_bytes(k, *entry) for k, entry in w.metadata.items())
         directory = bytearray()
@@ -149,7 +195,7 @@ class Projector:
                 yield bytes(-t.size % alignment)
 
     def write_shard(self, path: Path) -> dict:
-        header = {"__metadata__": {"schema": A.SCHEMA, "tokens": json.dumps(self.tokens, separators=(",", ":"))}}
+        header = {"__metadata__": {"schema": self.schema, "tokens": json.dumps(self.tokens, separators=(",", ":"))}}
         offset = 0
         for name, t in self.weights.items():
             header[PREFIX + name] = {"dtype": t.dtype, "shape": t.shape, "data_offsets": [offset, offset + t.size]}

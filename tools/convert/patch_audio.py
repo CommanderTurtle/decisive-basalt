@@ -1,4 +1,4 @@
-"""Physically add a Qwen audio tower and CTC head to a Flash Next checkpoint or packed model.
+"""Physically add an audio tower and CTC head to a Flash Next checkpoint or packed model.
 
   patch_audio.py --tower ASR_DIR --head CTC_DIR --checkpoint FLASH_DIR --out PATCHED_DIR
   patch_audio.py --checkpoint PATCHED_DIR --out audio.gguf
@@ -122,8 +122,8 @@ def patch_model(src: Path, dst: Path, projector: Projector):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--tower", type=Path, help="Qwen/Qwen3-ASR-1.7B checkpoint with vocab.json")
-    ap.add_argument("--head", type=Path, help="JazerJu/qwen3-asr-ctc directory with vocab_compact.json")
+    ap.add_argument("--tower", type=Path, help="Qwen/Qwen3-ASR-1.7B or zai-org/GLM-ASR-Nano-2512 directory")
+    ap.add_argument("--head", type=Path, help="matching JazerJu/qwen3-asr-ctc or JazerJu/glm-asr-ctc directory")
     ap.add_argument("--checkpoint", type=Path, help="Flash Next checkpoint, patched directory, GGUF or .basalt")
     ap.add_argument("--audio", type=Path, help="audio projector GGUF or patched directory; alternative to --tower and --head")
     ap.add_argument("--out", type=Path, required=True, help="new checkpoint directory, audio .gguf or .basalt")
@@ -174,7 +174,7 @@ def main(argv=None):
                 os.link(stage, out)
     except (ValueError, OSError, KeyError, TypeError, ConvertError, struct.error, OverflowError) as e:
         ap.error(str(e))
-    print(f"{A.SCHEMA} -> {out}")
+    print(f"{p.schema} -> {out}")
 
 
 if __name__ == "__main__":

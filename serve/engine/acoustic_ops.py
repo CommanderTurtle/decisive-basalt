@@ -6,6 +6,8 @@ from functools import lru_cache
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
+from .acoustic import is_glm
+
 
 @lru_cache(maxsize=1)
 def _mel_filters():
@@ -95,12 +97,17 @@ def _attention(q, k, v, *, window):
     out = np.empty((n, width), dtype=np.float32)
     for start in range(0, n, window):
         block = slice(start, start + window)
-        scores = q[:, block] @ k[:, block].transpose(0, 2, 1) * .125
-        scores -= scores.max(axis=-1, keepdims=True)
-        np.exp(scores, out=scores)
-        scores /= scores.sum(axis=-1, keepdims=True)
-        context = scores @ v[:, block]
-        out[block] = context.transpose(1, 0, 2).reshape(-1, width)
+        # Bound scratch space on long clips without narrowing the attention span.
+        end = min(start + window, n)
+        for row in range(start, end, 384):
+            queries = slice(row, min(row + 384, end))
+            scores = q[:, queries] @ k[:, block].transpose(0, 2, 1)
+            scores *= .125
+            scores -= scores.max(axis=-1, keepdims=True)
+            np.exp(scores, out=scores)
+            scores /= scores.sum(axis=-1, keepdims=True)
+            context = scores @ v[:, block]
+            out[queries] = context.transpose(1, 0, 2).reshape(-1, width)
     return out
 
 
@@ -115,6 +122,41 @@ def _encode(x, tensors):
         x += _linear(_gelu(_linear(norm, tensors, layer + "fc1")), tensors, layer + "fc2")
     x = _norm(x, tensors, "tower.ln_post")
     return _linear(_gelu(_linear(x, tensors, "tower.proj1")), tensors, "tower.proj2")
+
+
+def _conv1d(x, tensors, prefix, stride):
+    frames = sliding_window_view(np.pad(x, ((1, 1), (0, 0))), 3, axis=0)[::stride]
+    weight = _float(tensors[prefix + ".weight"])
+    rows = np.ascontiguousarray(frames).reshape(len(frames), -1)
+    return _gelu(rows @ weight.reshape(len(weight), -1).T + _float(tensors[prefix + ".bias"]))
+
+
+def _rotate(x, cos, sin):
+    # GLM rotates only the first 32 coordinates in each 64-wide acoustic head.
+    heads = x.reshape(len(x), -1, 64)
+    a, b = heads[:, :, :16], heads[:, :, 16:32]
+    a[:], b[:] = a * cos - b * sin, a * sin + b * cos
+
+
+def _glm(features, tensors):
+    x = _conv1d(features, tensors, "tower.conv1", 1)
+    x = _conv1d(x, tensors, "tower.conv2", 2)
+    freq = 10000. ** (-np.arange(16, dtype=np.float32) / 16)
+    phase = np.arange(len(x), dtype=np.float32)[:, None, None] * freq
+    cos, sin = np.cos(phase), np.sin(phase)
+    for i in range(32):
+        layer = f"tower.layers.{i}."
+        norm = _norm(x, tensors, layer + "input_layernorm")
+        attn = layer + "self_attn."
+        q = _linear(norm, tensors, attn + "q_proj")
+        k = _linear(norm, tensors, attn + "k_proj", bias=False)
+        v = _linear(norm, tensors, attn + "v_proj")
+        _rotate(q, cos, sin)
+        _rotate(k, cos, sin)
+        x += _linear(_attention(q, k, v, window=len(x)), tensors, attn + "o_proj")
+        norm = _norm(x, tensors, layer + "post_attention_layernorm")
+        x += _linear(_gelu(_linear(norm, tensors, layer + "mlp.fc1")), tensors, layer + "mlp.fc2")
+    return _norm(x, tensors, "tower.norm")
 
 
 def _head(x, tensors):
@@ -134,8 +176,12 @@ def forward(samples, tensors):
     audio = np.asarray(samples, dtype=np.float32)
     if audio.ndim != 1 or not 160 <= audio.size <= 480000 or not np.isfinite(audio).all():
         raise ValueError("expected 10 ms to 30 seconds of mono, finite 16 kHz audio")
-    hidden = _frontend(_log_mel(audio), tensors)
-    out = _head(_encode(hidden, tensors), tensors)
+    features = _log_mel(audio)
+    if is_glm(tensors):
+        # The final partial frame participates in attention, but has no CTC position.
+        out = _head(_glm(features, tensors), tensors)[:max(1, len(features) // 2)]
+    else:
+        out = _head(_encode(_frontend(features, tensors), tensors), tensors)
     if not np.isfinite(out).all():
         raise ValueError("non-finite speech logits")
     return out

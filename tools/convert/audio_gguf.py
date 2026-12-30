@@ -80,14 +80,11 @@ def split_audio(files: list[GGUFFile]) -> Projector:
     g = files[0]
     _validate(g)
     keys = {k for k in g.metadata if k.startswith(PREFIX)}
-    if (keys != {PREFIX + k for k in ("schema", "tokens", "blank_id", "unk_id")}
-            or g.metadata[PREFIX + "schema"] != A.SCHEMA or g.metadata[PREFIX + "blank_id"] != A.BLANK
-            or g.metadata[PREFIX + "unk_id"] != A.UNKNOWN):
-        raise ValueError(f"{g.path}: invalid embedded audio metadata")
+    schema = A.check_metadata(g.metadata)
     weights = {t.name[len(PREFIX):]: Tensor(g.path, g.data_start + t.offset, t.expected_bytes(),
                                             t.type_name, tuple(t.shape[::-1]))
                for t in g.tensors if t.name.startswith(PREFIX)}
-    audio = Projector(weights, g.metadata[PREFIX + "tokens"])
+    audio = Projector(weights, g.metadata[PREFIX + "tokens"], schema)
     g.tensors = [t for t in g.tensors if not t.name.startswith(PREFIX)]
     if not g.tensors:
         raise ValueError(f"{g.path}: no language tensors")
