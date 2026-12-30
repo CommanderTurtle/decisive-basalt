@@ -104,7 +104,7 @@ class Audio:
         self.turn = threading.Lock()
 
     def project(self, data: bytes) -> tuple[int, ...]:
-        from serve.engine.acoustic import logits
+        from serve.engine.acoustic import is_glm, logits
         from serve.engine.waveform import waveform
         from tools.audio_pack import load_audio
 
@@ -121,7 +121,7 @@ class Audio:
                 self.rows = codebook(self.tok, pieces)
                 self.weights = tensors
             scores = logits(samples, self.weights)
-            if scores.shape[1] != len(self.rows) + 2:
+            if scores.shape[1] != len(self.rows) + (1 if is_glm(self.weights) else 2):
                 raise ValueError("CTC vocabulary and head disagree")
             return project_rows(prefix_beam(scores, len(self.rows)), self.rows)
         except (OSError, KeyError, ValueError, MemoryError) as e:

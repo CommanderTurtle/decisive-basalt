@@ -1,4 +1,4 @@
-"""The embedded Qwen3-ASR tower and CTC head, in a single GGUF v3 section."""
+"""An embedded audio tower and its matching CTC head, in a single GGUF v3 section."""
 from __future__ import annotations
 
 import struct
@@ -17,22 +17,42 @@ if TYPE_CHECKING:
 
 SECTION = "audio/mmproj"
 SCHEMA = "qwen3-asr-1.7b-ctc-v1"
+GLM = "glm-asr-nano-2512-ctc-v1"
+GLM_BLANK = 59263
 DTYPES = {"BF16": "<u2", "F32": "<f4", "F16": "<f2"}
 BLANK = 72466
 UNKNOWN = BLANK + 1
 HEADER_LIMIT = 4 << 20
 
 
-def check_tokens(tokens: list[str]) -> None:
-    if (not isinstance(tokens, list) or len(tokens) != BLANK
-            or not all(isinstance(t, str) and t for t in tokens) or len(set(tokens)) != BLANK):
-        raise ValueError("invalid compact Qwen byte-BPE vocabulary")
+def special_ids(schema: str) -> dict[str, int]:
+    if schema == SCHEMA:
+        return {"blank_id": BLANK, "unk_id": UNKNOWN}
+    if schema == GLM:
+        return {"blank_id": GLM_BLANK}
+    raise ValueError(f"unknown audio schema: {schema!r}")
 
 
-def check_tensors(tensors: dict) -> None:
+def check_metadata(metadata: dict) -> str:
+    schema = metadata.get("basalt_audio.schema")
+    ids = special_ids(schema)
+    if ({k.removeprefix("basalt_audio.") for k in metadata if k.startswith("basalt_audio.")} != {"schema", "tokens", *ids}
+            or any(metadata["basalt_audio." + key] != value for key, value in ids.items())):
+        raise ValueError("invalid embedded audio metadata")
+    return schema
+
+
+def check_tokens(tokens: list[str], schema: str = SCHEMA) -> None:
+    count = special_ids(schema)["blank_id"]
+    if (not isinstance(tokens, list) or len(tokens) != count
+            or not all(isinstance(t, str) and t for t in tokens) or len(set(tokens)) != count):
+        raise ValueError(f"invalid {schema} byte-BPE vocabulary")
+
+
+def check_tensors(tensors: dict, schema: str = SCHEMA) -> None:
     from serve.engine.acoustic import shapes
 
-    expected = shapes()
+    expected = shapes(glm=schema == GLM)
     for name, shape in expected.items():
         if name not in tensors:
             raise ValueError(f"missing audio tensor: {name}")
@@ -56,15 +76,14 @@ def read_projector(path: Path, offset: int, size: int) -> GGUFFile:
     except (struct.error, KeyError, OverflowError, TypeError) as e:
         raise ValueError(f"{path}: malformed or truncated audio GGUF header") from e
     m = g.metadata
-    if (m.get("general.architecture") != "basalt_audio" or m.get("basalt_audio.schema") != SCHEMA
-            or g.alignment != 32 or m.get("basalt_audio.blank_id") != BLANK
-            or m.get("basalt_audio.unk_id") != UNKNOWN):
-        raise ValueError(f"{path}: expected a {SCHEMA} audio GGUF")
-    check_tokens(m.get("basalt_audio.tokens"))
+    if m.get("general.architecture") != "basalt_audio" or g.alignment != 32:
+        raise ValueError(f"{path}: expected a Basalt audio GGUF")
+    schema = check_metadata(m)
+    check_tokens(m["basalt_audio.tokens"], schema)
     info = {t.name: (t.type_name, tuple(reversed(t.shape))) for t in g.tensors}
     if len(info) != len(g.tensors):
         raise ValueError(f"{path}: duplicate audio tensor")
-    check_tensors(info)
+    check_tensors(info, schema)
     end = 0
     for t in sorted(g.tensors, key=lambda t: t.offset):
         if t.offset != end:
