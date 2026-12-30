@@ -1,5 +1,5 @@
 #include "token_mixture.hpp"
-#include <chrono>
+#include "basalt/platform/clock.hpp"
 #include <limits>
 #include <string>
 

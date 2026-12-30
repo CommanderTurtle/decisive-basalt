@@ -107,8 +107,9 @@ Flow Request::parse() {
             }
             else if (key == "score_fresh") score_fresh = tok.substr(eq + 1) == "1";
             else if (key == "score_branches") {
-                std::istringstream parts(tok.substr(eq + 1));
-                for (std::string part; std::getline(parts, part, '/');) {
+                for (size_t start = eq + 1; ; ) {
+                    const size_t stop = tok.find('/', start);
+                    const std::string part = tok.substr(start, stop - start);
                     const size_t colon = part.find(':');
                     std::vector<int64_t> tokens, candidates;
                     if (!runtime_.o.jev || colon == std::string::npos ||
@@ -124,6 +125,8 @@ Flow Request::parse() {
                         std::printf("ERR bad request: Jev branch token outside vocabulary\n"); return Flow::next;
                     }
                     score_branches.push_back(std::move(b));
+                    if (stop == std::string::npos) break;
+                    start = stop + 1;
                 }
             }
             // ---- end Jev ----
