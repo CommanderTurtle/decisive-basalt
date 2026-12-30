@@ -83,6 +83,7 @@ or contexts share a long prefix; check the actual batch size in `timings.largest
 | Sampling and grammar | Chat settings remain unchanged. Decision rows use allowed-token probabilities, independently of chat temperature, top-k, penalties, relaxed drafting and output grammar. |
 | Vision | With `vision` on, SystemOne accepts SDK image `assets` or the local `images` list. |
 | Speech | With an embedded speech projector, reference [speech assets](../audio.md#speech-assets-for-jev-and-spotlight) in SystemOne state or decision contexts. |
+| Dictation | Ask [per-turn questions](dictation.md#decisions-after-speech) on finalized microphone transcripts. |
 
 Native `INFO` reports the supported lanes and row capacity. The solo path reserves no GPU KV
 for branches. Additional lanes can advance independent suffixes through batch windows with up to

@@ -441,10 +441,13 @@ def _paths() -> dict:
         out = post("Decisions", op, "score named questions" if systemone else "score finite choices per context",
                    "SystemOneRequest" if systemone else "DecisionRequest")
         out["responses"]["404"] = {"description": "Jev disabled for this model (enable with --jev N)"}
+        out["parameters"] = [{"in": "header", "name": "X-Basalt-Audio-Assets",
+                              "description": "Use the audio upload limit for JSON containing speech assets.",
+                              "schema": {"type": "boolean"}}]
         if systemone:
-            out["parameters"] = [{"in": "header", "name": "TypeSafe-Danger-Zone-Images",
-                                  "description": "Set to true for assets, inline or multipart.",
-                                  "schema": {"type": "boolean"}}]
+            out["parameters"].append({"in": "header", "name": "TypeSafe-Danger-Zone-Images",
+                                      "description": "Set to true for image assets, inline or multipart.",
+                                      "schema": {"type": "boolean"}})
             out["requestBody"]["content"]["multipart/form-data"] = {
                 "schema": {"type": "object", "required": ["request"],
                            "description": "Send the JSON request first, then the image parts named in assets.",
@@ -455,19 +458,31 @@ def _paths() -> dict:
 
     def transcriptions():
         fields = {"model": {"type": "string", "description": "Served model name with embedded audio"},
-                  "response_format": {"enum": ["json", "text"], "default": "json"}}
+                  "response_format": {"enum": ["json", "text", "verbose_json"], "default": "json"},
+                  "stream": {"type": "boolean", "default": False, "description": "SSE for json only"},
+                  "temperature": {"const": 0}, "chunking_strategy": {"const": "auto"},
+                  "language": {"type": "string", "description": "Advisory; language detection is automatic"}}
+        clip = {"type": "object", "required": ["data", "format"], "additionalProperties": False,
+                "properties": {"data": {"type": "string", "contentEncoding": "base64"},
+                               "format": {"enum": ["wav", "mp3", "flac", "ogg"]}}}
         content = {}
         for media, key, schema in (("multipart/form-data", "file", {"type": "string", "format": "binary"}),
-                                   ("application/json", "input_audio", _ref("InputAudio"))):
+                                   ("application/json", "input_audio", clip)):
+            timing = ({"timestamp_granularities[]": {"const": "segment"}} if key == "file" else
+                      {"timestamp_granularities": {"const": ["segment"]}})
             content[media] = {"schema": {"type": "object", "required": ["model", key], "additionalProperties": False,
-                                         "properties": {**fields, key: schema}}}
+                                         "properties": {**fields, **timing, key: schema}}}
         success = {"description": "the transcript", "content": {
             "application/json": {"schema": {"type": "object", "required": ["text"],
-                                              "properties": {"text": {"type": "string"}}}},
+                                              "properties": {"text": {"type": "string"}, "task": {"const": "transcribe"},
+                                                             "duration": {"type": "number"},
+                                                             "segments": {"type": "array", "items": {"type": "object"}}}}},
+            "text/event-stream": {"schema": {"type": "string"}},
             "text/plain": {"schema": {"type": "string"}}}}
         return {"post": {"tags": ["Audio"], "operationId": "createTranscription",
                          "summary": "Transcribe speech with the served model",
-                         "description": "Upload PCM WAV (optional soundfile: MP3, FLAC, Ogg) or inline WAV/MP3. Up to 25 MiB and 30 seconds.",
+                         "description": "Upload WAV, MP3, FLAC or Ogg Vorbis. Up to 25 MiB and 30 minutes. "
+                                        "Use verbose_json for segment timestamps, or stream=true for finalized windows.",
                          "requestBody": {"required": True, "content": content},
                          "responses": {"200": success, **{str(code): _err() for code in
                                                           (400, 401, 403, 404, 413, 415, 429, 501, 503, 504)}}}}
@@ -486,6 +501,14 @@ def _paths() -> dict:
         "/v1/decision": decision("v1Decision"),
         "/v1/systemone": decision("systemOne", systemone=True),
         "/v1/audio/transcriptions": transcriptions(),
+        "/v1/realtime": {"get": {
+            "tags": ["Audio"], "operationId": "realtimeTranscription", "summary": "WebSocket microphone transcription",
+            "description": "Upgrade to WebSocket. Send session.update, input_audio_buffer.append with base64 mono "
+                           "PCM16 LE at 16 kHz, then input_audio_buffer.commit. Optional System One questions run "
+                           "on completed transcripts. See docs/configuration/dictation.md for the event contract.",
+            "parameters": [{"in": "query", "name": "model", "schema": {"type": "string"}}],
+            "responses": {"101": {"description": "Switching protocols to WebSocket"},
+                          "400": _err(), "401": _err(), "403": _err(), "501": _err(), "503": _err()}}},
         "/v1/chat/completions": {"post": post(
             "Chat", "createChatCompletion", "one answer, streamed or not", "ChatRequest",
             {"parameters": [image_session_parameter],

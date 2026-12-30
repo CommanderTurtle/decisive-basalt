@@ -478,6 +478,8 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                 return self._json(404, {"error": {"message": "not found"}})
             if path == spotlight.PATH:
                 return self._spotlight_access()
+            if path == "/v1/realtime" and self.headers.get("Upgrade", "").lower() == "websocket":
+                return self._microphone()
             if path.startswith("/fonts/"):
                 name = path[len("/fonts/"):]
                 asset = web_files.load(web_files.WEB / "fonts" / name) if "/" not in name and "\\" not in name and name.endswith(".woff2") else None
