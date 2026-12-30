@@ -1,3 +1,4 @@
+import hashlib
 import io
 import itertools
 import math
@@ -105,7 +106,7 @@ class Projection(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             vision = mock.Mock()
             vision._ensure_workdir.return_value = Path(d)
-            item = Media("source", "b" * 32, 3, b"SVE1")
+            item = Media("source", "b" * 32, 3, b"SVE1", digest=hashlib.sha256(b"SVE1").hexdigest())
             path = Path(d) / "handles"
             path.write_bytes(b"SVM1\nhandle\n")
             for file in (MediaFile(vision, [], [item]), MediaManifest(path, [b"SVE1"], lambda: None)):
@@ -114,7 +115,9 @@ class Projection(unittest.TestCase):
                 speech = Path(file).read_bytes()[-36:]
                 self.assertEqual(speech[:4], b"SVE2")
                 if isinstance(file, MediaFile):
+                    self.assertEqual(file._recover_rows(), [item])
                     file._write([item])
+                    self.assertEqual(file._recover_rows(), [item])
                 else:
                     file.legacy_path()
                 self.assertTrue(Path(file).read_bytes().endswith(b"SVE1" + speech))

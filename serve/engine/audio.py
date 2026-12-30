@@ -147,7 +147,9 @@ def attach_rows(ids, embeddings):
             ids[pos] = int(token)
     if not records:
         return
-    if embeddings.path is not None:
+    if hasattr(embeddings.path, "append_speech"):
+        embeddings.path.append_speech(records)
+    elif embeddings.path is not None:
         with open(embeddings.path, "ab") as out:
             out.write(records)
         if hasattr(embeddings.path, "speech"):

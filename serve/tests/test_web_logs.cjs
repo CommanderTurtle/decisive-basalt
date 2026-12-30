@@ -157,18 +157,27 @@ assert.equal(restrictedCtx.restrictedTab, "logs");
     const pane = { req: "#p-req", stats: "#p-stats", slots: "#p-slots", hw: "#p-hw" }[tabName];
     if (pane) assert.ok(getEl(pane).innerHTML.length > 100, `${tabName}: the pane was not drawn`);
     if (tabName === "slots") {
-      // The same offloaded share on two cards, first as peers and then as independent replicas.
+      assert.doesNotMatch(getEl(pane).innerHTML, /class="reps"/);
+      // The same offloaded share on two cards: a peer card's own experts, then, on independent replicas, a bus copy.
       const moe = { ...snapshot, engine: { expert_slots: 8, expert_total: 16 }, hardware: { gpus: [{ index: 0 }, { index: 1 }] },
         requests: [{ ...req, hit_rate: .9, pcie_share: .019 }],
-        slots: [{ ...slot(0, true), hit: { vram: .883, peer: .019, cpu: .098 } }, slot(1, false)] };
+        slots: [{ ...slot(0, true), hit: { vram: .883, peer: .019, bus: 0, cpu: .098 } }, slot(1, false)] };
       pageCtx.BTViews.console.state(moe);
       finishDraw();
       assert.match(getEl("#exp-leg").innerHTML, /Peer card <b>1\.9%/);
       assert.match(getEl(pane).innerHTML, /Peer card<\/dt><dd>1\.9%/);
-      pageCtx.BTViews.console.state({ ...moe, replicas: [{ gpu: 0 }, { gpu: 1 }] });
+      assert.match(getEl(pane).innerHTML, />PCIe<\/dt><dd>0\.0%/);
+      pageCtx.BTViews.console.state({ ...moe, slots: [{ ...slot(0, true), hit: { vram: .883, peer: 0, bus: .019, cpu: .098 } }, slot(1, false)],
+        replicas: [
+          { gpu: 0, state: "generating", tok_s: 41.2, slots: { total: 2, active: 1, queue_depth: 0 } },
+          { gpu: 1, state: "idle", tok_s: null, slots: { total: 2, active: 0, queue_depth: 0 } },
+        ] });
       assert.match(getEl("#exp-leg").innerHTML, /Over PCIe <b>1\.9%/);
       assert.doesNotMatch(getEl(pane).innerHTML, /Peer card/);
       assert.match(getEl(pane).innerHTML, /PCIe<\/dt><dd>1\.9%/);
+      assert.match(getEl(pane).innerHTML, /<div class="slp"><div class="reps">/);
+      assert.match(getEl(pane).innerHTML, /<span class="gp">GPU 0<\/span><span class="st hot">Generating<\/span><span class="sb">2 slots · 1 busy<\/span><span class="rt">41\.2 tok\/s<\/span>/);
+      assert.match(getEl(pane).innerHTML, /<span class="gp">GPU 1<\/span><span class="st">Idle<\/span><span class="sb">2 slots · idle<\/span><span class="rt">-<\/span>/);
     }
   }
 }
@@ -181,6 +190,7 @@ assert.equal(restrictedCtx.restrictedTab, "logs");
   const mapMutations = { cls: 0, op: 0 };
   const cancelledAnims = [];
   let rafId = 0, rafQueue = [], cancelledRafs = [];
+  let finishDraw;
   const canvasStub = {
     width: 0, height: 0, isConnected: true,
     getContext: () => ({ setTransform() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {} }),
@@ -243,6 +253,7 @@ assert.equal(restrictedCtx.restrictedTab, "logs");
     document: doc,
     matchMedia: () => ({ matches: false }),
     requestAnimationFrame: fn => { const item = { id: ++rafId, fn, cancelled: false }; rafQueue.push(item); return item.id; },
+    setTimeout(fn, ms) { if (ms === 120) finishDraw = fn; return 1; },   // the console's 120 ms redraw window
     cancelAnimationFrame: id => { cancelledRafs.push(id); for (const item of rafQueue) if (item.id === id) item.cancelled = true; },
   });
   for (const f of ["topbar.js", "lock.js", "console-kit.js", "console-panes.js", "app.js"])
@@ -314,6 +325,47 @@ assert.equal(restrictedCtx.restrictedTab, "logs");
   fire("visibilitychange");
   flushRafs(3);
   assert.equal(expMap.classList.contains("eased"), false, "stale rAF from brief visibility does not re-enable .eased");
+
+  // A page can count as visible while no frame is drawn (a locked screen, a covered window). Updates with frames between them
+  // keep easing; the second update without a frame drops .eased and the map's animations, and later ones start none.
+  doc.hidden = false;
+  fire("visibilitychange");
+  flushRafs(3);
+  const update = (...snap) => { visCtx.BTViews.console.state(makeSnap(...snap)); finishDraw?.(); };
+  cancelledAnims.length = 0;
+  expMap.fakeAnims = [{ cancel: () => cancelledAnims.push("b1") }];
+  update("r_4", [0, 2, 0, 2], [10, 50, 20, 40], [5, 10, 2, 8]);
+  flushRafs(1);
+  update("r_5", [2, 0, 2, 0], [90, 5, 80, 10], [1, 20, 4, 15]);
+  assert.equal(expMap.classList.contains("eased"), true, "a drawn page keeps easing");
+  assert.deepEqual(cancelledAnims, [], "a drawn page keeps its transitions");
+  update("r_6", [0, 0, 2, 2], [10, 50, 20, 40], [5, 10, 2, 8]);
+  assert.equal(expMap.classList.contains("eased"), false, "an update without a frame since the last one drops .eased");
+  assert.deepEqual(cancelledAnims, ["b1"], "and cancels the unfinished transitions");
+  const queuedUndrawn = rafQueue.length;
+  for (let i = 0; i < 50; i++) update("r_7", i % 2 ? [0, 2, 0, 2] : [2, 0, 2, 0], [i, 50, 20, 40], [5, 10, 2, 8]);
+  assert.equal(expMap.classList.contains("eased"), false, "an undrawn page stays un-eased");
+  assert.equal(rafQueue.length, queuedUndrawn, "and does not pile up frame callbacks");
+  assert.deepEqual(expMap.polygons.map(p => p.getAttribute("class")), ["t0", "t2", "t0", "t2"], "the map still follows the data");
+  flushRafs(2);
+  assert.equal(expMap.classList.contains("eased"), true, "easing returns once frames are drawn again");
+
+  // Resizes rebuild the map even if the browser hasn't drawn it. Only the last build needs to resume easing.
+  const resize = width => {
+    expMap.clientWidth = width;
+    update("r_8", [0, 2, 0, 2], [10, 50, 20, 40], [5, 10, 2, 8]);
+  };
+  const pending = () => rafQueue.filter(item => !item.cancelled).length;
+  resize(481);
+  const afterResize = pending();
+  for (let i = 0; i < 20; i++) resize(480 + i % 2);
+  assert.equal(pending(), afterResize, "undrawn rebuilds do not accumulate easing callbacks");
+  flushRafs(1);
+  resize(480);
+  flushRafs(1);
+  assert.equal(expMap.classList.contains("eased"), false, "the replaced map's second frame cannot ease its successor");
+  flushRafs(1);
+  assert.equal(expMap.classList.contains("eased"), true, "the latest build eases after its own second frame");
 
   // stop() removes the visibilitychange listener and snaps the map cleanly.
   doc.hidden = false;

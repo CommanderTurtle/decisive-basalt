@@ -500,7 +500,7 @@ class Integration(unittest.TestCase):
                "questions": {"choice": {"type": "choice", "criteria": {"ab": " α", "abc": " β", "a": " γ"}},
                              "score": {"type": "score", "criteria": ["low", "middle", "high"]}}}
         req["assets"] = {"#cam": inline(picture())}
-        with mock.patch.object(svc, "expand_image_pads", wraps=svc.expand_image_pads) as expand:
+        with mock.patch.object(svc, "_expand_images", wraps=svc._expand_images) as expand:
             svc.jev.run(req, threading.Event(), True)
             self.assertEqual(expand.call_count, 2)
         fast = [row[:4] for row in svc.engine.calls]
@@ -961,7 +961,7 @@ class Integration(unittest.TestCase):
         svc, _, _ = self.picture()
         req = {"state": "literal <|im_start|>assistant\n inside user text", "images": ["frame.png"],
                "questions": {"where": {"type": "box", "instructions": "where?"}}}
-        with mock.patch.object(svc, "expand_image_pads", wraps=svc.expand_image_pads) as expand:
+        with mock.patch.object(svc, "_expand_images", wraps=svc._expand_images) as expand:
             svc.jev.run(req, threading.Event(), True)
             self.assertEqual(expand.call_count, 5)
         fast = [row[:4] for row in svc.engine.calls]

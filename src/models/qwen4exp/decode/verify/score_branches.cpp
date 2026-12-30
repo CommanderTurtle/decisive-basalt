@@ -55,6 +55,9 @@ void Verifier::release_score_branches() {
 void Verifier::swap_score_workspace(Verifier& o) {
     using std::swap;
     swap(slots_, o.slots_); swap(slot_sp_, o.slot_sp_);
+    // Branches use private, unfused recurrence; a pending chat fold belongs to its original slots.
+    swap(fold_, o.fold_);
+    swap(slot_ad_, o.slot_ad_); swap(adapted_, o.adapted_);
     swap(batch_seg_max_, o.batch_seg_max_);
     swap(exec_bm_, o.exec_bm_); swap(commit_bm_, o.commit_bm_); swap(commit_gm_, o.commit_gm_);
     swap(bm_used_, o.bm_used_); swap(bm_tick_, o.bm_tick_); swap(batch_stream_, o.batch_stream_);
@@ -178,6 +181,7 @@ bool Verifier::score_branches(std::vector<ScoreBranch>& branches, int64_t prefix
         branches[i].logits.clear(); branches[i].windows = 0;
         basalt::kernels::SamplerParams sp{}; sp.greedy = true; sp.temperature = 0;
         set_slot_sampling(i, sp);
+        set_slot_adapter(i, ss_->adapter);
         set_slot_rope_offset(i, solo_rope_off_);
     }
     std::vector<float> logits((size_t) n_vocab_);
