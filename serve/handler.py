@@ -256,6 +256,26 @@ def make_handler(svc: Service):
                 self._cors()
                 self.end_headers()
                 return
+            if path == "/v1/realtime" and self.headers.get("Upgrade", "").lower() == "websocket":
+                self.protocol_version = "HTTP/1.1"
+                self.close_connection = True
+                if not self._authorized():
+                    return
+                sites = self.headers.get_all("Sec-Fetch-Site", [])
+                origins = self.headers.get_all("Origin", [])
+                if (any(part.strip().lower() == "cross-site" for site in sites for part in site.split(","))
+                        or any(not origin_allowed(origin, self.headers.get("Host"), svc.host_names, svc.trusted_origins)
+                               for origin in origins)):
+                    return self._json(403, {"error": {"message": "cross-origin stream refused"}})
+                if getattr(svc, "audio", None) is None:
+                    return self._json(404, {"error": {"message": "audio input is disabled"}})
+                try:
+                    from serve.realtime import microphone
+                except ModuleNotFoundError as exc:
+                    if exc.name != "websockets":
+                        raise
+                    return self._json(503, {"error": {"message": "install requirements.txt for WebSocket support"}})
+                return microphone(self, svc, BODY_MAX)
             if path.startswith("/fonts/"):
                 name = path[len("/fonts/"):]
                 f = ROOT / "serve" / "web" / "fonts" / name
