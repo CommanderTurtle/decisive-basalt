@@ -223,14 +223,15 @@ def _video_item(part: dict) -> dict:
     return item
 
 
-def _parts_of(content):
+def _parts_of(content, *, preserve_blocks=False):
     """The one form of message and tool result content in every API: a string without images or videos, else its list
     of text, image and video items. Documents become their text and page images first."""
     if isinstance(content, dict):
         content = [content]
     elif content is not None and not isinstance(content, (str, list)):
         raise ValueError("content must be a string, list, or object")
-    if has_document(content):
+    documents = has_document(content)
+    if documents:
         content = expand_documents(content)
     if not _has_image(content):
         return _text_of(content)
@@ -247,6 +248,14 @@ def _parts_of(content):
             if text is not None and not isinstance(text, str):
                 raise ValueError("content text must be a string")
             items.append({"type": "text", "text": text or ""})
+    if documents and not preserve_blocks:
+        merged = []
+        for text, group in groupby(items, lambda item: item["type"] == "text"):
+            if text:
+                merged.append({"type": "text", "text": "".join(item["text"] for item in group)})
+            else:
+                merged.extend(group)
+        return merged
     return items
 
 
@@ -841,7 +850,7 @@ class ToolsWithDeferred(list):
                 found.append(text)
             if found:
                 out.append({"type": "text", "text": "[" + ", ".join(found) + "]"})
-        return _parts_of(out)
+        return _parts_of(out, preserve_blocks=True)  # expanded definitions remain independent JSON text blocks
 
 
 def anthropic_to_messages(req: dict, think_unasked: bool = True,
