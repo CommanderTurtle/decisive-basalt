@@ -5,6 +5,7 @@
 #include "engine.hpp"
 
 #include "basalt/core/host_plan.hpp"
+#include "basalt/core/loader.hpp"
 
 namespace basalt::models::qwen4exp::serve {
 
@@ -141,7 +142,7 @@ bool Engine::vram_command(const std::string& cmd, std::string& e, bool for_sleep
         return false;
     }
     if (peer.valid() && !for_sleep) { e = "VRAM: not with a peer card (gpu-mode peer)"; return false; }
-    if (!finish_loan_return(true, e)) return false;
+    if (!finish_loan_return(true, e) || !vis_loan_return(e)) return false;
     for (const PfPart& p : pf_parts)
         if (!p.lent.empty()) { e = "VRAM: a prompt's loan is still out"; return false; }
     if (!ver.wait_commit(e)) return false;
@@ -176,7 +177,7 @@ bool Engine::vram_command(const std::string& cmd, std::string& e, bool for_sleep
         128 + (pf_parts.empty() || pf_parts[0].first < 0 ? 0 : part_slots(pf_parts[0], 256)));
     std::string note;
     if ((int64_t) free_b < want_free) {
-        const int64_t floor_b = xcache.bytes_of(floor_slots);
+        const int64_t floor_b = xcache.bytes_of(floor_slots) + (int64_t) basalt::core::ExpertCache::kReadPast;
         int64_t keep = mapped - (want_free - (int64_t) free_b);
         if (keep < floor_b) {
             keep = floor_b;
@@ -193,7 +194,7 @@ bool Engine::vram_command(const std::string& cmd, std::string& e, bool for_sleep
             }
         res_upload();
         if (!shrunk) { release_quota_homes(); return false; }
-    } else if (mapped < xcache.full_bytes() || !vram_evicted.empty()) {
+    } else if (mapped < xcache.full_mapped_bytes() || !vram_evicted.empty()) {
         std::string gerr;
         if (!xcache.grow(mapped + ((int64_t) free_b - want_free), gerr)) note = " (" + gerr + ")";
         const int64_t live = xcache.slots();
@@ -237,24 +238,42 @@ bool Engine::vram_command(const std::string& cmd, std::string& e, bool for_sleep
             fills.push_back({slot, b, (int64_t) lay.blob_size(layer, pick % g.n_expert), pick});
             filled[(size_t) pick] = 1;
         }
-        // after a SLEEP the RAM copy is registered again in address order (WAKE): the copies follow it
-        const bool repinning = src.complement_unpinned();
-        if (repinning)
-            std::sort(fills.begin(), fills.end(),
-                      [](const Fill& x, const Fill& y) { return std::less<const uint8_t*>()(x.b, y.b); });
-        for (const Fill& f : fills) {
-            if (repinning && !src.repin_wait(f.b, (uint64_t) f.bytes)) {
-                e = "VRAM: the RAM copy could not be registered again";
-                release_quota_homes();
-                return false;
+        // Without a RAM complement, faulting in thousands of individual blobs on wake serializes the disk reads.
+        // Reuse the startup loader's parallel reads, and publish the slots only once the whole pass succeeds.
+        if (!fills.empty() && o.resident_cpu_experts && srcp == &src && !src.complement_ready()) {
+            std::vector<std::pair<int32_t, int32_t>> pairs;
+            std::vector<int32_t> slots;
+            for (const Fill& f : fills) {
+                pairs.emplace_back((int32_t) (f.pick / g.n_expert), (int32_t) (f.pick % g.n_expert));
+                slots.push_back(f.slot);
             }
-            if (!xcache.fill_slot_queued(f.slot, f.b, ferr, f.bytes)) {
+            basalt::core::LoadPlan reads;
+            basalt::core::Loader loader;
+            if (!basalt::core::plan_cache_slots(reads, src, xcache, 0, pairs.data(), slots.data(),
+                                                (int64_t) pairs.size(), ferr) || !loader.run(reads, ferr)) {
                 e = "VRAM: refilling the cache failed: " + ferr;
-                release_quota_homes();
                 return false;
             }
+        } else {
+            // after a SLEEP the RAM copy is registered again in address order (WAKE): the copies follow it
+            const bool repinning = src.complement_unpinned();
+            if (repinning)
+                std::sort(fills.begin(), fills.end(),
+                          [](const Fill& x, const Fill& y) { return std::less<const uint8_t*>()(x.b, y.b); });
+            for (const Fill& f : fills) {
+                if (repinning && !src.repin_wait(f.b, (uint64_t) f.bytes)) {
+                    e = "VRAM: the RAM copy could not be registered again";
+                    release_quota_homes();
+                    return false;
+                }
+                if (!xcache.fill_slot_queued(f.slot, f.b, ferr, f.bytes)) {
+                    e = "VRAM: refilling the cache failed: " + ferr;
+                    release_quota_homes();
+                    return false;
+                }
+            }
+            if (!xcache.sync_queued(ferr)) { e = "VRAM: " + ferr; release_quota_homes(); return false; }
         }
-        if (!xcache.sync_queued(ferr)) { e = "VRAM: " + ferr; release_quota_homes(); return false; }
         for (const Fill& f : fills) {
             host_res[(size_t) f.pick] = f.slot;
             xcache.restore(f.pick / g.n_expert, f.pick % g.n_expert, f.slot);   // the shrink retired the cache's entry
@@ -335,6 +354,7 @@ int Engine::init_memory() {
         }
     }
     report_expert_tiers();
+    share_slots();
     // a VRAM shrink's RAM homes stop 256 MiB above the reserve
     src.set_homes_reserve(256ull << 20);
     if (const uint64_t avail = basalt::platform::available_memory(); avail > 0)

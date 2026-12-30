@@ -8,10 +8,14 @@ basalt::model::Result Session::decision_wave(std::vector<basalt::core::ScoreBran
     using basalt::model::Status;
     std::string err;
     if (!e_.commit_settle(err) || !e_.ver.wait_commit(err)) return {Status::Error, err};
-    if (!e_.solo() && !e_.solo_enter(b_, prefix)) return {Status::NotImplemented, {}};
+    e_.solo_err_.clear();
+    if (!e_.solo() && !e_.solo_enter(b_, prefix)) {
+        if (!e_.solo_err_.empty()) return {Status::Error, e_.solo_err_};
+        return {Status::NotImplemented, {}};
+    }
     if (!decision_branches()) return {Status::NotImplemented, {}};
     if (!prefix) {
-        if (!e_.zero_slot(b_, err)) return {Status::Error, err};
+        if (const auto result = e_.zero_slot(b_); !result.ok()) return result;
         if (e_.solo_bound_ && e_.solo_bound_ != &e_.ss) e_.make_view(*e_.solo_bound_, b_);
     }
     e_.ver.set_solo_rope_offset(e_.vis_rope_offset(b_));

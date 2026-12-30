@@ -1,0 +1,39 @@
+{
+  "submitter": "SVWebo",
+  "date": "2026-12-29",
+  "commit": "f81bbd5e3f",
+  "engine_version": "0.11.0",
+  "preset": "community-1",
+  "model": "Mistral-5-Nano",
+  "gpus": [
+    {
+      "name": "RTX 3060",
+      "vram_gib": 12,
+      "power_w": 170,
+      "pcie": "4.0 x16",
+      "h2d_gbps": 25.1,
+      "sm_mhz": 1905,
+      "mem_mhz": 7301
+    }
+  ],
+  "ram_gib": 126,
+  "cpu": "12th Gen Intel Core i5-12400, 6 cores",
+  "ram_gbps": 38.4,
+  "os": "Linux",
+  "quant": "MXFP4",
+  "kv": "int8",
+  "prefill_16k_tps": 1713.7,
+  "prefill_64k_tps": 1471.7,
+  "decode_tps": 124.7,
+  "decode_conv_tps": 62.9,
+  "decode_struct_tps": 174.6,
+  "decode_prose_tps": 69.1,
+  "accept_conv_pct": 56.1,
+  "accept_struct_pct": 98.5,
+  "accept_prose_pct": 58.8,
+  "draft_len_conv": 1.2,
+  "draft_len_struct": 15.1,
+  "draft_len_prose": 1.1,
+  "engine_args": "--gpu 0 --max-context 59375 --kv int8",
+  "notes": "Pack: Mistral-5-Nano-Preview-MXFP4.basalt from jesdga/Mistral-5-Nano-Basalt @ 3a568342. Image built with BASALT_MODELS=\"qwen4exp;mistral5\", same commit. Pack on a ZFS dataset with recordsize=16K."
+}

@@ -1,4 +1,7 @@
 // src/program/serve/commands.cpp - scheduling and protocol command dispatch.
+#include "busy_scope.hpp"
+#include "err_line.hpp"
+#include "basalt/log_text.hpp"
 #include "park_due.hpp"
 #include "state.hpp"
 #include "sleep_order.hpp"
@@ -23,20 +26,6 @@ struct BusyClock {
     }
 };
 
-// arms the stall watchdog over a request, batch window, or heavy idle GPU/disk command
-struct BusyScope {
-    bool prev;
-    explicit BusyScope(const char* where = "request") : prev(basalt::core::progress().busy.load()) {
-        basalt::core::progress_beat();
-        basalt::core::progress_at(where);
-        basalt::core::progress().busy.store(true);
-    }
-    ~BusyScope() {
-        basalt::core::progress().busy.store(prev);
-        if (!prev) basalt::core::progress_at("idle");
-    }
-};
-
 // if a rejected SGEN/BGEN line carried a GENT `@<seq>` token handle, drop it so gent_ids never leaks
 void drop_gent_ref(Runtime& rt, const char* tail) {
     if (tail == nullptr) return;
@@ -49,12 +38,13 @@ void drop_gent_ref(Runtime& rt, const char* tail) {
     rt.gent_ids.erase((uint64_t) seq);
 }
 
-bool is_request_line(const std::string& line) {
+}  // namespace
+
+bool Runtime::is_request_line(const std::string& line) {
     return line.rfind("GEN ", 0) == 0 || line.rfind("GENI ", 0) == 0 ||
            line.rfind("SGEN ", 0) == 0 || line.rfind("SGENI ", 0) == 0 ||
            line.rfind("BGEN ", 0) == 0 || line.rfind("BGENI ", 0) == 0;
 }
-}  // namespace
 
 uint64_t fnv1a(const void* data, size_t n, uint64_t h) {
     const uint8_t* p = (const uint8_t*) data;
@@ -162,6 +152,16 @@ void Runtime::stats_tick(bool force) {
 }
 
 Flow Runtime::dispatch() {
+    struct EndRequest {
+        Runtime& rt;
+        ~EndRequest() {
+            if (!rt.request_active) return;   // only the command thread changes it
+            std::lock_guard<std::mutex> lk(rt.in_mu);
+            rt.request_active = false;
+            rt.stop_req.store(rt.stdin_lost.load());
+        }
+    } end_request{*this};
+    drain_partial_releases();
     if (batch_on()) {
         // another admission is on its way: its lines come before the next round (bounded, should the request go away)
         int hold_r = 0;
@@ -210,7 +210,7 @@ Flow Runtime::dispatch() {
         // asleep, the GPU is not the engine's to call (sleep_order.hpp): the idle work below, all of which reads it,
         // waits for the WAKE
         if (!asleep) {
-            vram_commit_sweep();
+            const BusyScope busy_scope("idle KV ceiling");
             kv_ceiling_note();   // between requests too: the free VRAM also moves without the KV
         }
         // idle: once no line has come for a second (a client's next turn usually comes sooner), what a crash would
@@ -218,12 +218,12 @@ Flow Runtime::dispatch() {
         // waits
         bool got = try_next_line(line), parking = true;
         int park_wait_ms = 0;   // >0: the wait is open only until a conversation ripens for parking, and for that long
-        if (!got && !asleep) expire_idle_conversations();   // after the read: a turn already waiting keeps its KV
+        if (!got && !asleep && expire_idle_conversations()) stats_tick(true);   // after the read: a turn already waiting keeps its KV
         if (!got && !asleep) prefault_during_idle();
         std::string pe;
+        const auto idle_wait = [&](int ms) { return jev_cache.armed ? std::min(ms, jev_cache.remaining_ms()) : ms; };
         while (!asleep && !got && (disk.enabled() || parking || park_wait_ms > 0)) {
-            const int wait = park_wait_ms > 0 ? park_wait_ms : 1000;
-            const int r = next_idle_line(jev_cache.armed ? std::min(wait, jev_cache.remaining_ms()) : wait);
+            const int r = next_idle_line(idle_wait(park_wait_ms > 0 ? park_wait_ms : 1000));
             if (r < 0) { basalt::log::info("basalt serve", "input pipe closed"); return Flow::quit; }
             got = r == 1;
             while (!got && !(got = try_next_line(line)) && disk.enabled()) {
@@ -232,14 +232,13 @@ Flow Runtime::dispatch() {
             }
             if (got) break;
             if (!expire_jev(pe)) { std::printf("ERR %s\n", pe.c_str()); return Flow::error; }
-            shed_if_low();   // RAM fell below the guard while idle: trim now, not when the next request waits on it
             if (parking || park_wait_ms > 0) {
                 park_wait_ms = 0;
                 finish_park_prefault(true);
                 const BusyScope busy_scope("park idle");
                 parking = park_idle_engine(pe);
             }
-            if (!pe.empty()) { std::printf("ERR %s\n", pe.c_str()); return Flow::error; }
+            if (!pe.empty()) { emit_err("%s", pe.c_str()); return Flow::error; }
             prefault_during_idle();
             // Nothing parked, but a conversation idle for less than the park's grace becomes parkable on its own:
             // the wait stays open until it ripens, sized to exactly that, instead of the engine blocking on the pipe
@@ -252,13 +251,12 @@ Flow Runtime::dispatch() {
         }
         // with --conversation-idle-seconds the wait wakes now and then, so an abandoned conversation expires on a quiet engine
         while (!asleep && !got && (o.conversation_idle_seconds > 0 || jev_cache.armed)) {
-            const int wait = jev_cache.armed ? jev_cache.remaining_ms() : kExpireCheckMs;
-            const int r = next_idle_line(o.conversation_idle_seconds > 0 ? std::min(wait, kExpireCheckMs) : wait);
+            const int r = next_idle_line(idle_wait(kExpireCheckMs));
             if (r < 0) { basalt::log::info("basalt serve", "input pipe closed"); return Flow::quit; }
             if ((got = r == 1 || try_next_line(line))) break;
             const BusyScope busy_scope("expire idle");
             if (!expire_jev(pe)) { std::printf("ERR %s\n", pe.c_str()); return Flow::error; }
-            if (o.conversation_idle_seconds > 0) expire_idle_conversations();
+            if (expire_idle_conversations()) stats_tick(true);
         }
         if (!got && next_idle_line(-1) < 0) { basalt::log::info("basalt serve", "input pipe closed"); return Flow::quit; }
     }
@@ -275,6 +273,7 @@ Flow Runtime::dispatch() {
     }
     if (line.rfind("BYIELD", 0) == 0) return Flow::next;   // for a prompt read that has ended meanwhile
     if (line.rfind("ENC ", 0) == 0 || line.rfind("ENCM ", 0) == 0 || line.rfind("ENCV ", 0) == 0) {   // the in-engine encoder, between requests and windows
+        const BusyScope busy_scope("encode");
         enc_command(line);
         return Flow::next;
     }
@@ -358,7 +357,11 @@ Flow Runtime::dispatch() {
         if (!batch_on()) stats_peer_slots();
         return Flow::next;
     }
-    if (line.rfind("PMATCH ", 0) == 0 || line.rfind("PFREE ", 0) == 0) {   // a prompt held by handle, between requests and windows
+    if (line.rfind("LEFT ", 0) == 0) {
+        left_command(line);
+        return Flow::next;
+    }
+    if (line.rfind("PMATCH ", 0) == 0) {   // match a held prompt against slots between requests and windows
         prompt_command(line);
         return Flow::next;
     }

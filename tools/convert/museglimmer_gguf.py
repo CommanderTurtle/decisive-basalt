@@ -11,7 +11,7 @@ import model_sections as S
 from gguf_reader import GGUFFile
 from model_file import ModelFile, Stream
 
-TEXT = {6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 29, 30, 40}
+TEXT = {6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 29, 30, 40, 42}
 DRAFT = {2, 8, 12, 13, 14, 30}
 A = "museglimmer."
 
@@ -109,6 +109,8 @@ class Plan:
 
     def matrix(self, src, key, cols, rows, rotary=False, draft=False, part=None):
         t = src.need(key, cols if part is None else cols*5, rows)
+        check(not (key == "token_embd.weight" and t.type_id == 40),
+              f"{key}: NVFP4 embeddings are unsupported by the Muse Glimmer runtime")
         check(t.type_id in (DRAFT if draft else TEXT), f"{key}: unsupported {t.type_name}")
         n = t.expected_bytes() // (5 if part is not None else 1)
 

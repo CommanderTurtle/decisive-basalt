@@ -27,23 +27,16 @@ void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap) {
     // the experts' buffers, from the arena's base: the MLP's input (mix, its controller, nrm) is read before any is written
     Carve x = c;
     x.at = arena;
-    // The NVFP4 experts share xq with Q8_1. The FP16 path reads H in place, so only token rows occupy xq.
-#if BASALT_CUDA_CC >= 100
+    // the NVFP4 experts' FP4 planes take xq's place (an NVFP4 layer has no q8_1 rows): the packed planes are narrower
+    // than the Q8_1 rows they replace, the fallback path's FP16 rows wider, so the buffer is as large as either needs
     const size_t a4h = fp4::a4_bytes((int64_t) P, 2 * g.n_ff_exp, (int) g.n_expert), a4x = fp4::token_bytes((int64_t) R, 2 * (int64_t) E);
     const size_t xq_bytes = std::max(mmq::q8_bytes((int64_t) P, (int64_t) E), a4h + 256 + a4x);
-#else
-    const size_t xq_bytes = std::max(mmq::q8_bytes((int64_t) P, (int64_t) E), fp4::token_bytes(R, E));
-#endif
     b.xq = x.take<uint8_t>(xq_bytes);
     b.gu = x.take<float>(P * 2 * (size_t) g.n_ff_exp);
     b.h = x.take<float>(P * (size_t) g.n_ff_exp);
     b.moe = b.h;
-#if BASALT_CUDA_CC >= 100
     b.a4h = b.xq;
     b.a4x = b.xq ? (uint8_t*) b.xq + ((a4h + 255) & ~(size_t) 255) : nullptr;
-#else
-    b.a4x = b.xq;
-#endif
     // the experts' input rows are rounded from nrm while it is read, so they end before it
     if (c.base && (uint8_t*) b.xq + xq_bytes > (uint8_t*) b.nrm)
         throw std::logic_error("inkling2 prompt: the experts' input rows overlap the MLP's normed rows");
@@ -67,9 +60,7 @@ void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap) {
     b.tokd = c.take<int32_t>(R);
     b.ident = c.take<int32_t>(P);
     b.dbounds = c.take<int32_t>(2);
-#if BASALT_CUDA_CC >= 100
     b.gsh = c.take<float>(fp4::scale_count((int64_t) P, (int) g.n_expert));
-#endif
     b.gsx = c.take<float>(R);
     b.tile_off = c.take<int32_t>((size_t) g.n_expert + 1);
     b.blk_off = c.take<int32_t>((size_t) g.n_expert + 1);
@@ -99,6 +90,9 @@ Prompt::~Prompt() {   // every read synced its streams before it returned
         }
     }
     cudaSetDevice(lane_[0].device);   // the main card's allocations
+    for (cudaEvent_t& e : pace_)
+        if (e) cudaEventDestroy(e);
+    if (beside_stream_) cudaStreamDestroy(beside_stream_);
     if (hand_) cudaFreeHost(hand_);
     for (void* q : {(void*) px_nrm_, (void*) px_ids_, (void*) px_rw_, (void*) px_out_, (void*) px_cnt_})
         if (q) cudaFreeHost(q);
@@ -137,6 +131,15 @@ bool Prompt::init(std::string& err) {
         }
         if (!init_lane(err)) return false;
     }
+    int lo = 0, hi = 0;
+    cudaDeviceGetStreamPriorityRange(&lo, &hi);
+    if (cudaStreamCreateWithPriority(&beside_stream_, cudaStreamNonBlocking, lo) != cudaSuccess ||
+        cudaEventCreateWithFlags(&pace_[0], cudaEventDisableTiming) != cudaSuccess ||
+        cudaEventCreateWithFlags(&pace_[1], cudaEventDisableTiming) != cudaSuccess) {
+        cudaGetLastError();
+        err = "cannot create the prompt path's paced stream";
+        return false;
+    }
     {   // the peer prefill arena's pairs' real expert ids, read back for the per-chunk take (gpu-mode peer only).
         // Sized for kPromptChunk-row chunks: the wide chunk needs one card and no peer (wide_possible), so a
         // peer-mode read never takes it and its pairs never exceed kPromptChunk * n_used.
@@ -166,7 +169,7 @@ bool Prompt::init(std::string& err) {
     }
     if (first_spill_ >= 0) {
         Lane& k = lane_[0];
-        if (cudaStreamCreateWithFlags(&k.copy, cudaStreamNonBlocking) != cudaSuccess ||
+        if (cudaStreamCreateWithPriority(&k.copy, cudaStreamNonBlocking, lo) != cudaSuccess ||
             cudaEventCreateWithFlags(&k.freed, cudaEventDisableTiming) != cudaSuccess ||
             cudaEventCreateWithFlags(&k.staged, cudaEventDisableTiming) != cudaSuccess) {
             cudaGetLastError();
@@ -427,7 +430,7 @@ bool Prompt::init_lane(std::string& err) {
 
 model::Result Prompt::read(const model::PrefillRequest& r, std::vector<int32_t>& hist, const std::vector<VisitCache>& caches,
                    DsparkHook& dspark, void* stream, const Prepare& prepare) {
-    bind(caches, dspark, stream);
+    bind(caches, dspark, r.beside ? (void*) beside_stream_ : stream);
     beside_ = r.beside;
     struct Alone {
         bool& b;
@@ -630,9 +633,13 @@ bool Prompt::chunk(const int32_t* tokens, const float* emb, int rows, int64_t po
         if (gi > 0) cross(segs_[gi - 1].card, sg, rows);
         for (size_t si = sg.s0; si < sg.s1; ++si) {
             const Step& s = walk_.steps[si];
-            if (beside_ && si % kBesideSteps == 0)   // a slice's share of the step budget (model/beside.hpp)
-                model::beside_take(((int64_t) rows * std::min<int64_t>(kBesideSteps, (int64_t) walk_.steps.size() - (int64_t) si) +
-                                    (int64_t) walk_.steps.size() - 1) / (int64_t) walk_.steps.size());
+            if (beside_ && si % kBesideSteps == 0) {   // a slice's share of the step budget (model/beside.hpp)
+                const size_t i = si / kBesideSteps;
+                if (i >= 2) cudaEventSynchronize(pace_[i % 2]);
+                model::beside_take(model::beside_slice_cost(
+                    rows, (int) std::min<int64_t>(kBesideSteps, (int64_t) walk_.steps.size() - (int64_t) si),
+                    (int) walk_.steps.size(), pos0));
+            }
             if (const int k = ds_->slot_of_visit(s.visit); k >= 0) {   // the drafter's features: the visit's input rows
                 if (cur_ == 0) cudaMemcpyAsync(ds_->tap(k), buf(s.hid), (size_t) rows * E * 4, cudaMemcpyDeviceToDevice, strm());
                 else tap_across(k, buf(s.hid), rows);
@@ -642,6 +649,8 @@ bool Prompt::chunk(const int32_t* tokens, const float* emb, int rows, int64_t po
                 err = fail_why_.empty() ? staging_failed() : fail_why_;
                 return false;
             }
+            if (beside_ && (si % kBesideSteps == kBesideSteps - 1 || si + 1 == walk_.steps.size()))
+                cudaEventRecord(pace_[(si / kBesideSteps) % 2], strm());
         }
     }
     if (ds_->on()) {   // and every row's final normed state, then the rows' context keys and values

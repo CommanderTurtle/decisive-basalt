@@ -49,6 +49,7 @@ void gather_q8(const void* xq, int64_t src_rows, const int32_t* ids, void* dst, 
 /// dst rows of the same indices (`ld_dst` floats apart, via `ids`: dst row = ids[row], an identity table works).
 /// `total_rows`: the rows of xq; `max_rows`: the most rows one expert has (the launch grid).
 struct Product {
+    /// MXFP4: every expert's matrix starts at a multiple of 8 bytes, here and through `w_ptrs`.
     const void* w = nullptr;
     int type = -1;
     int64_t w_rows = 0, w_cols = 0;
@@ -64,6 +65,13 @@ struct Product {
     int64_t opt_rows = 0;
     /// Optional device array of `n` weight matrix pointers (one per expert); when set, overrides `w` + `expert_bytes`.
     const void* const* w_ptrs = nullptr;
+    /// MXFP4 only: the squared ReLU of the outputs under the soft clamp `relu2_cap`, relu(cap tanh(y / cap))^2, goes to these
+    /// `total_rows` quantized activation rows (row i of xq to row i) instead of dst.
+    void* relu2_q8 = nullptr;
+    float relu2_cap = 0.0f;
+    /// MXFP4 only: the down matrix uses mxfp4_permute_down_colmajor's layout. The int8 kernel stages and transposes it
+    /// before the same MMA path as the row-major product; other MMQ formats must not set this flag.
+    bool colmajor_w4 = false;
 };
 
 /// Optional per-expert NVFP4 FP32 scale tails {s_gate, s_up, s_down, 0} for `swiglu_clamped_quantize`.
@@ -83,8 +91,8 @@ void swiglu_clamped_quantize(const float* gate, const float* up, void* xq, int d
 
 /// Readies on the current device every tile `Context::run` may launch for weights of `ggml_type` with `w_rows` rows (its
 /// kernels loaded, their shared memory limit raised): done at a tile's first launch, that waits for the copies queued on
-/// the card. Set `pointer_weights` when the prompt path can launch products using per-expert pointers as well.
-void load(int ggml_type, int64_t w_rows, bool pointer_weights = false);
+/// the card.
+void load(int ggml_type, int64_t w_rows);
 
 /// The most matrices one MXFP8 product takes.
 constexpr int kMxfp8Experts = 1024;

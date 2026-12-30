@@ -349,10 +349,10 @@ def splice_experts_mxfp8(a) -> None:
     meta = json.loads(base.read("meta"))
     if (meta.get("gguf_kv") or {}).get("general.architecture") != "qwen4exp":
         die(f"{src} is no qwen4exp pack")
-    layers = G4.parse_layers(a.experts_mxfp8)
-    if not layers:
-        die("--experts-mxfp8 names no layer")
     try:
+        layers = G4.parse_layers(a.experts_mxfp8)
+        if not layers:
+            die("--experts-mxfp8 names no layer")
         ck = C.Checkpoint(a.checkpoint)
         ex = C.ExpertsMxfp8(ck, layers, base_expert_layout(base.read("experts.layout").decode("utf-8")),
                             (str(src), base.section("experts")[0]))
@@ -618,7 +618,8 @@ def add_dspark(a) -> None:
         die(f"missing input: {pack}")
     if a.roll_back:
         try:
-            undo_append(str(pack), a.undo_dir)
+            from legacy_pack import is_undo_dir, undo_legacy_pack
+            (undo_legacy_pack if is_undo_dir(a.undo_dir) else undo_append)(str(pack), a.undo_dir)
         except (ValueError, OSError) as e:
             die(str(e))
         print(f"done: {pack} is back to {pack.stat().st_size} bytes")

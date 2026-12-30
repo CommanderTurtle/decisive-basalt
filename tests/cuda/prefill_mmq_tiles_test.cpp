@@ -21,11 +21,11 @@
 #include "basalt/prefill/moe_mmq.hpp"
 
 #include "basalt/ggml/ggml.h"
+#include "basalt/platform/clock.hpp"
 
 #include <cuda_runtime.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -44,9 +44,10 @@ constexpr int C = 768;     // values a weight row: three of the kernel's 256-val
 constexpr int LD = 256;    // floats from an output row to the next; a row's values are its first w_rows
 constexpr int FEW = 5;     // the experts of the stream-k launch
 constexpr int GROUP = 32;  // one warp reads the expert boundaries
+constexpr int MANY = 70;   // two votes of a warp do
 
 const ggml_type kFormats[] = {
-    GGML_TYPE_Q2_0,  GGML_TYPE_Q8_0,    GGML_TYPE_Q5_0,   GGML_TYPE_Q5_1,  GGML_TYPE_Q2_K,    GGML_TYPE_Q3_K,  GGML_TYPE_Q4_K,
+    GGML_TYPE_Q1_0,  GGML_TYPE_Q2_0,  GGML_TYPE_Q8_0,    GGML_TYPE_Q5_0,   GGML_TYPE_Q5_1,  GGML_TYPE_Q2_K,    GGML_TYPE_Q3_K,  GGML_TYPE_Q4_K,
     GGML_TYPE_Q5_K,  GGML_TYPE_Q6_K,    GGML_TYPE_IQ1_S,  GGML_TYPE_IQ1_M, GGML_TYPE_IQ2_XXS, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ2_S,
     GGML_TYPE_IQ3_XXS, GGML_TYPE_IQ3_S, GGML_TYPE_IQ4_NL, GGML_TYPE_IQ4_XS, GGML_TYPE_MXFP4,  GGML_TYPE_NVFP4,
 };
@@ -154,6 +155,7 @@ struct Weights {
 struct Stats {
     int launches = 0;
     double rms_max = 0.0, rms_sum = 0.0, row_max = 0.0, val_max = 0.0;
+    double max_abs = 0, max_rel = 0;
     uint64_t hash = 1469598103934665603ull;
     bool ok = true;
 };
@@ -166,7 +168,7 @@ struct Rig {
     cudaStream_t s;
     Rig(int sms, cudaStream_t s)
         : sms(sms), rows_max(std::max(2 * 128 + 2, 128 + 3 * sms)), x((size_t) rows_max * C), x_dev(x.size() * 4),
-          xq(mmq::q8_bytes(rows_max, C)), dst((size_t) rows_max * LD * 4), bounds((size_t) (std::max(sms, GROUP) + 1) * 4),
+          xq(mmq::q8_bytes(rows_max, C)), dst((size_t) rows_max * LD * 4), bounds((size_t) (std::max(sms, MANY) + 1) * 4),
           ident((size_t) rows_max * 4), s(s) {
         std::mt19937 rng(4242);
         std::normal_distribution<float> nd(0.0f, 1.0f);
@@ -193,8 +195,10 @@ struct Rig {
         const int rows = b[(size_t) n];
         if (rows + skip > rows_max) throw std::runtime_error("a launch of more rows than the rig holds");
         ck(cudaMemcpyAsync(bounds.p, b.data(), b.size() * 4, cudaMemcpyHostToDevice, s), "bounds");
-        std::vector<float> out[2];
-        for (int ptr = 0; ptr < 2; ++ptr) {
+        const bool compare_words = opt == 128 &&
+                                   (w.t == GGML_TYPE_Q8_0 || w.t == GGML_TYPE_IQ1_S || w.t == GGML_TYPE_Q6_K);
+        std::vector<float> out[3];
+        for (int ptr = 0; ptr < (compare_words ? 3 : 2); ++ptr) {
             ck(cudaMemsetAsync(dst.p, 0xFF, (size_t) rows_max * LD * 4, s), "dst");   // every float a NaN nothing computes
             mmq::Product p;
             p.w = ptr ? nullptr : w.flat.p; p.type = (int) w.t; p.w_rows = W; p.w_cols = C; p.expert_bytes = w.mb;
@@ -202,17 +206,31 @@ struct Rig {
             p.total_rows = rows_max - skip; p.max_rows = most; p.dst = dst.as<float>(); p.ld_dst = LD;
             p.opt_rows = opt;
             if (ptr) p.w_ptrs = w.ptrs.as<const void*>();
-            ctx.run(p, s);
+            if (ptr == 2) {
+                // Offset the same activation plane by a word to force the scalar copy.
+                const size_t bytes = mmq::q8_bytes(rows_max, C);
+                Dev shifted(bytes + sizeof(int));
+                int* const words = shifted.as<int>() + 1;
+                ck(cudaMemcpyAsync(words, xq.p, bytes, cudaMemcpyDeviceToDevice, s), "shift Q8 rows");
+                p.xq = words;
+                ctx.run(p, s);
+                ck(cudaStreamSynchronize(s), "shifted product");
+            } else {
+                ctx.run(p, s);
+            }
             out[ptr].resize((size_t) rows_max * LD);
             ck(cudaMemcpyAsync(out[ptr].data(), dst.p, out[ptr].size() * 4, cudaMemcpyDeviceToHost, s), "dst");
             ck(cudaStreamSynchronize(s), "launch");
         }
+        if (compare_words && std::memcmp(out[0].data(), out[2].data(), out[0].size() * 4) != 0)
+            throw std::runtime_error("aligned and shifted activation loads differ");
         const std::vector<float>& d = out[0];
         // the reference, and what was written
         std::vector<int32_t> expert((size_t) rows);
         for (int e = 0; e < n; ++e)
             for (int32_t r = b[(size_t) e]; r < b[(size_t) e + 1]; ++r) expert[(size_t) r] = e;
         std::vector<double> num((size_t) rows), den((size_t) rows), far((size_t) rows);
+        std::vector<double> abs_err((size_t) rows), rel_err((size_t) rows);
         std::vector<char> bad((size_t) rows_max, 0);
         parallel(rows_max, [&](int r) {
             const float* dr = d.data() + (size_t) r * LD;
@@ -240,7 +258,9 @@ struct Rig {
                 e2 += err * err;
                 r2 += ref * ref;
                 worst = std::max(worst, std::fabs(err));
+                rel_err[(size_t) r] = std::max(rel_err[(size_t) r], std::fabs(err) / std::max(std::fabs(ref), 1e-3));
             }
+            abs_err[(size_t) r] = worst;
             num[(size_t) r] = e2;
             den[(size_t) r] = r2;
             far[(size_t) r] = r2 > 0.0 ? worst / std::sqrt(r2 / W) : 0.0;
@@ -253,6 +273,8 @@ struct Rig {
             r2 += den[(size_t) r];
             if (den[(size_t) r] > 0.0) row = std::max(row, std::sqrt(num[(size_t) r] / den[(size_t) r]));
             val = std::max(val, far[(size_t) r]);
+            st.max_abs = std::max(st.max_abs, abs_err[(size_t) r]);
+            st.max_rel = std::max(st.max_rel, rel_err[(size_t) r]);
         }
         const double rms = r2 > 0.0 ? std::sqrt(e2 / r2) : 0.0;
         const bool same = std::memcmp(out[0].data(), out[1].data(), out[0].size() * 4) == 0;
@@ -284,8 +306,8 @@ bool format(Rig& rig, ggml_type t, bool list) {
             return false;
         }
         const int many = std::max(rig.sms, FEW);
-        const Weights w(t, W, std::max(many, GROUP), rng);
-        mmq::load((int) t, W, true);
+        const Weights w(t, W, std::max(many, MANY), rng);
+        mmq::load((int) t, W);
         rig.quantize(t);
         for (int opt = 8; opt <= 128; opt += 8) {
             // stream-k: a full tile, no rows, one row, a row less than the tile, two rows
@@ -296,12 +318,13 @@ bool format(Rig& rig, ggml_type t, bool list) {
             rig.launch(w, cnt, opt, "an expert an SM", list, st);
         }
         // Cover both ends of a group inside a longer batch, then remove its prefix and compare the same rows.
-        for (int n : {16, GROUP}) {
+        for (int n : {16, GROUP, MANY}) {
             std::vector<int32_t> cnt((size_t) n);
             cnt[1] = 1;
             cnt[3] = 129;
             cnt[(size_t) n / 2] = 8;
             cnt.back() = 33;
+            if (n > GROUP) cnt[GROUP - 1] = 9, cnt[GROUP] = 1;   // both sides of the first vote's boundary
             rig.quantize(t);
             const uint64_t full = rig.launch(w, cnt, 8, "skewed group", list, st, 17);
             rig.quantize(t, 17);
@@ -309,15 +332,16 @@ bool format(Rig& rig, ggml_type t, bool list) {
             if (full != part) throw std::runtime_error(std::string(ggml_type_name(t)) + " group changed without prefix");
         }
     }
+    std::printf("%s: max absolute %.6g, max relative (1e-3 floor) %.6g\n", ggml_type_name(t), st.max_abs, st.max_rel);
     std::printf("%s: %d launches, relative RMS at most %.2e (mean %.2e), worst row %.2e, worst value %.3f of its row's RMS, "
                 "hash %016llx  %s\n", ggml_type_name(t), st.launches, st.rms_max, st.rms_sum / st.launches, st.row_max,
                 st.val_max, (unsigned long long) st.hash, st.ok ? "ok" : "FAIL");
     return st.ok;
 }
 
-// --bench: one product of 16 experts at a gate/up pair's shape, timed both ways to address the weights
+// --bench: one product of 16 experts at a gate/up pair's shape, at a row count a tile width, timed both ways to address the weights
 void bench(cudaStream_t s) {
-    constexpr int W = 1280, COLS = 2560, N = 16, ROWS = N * 256, RUNS = 5, REPS = 20;
+    constexpr int W = 1280, COLS = 2560, N = 16, ROWS = N * 256, RUNS = 5, REPS = 40;
     std::vector<float> x((size_t) ROWS * COLS);
     std::mt19937 rng(99);
     std::normal_distribution<float> nd(0.0f, 1.0f);
@@ -328,10 +352,10 @@ void bench(cudaStream_t s) {
     mmq::Context ctx;
     for (ggml_type t : kFormats) {
         const Weights w(t, W, N, rng, COLS, false);
-        mmq::load((int) t, W, true);
+        mmq::load((int) t, W);
         mmq::quantize(x_dev.as<float>(), nullptr, xq.p, (int) t, COLS, COLS, ROWS, s);
         std::printf("%s 1280 x 2560, 16 experts:", ggml_type_name(t));
-        for (int per : {256, 100}) {
+        for (int per : {256, 100, 64, 40, 24, 16, 8}) {
             std::vector<int32_t> b((size_t) N + 1);
             for (int e = 0; e <= N; ++e) b[(size_t) e] = e * per;
             ck(cudaMemcpyAsync(bounds.p, b.data(), b.size() * 4, cudaMemcpyHostToDevice, s), "bounds");

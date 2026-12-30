@@ -1,13 +1,16 @@
 // src/models/qwen4exp/decode/session.cpp - the session's state layout, KV mapping, zeroing and copying.
 #include "basalt/models/qwen4exp/decode/session.hpp"
 #include "session_internal.hpp"
+#include "layer_internal.hpp"
+#include "basalt/models/qwen4exp/kernels/kv_disk.hpp"
 #include "basalt/models/qwen4exp/kernels/mrope.hpp"
 #include "basalt/core/progress.hpp"
 #include "basalt/models/qwen4exp/decode/kv_arena.hpp"
+#include "basalt/platform/clock.hpp"
 #include <algorithm>
 
 #include "basalt/models/qwen4exp/kernels/qsa.hpp"
-#include "basalt/models/qwen4exp/kernels/kv_stream.hpp"
+#include "basalt/models/qwen4exp/kernels/loop_adapter.hpp"
 #include "basalt/kernels/elementwise.hpp"
 #include "basalt/kernels/quantize_act.hpp"
 #include "basalt/models/qwen4exp/kernels/s2_expert_grouped.hpp"
@@ -20,7 +23,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -33,6 +35,27 @@ constexpr uint64_t SESSION_STATE_ALIGN = 256;
 
 uint64_t align_up(uint64_t n, uint64_t a) { return (n + a - 1) / a * a; }
 
+void session_state_counts(const ModelGeometry& g, int64_t layer_lo, int64_t layer_hi,
+                          int64_t& q_ord0, int64_t& q_alloc, int64_t& q_total,
+                          int64_t& gdn_ord0, int64_t& gdn_alloc) {
+    const auto& la = basalt::kernels::loop_adapter();
+    if (la.loaded() && layer_lo == 0 && layer_hi == g.n_layers) {
+        q_ord0 = 0;
+        q_total = la.n_qsa_virt();
+        q_alloc = std::max<int64_t>(q_total, g.n_qsa_layers() > 0 ? 1 : 0);
+        gdn_ord0 = 0;
+        gdn_alloc = la.n_gdn_virt();
+        return;
+    }
+    const int64_t I = std::max<int64_t>(g.qsa_interval, 1);
+    const int64_t q_n_range = layer_hi / I - layer_lo / I;
+    q_ord0 = layer_lo / I;
+    q_total = g.n_qsa_layers();
+    q_alloc = std::max<int64_t>(q_n_range, q_total > 0 ? 1 : 0);
+    gdn_ord0 = layer_lo - layer_lo / I;
+    gdn_alloc = std::max<int64_t>((layer_hi - layer_lo) - q_n_range, 0);
+}
+
 }  // namespace
 
 /// `NG_HIST` rows of `hc_dim` floats: the PLE conv's history, which is the ONLY PLE state that lives in the
@@ -42,19 +65,22 @@ static uint64_t ple_hist_bytes() {
 }
 
 uint64_t session_bytes(const ModelGeometry& g, int64_t max_cells, int64_t k, int64_t layer_lo, int64_t layer_hi) {
+    return session_bytes(g, max_cells, k, layer_lo, layer_hi, qsa_kv_elastic() > 0);
+}
+
+uint64_t session_bytes(const ModelGeometry& g, int64_t max_cells, int64_t k, int64_t layer_lo, int64_t layer_hi,
+                       bool elastic_kv) {
     if (layer_hi < 0 || layer_hi > g.n_layers) layer_hi = g.n_layers;
     if (layer_lo < 0) layer_lo = 0;
-    // QSA layers are `l % interval == interval-1`, so exactly `bound / interval` of them live below `bound`
-    const int64_t I = std::max<int64_t>(g.qsa_interval, 1);
-    const int64_t q_lo = layer_lo / I, q_hi = layer_hi / I;
-    const int64_t q_n = std::max<int64_t>(q_hi - q_lo, g.n_qsa_layers() > 0 ? 1 : 0);
-    const int64_t gdn_n = std::max<int64_t>((layer_hi - layer_lo) - std::max<int64_t>(q_hi - q_lo, 0), 0);
+    int64_t q_ord0 = 0, q_n = 0, q_total = 0, gdn_ord0 = 0, gdn_n = 0;
+    session_state_counts(g, layer_lo, layer_hi, q_ord0, q_n, q_total, gdn_ord0, gdn_n);
     uint64_t n = 0;
     n += gdn_buffers_bytes(g);
     n += (uint64_t) gdn_n * gdn_state_floats(g) * 4;
     // One QSA state carries the RoPE table; the others borrow it.
-    if (g.n_qsa_layers() > 0)
-        n += qsa_state_bytes(g, max_cells, true) + (uint64_t) (q_n - 1) * qsa_state_bytes(g, max_cells, false);
+    if (q_total > 0)
+        n += qsa_state_bytes(g, max_cells, true, 0, elastic_kv) +
+             (uint64_t) (q_n - 1) * qsa_state_bytes(g, max_cells, false, 0, elastic_kv);
     n += qsa_buffers_bytes(g, max_cells);
     n += moe_buffers_bytes(g, k);
     n += block_buffers_bytes(g);
@@ -78,12 +104,8 @@ uint64_t session_init(const ModelGeometry& g, int64_t max_cells, int64_t k, void
     s.k = k;
     s.layer_lo = layer_lo;
     s.layer_hi = layer_hi;
-    const int64_t I = std::max<int64_t>(g.qsa_interval, 1);
-    const int64_t q_n_range = layer_hi / I - layer_lo / I;
-    s.qsa_ord0 = layer_lo / I;
-    s.qsa_alloc = std::max<int64_t>(q_n_range, g.n_qsa_layers() > 0 ? 1 : 0);
-    s.gdn_ord0 = layer_lo - layer_lo / I;
-    s.gdn_alloc = std::max<int64_t>((layer_hi - layer_lo) - q_n_range, 0);
+    int64_t q_total = 0;
+    session_state_counts(g, layer_lo, layer_hi, s.qsa_ord0, s.qsa_alloc, q_total, s.gdn_ord0, s.gdn_alloc);
 
     gdn_buffers_init(g, take(gdn_buffers_bytes(g)), s.gdn);
     s.gdn_state = (float*) take((uint64_t) s.gdn_alloc * gdn_state_floats(g) * 4);
@@ -94,11 +116,34 @@ uint64_t session_init(const ModelGeometry& g, int64_t max_cells, int64_t k, void
     // rest stay value-initialized nulls.  The FIRST ALLOCATED one (the session's primary, ordinal qsa_ord0)
     // owns the RoPE table that the others - and the prefill staging identity, and the MTP drafter - borrow.
     const uint64_t first = qsa_state_bytes(g, max_cells, true), rest = qsa_state_bytes(g, max_cells, false);
-    s.qsa_state_arena = take(g.n_qsa_layers() > 0 ? first + (uint64_t) (s.qsa_alloc - 1) * rest : 0);
-    s.qsa_states = new QsaState[(size_t) g.n_qsa_layers()]();
+    s.qsa_state_arena = take(q_total > 0 ? first + (uint64_t) (s.qsa_alloc - 1) * rest : 0);
+    s.qsa_states = new QsaState[(size_t) q_total]();
     s.qsa_buf_arena = take(qsa_buffers_bytes(g, max_cells));
 
     uint8_t* qp = (uint8_t*) s.qsa_state_arena;
+    // Disk-backed KV streaming (when --kv-disk is set and slots < total pages): one shared backing store for all
+    // QSA layers of the single active conversation.  INT8 (codes + scales) or FP16 (unquantized K/V).
+    if (!qsa_kv_disk_dir().empty() && g.n_qsa_layers() > 0 && qsa_kv_resident() > 0) {
+        const QsaShapes shapes = qsa_shapes(g);
+        const int64_t pages = (max_cells + shapes.page_size - 1) / shapes.page_size;
+        const int64_t slots = (std::max(qsa_kv_resident(), qsa_kv_resident_min()) + shapes.page_size - 1) / shapes.page_size;
+        if (slots < pages) {
+            s.kv_disk = new basalt::kernels::KvDiskBacking();
+            std::string kerr;
+            // staging holds one verify window's misses: the run's window rows x 514 blocks (kv_stream.hpp)
+            if (!s.kv_disk->init(qsa_kv_disk_dir(), (int) s.qsa_alloc, pages, shapes, kerr,
+                                 basalt::kernels::kKvDiskDefaultRingBlocks,
+                                 basalt::kernels::kv_disk_staging_blocks(shapes, qsa_kv_window_rows()),
+                                 qsa_kv_int8() ? basalt::kernels::kKvInt8 : basalt::kernels::kKvF16)) {
+                basalt::log::error("basalt", "kv_disk: init failed: %s", kerr.c_str());
+                delete s.kv_disk;
+                s.kv_disk = nullptr;
+                delete[] s.qsa_states;
+                s.qsa_states = nullptr;
+                return 0;
+            }
+        }
+    }
     // a layer whose pinned RAM could not be had (KV streaming's host copy) is half-built: going on would have the
     // attention read null host pointers at the first request ("illegal memory access"), so the session fails here
     QsaKvGroup group;   // the layers' pool arrays share one range (elastic states)
@@ -106,7 +151,8 @@ uint64_t session_init(const ModelGeometry& g, int64_t max_cells, int64_t k, void
     qsa_set_kv_group(&group);
     for (int64_t j = 0; j < s.qsa_alloc; ++j)
         if (qsa_state_init(g, max_cells, qp + (j == 0 ? 0 : first + (uint64_t) (j - 1) * rest),
-                           s.qsa_states[s.qsa_ord0 + j], j == 0 ? nullptr : &s.qsa_states[s.qsa_ord0]) == 0) {
+                           s.qsa_states[s.qsa_ord0 + j], j == 0 ? nullptr : &s.qsa_states[s.qsa_ord0], 0,
+                           s.kv_disk, (int) j) == 0) {
             qsa_set_kv_group(nullptr);
             s.kv_group = group.arena;
             session_release(s);
@@ -136,13 +182,11 @@ uint64_t slot_state_bytes(const ModelGeometry& g, int64_t max_cells, int64_t lay
 uint64_t slot_state_bytes(const ModelGeometry& g, int64_t max_cells, int64_t layer_lo, int64_t layer_hi, bool elastic_kv) {
     if (layer_hi < 0 || layer_hi > g.n_layers) layer_hi = g.n_layers;
     if (layer_lo < 0) layer_lo = 0;
-    const int64_t I = std::max<int64_t>(g.qsa_interval, 1);
-    const int64_t q_lo = layer_lo / I, q_hi = layer_hi / I;
-    const int64_t q_n = std::max<int64_t>(q_hi - q_lo, g.n_qsa_layers() > 0 ? 1 : 0);
-    const int64_t gdn_n = std::max<int64_t>((layer_hi - layer_lo) - std::max<int64_t>(q_hi - q_lo, 0), 0);
+    int64_t q_ord0 = 0, q_n = 0, q_total = 0, gdn_ord0 = 0, gdn_n = 0;
+    session_state_counts(g, layer_lo, layer_hi, q_ord0, q_n, q_total, gdn_ord0, gdn_n);
     uint64_t n = 0;
     n += align_up((uint64_t) gdn_n * gdn_state_floats(g) * 4, SESSION_STATE_ALIGN);
-    if (g.n_qsa_layers() > 0) n += align_up((uint64_t) q_n * qsa_state_bytes(g, max_cells, false, 0, elastic_kv), SESSION_STATE_ALIGN);
+    if (q_total > 0) n += align_up((uint64_t) q_n * qsa_state_bytes(g, max_cells, false, 0, elastic_kv), SESSION_STATE_ALIGN);
     n += align_up(ple_hist_bytes(), SESSION_STATE_ALIGN);
     return n + 4096;
 }
@@ -171,16 +215,12 @@ uint64_t slot_state_init(const ModelGeometry& g, int64_t max_cells, int64_t k, v
     s.k = k;
     s.layer_lo = layer_lo;
     s.layer_hi = layer_hi;
-    const int64_t I = std::max<int64_t>(g.qsa_interval, 1);
-    const int64_t q_n_range = layer_hi / I - layer_lo / I;
-    s.qsa_ord0 = layer_lo / I;
-    s.qsa_alloc = std::max<int64_t>(q_n_range, g.n_qsa_layers() > 0 ? 1 : 0);
-    s.gdn_ord0 = layer_lo - layer_lo / I;
-    s.gdn_alloc = std::max<int64_t>((layer_hi - layer_lo) - q_n_range, 0);
+    int64_t q_total = 0;
+    session_state_counts(g, layer_lo, layer_hi, s.qsa_ord0, s.qsa_alloc, q_total, s.gdn_ord0, s.gdn_alloc);
     s.gdn_state = (float*) take((uint64_t) s.gdn_alloc * gdn_state_floats(g) * 4);
     const uint64_t rest = qsa_state_bytes(g, max_cells, false);
-    s.qsa_state_arena = take(g.n_qsa_layers() > 0 ? (uint64_t) s.qsa_alloc * rest : 0);
-    s.qsa_states = new QsaState[(size_t) g.n_qsa_layers()]();
+    s.qsa_state_arena = take(q_total > 0 ? (uint64_t) s.qsa_alloc * rest : 0);
+    s.qsa_states = new QsaState[(size_t) q_total]();
     uint8_t* qp = (uint8_t*) s.qsa_state_arena;
     const QsaState* rope = &rope_from.qsa_states[rope_from.qsa_primary()];
     QsaKvGroup group;   // the layers' pool arrays share one range (elastic states)
@@ -202,27 +242,25 @@ uint64_t slot_state_init(const ModelGeometry& g, int64_t max_cells, int64_t k, v
 }
 
 bool slot_state_remap(SessionState& s, std::string& err) {
-    // the state's ranges were backed again, zeroed; streamed/ring page tables live inside that arena and must be
-    // reinitialized (mode 1: page_table/slot_block = -1; mode 2: block % n_slots).
+    // the state's ranges were backed again, zeroed (mode 0 page tables are the shared identity, outside them;
+    // mode 1 resets its residency map and disk state so a fresh slot starts empty).
+    if (s.kv_disk != nullptr) s.kv_disk->reset_state();
     bool reset = false;
     for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j) {
-        const QsaState& st = s.qsa_states[s.qsa_ord0 + j];
+        QsaState& st = s.qsa_states[s.qsa_ord0 + j];
         if (st.kv_mode == 1) {
-            basalt::kernels::kv_stream_reset(st.map, nullptr);
-            reset = true;
-        } else if (st.kv_mode == 2) {
-            basalt::kernels::kv_ring_table(st.page_table, st.n_pages, st.n_slots, nullptr);
+            if (!basalt::kernels::kv_stream_reset(st.map, nullptr, &err)) return false;
+            if (st.kv_disk != nullptr) st.kv_disk->rewind_blocks(st.kv_disk_layer, 0);
             reset = true;
         }
     }
     if (reset) {
-        const cudaError_t e = cudaStreamSynchronize(nullptr);
-        if (e != cudaSuccess) {
-            err = std::string("slot_state_remap: ") + cudaGetErrorString(e);
+        const cudaError_t ce = cudaDeviceSynchronize();
+        if (ce != cudaSuccess) {
+            err = std::string("slot_state_remap: ") + cudaGetErrorString(ce);
             return false;
         }
     }
-    s.kv_remap_due = false;
     s.ple_prev[0] = -1;
     s.ple_prev[1] = -1;
     s.ple_token = -1;
@@ -248,6 +286,8 @@ void session_release(SessionState& s) {
         }
         qsa_state_release(q);
     }
+    delete s.kv_disk;
+    s.kv_disk = nullptr;
     s.kv_extra.erase(std::remove(s.kv_extra.begin(), s.kv_extra.end(), s.kv_group), s.kv_extra.end());
     delete s.kv_group;
     s.kv_group = nullptr;
@@ -284,8 +324,8 @@ uint64_t session_kv_floor_bytes(const ModelGeometry& g, int64_t max_cells, int64
                                 int64_t cells) {
     if (layer_hi < 0 || layer_hi > g.n_layers) layer_hi = g.n_layers;
     if (layer_lo < 0) layer_lo = 0;
-    const int64_t I = std::max<int64_t>(g.qsa_interval, 1);
-    const int64_t states = std::max<int64_t>(layer_hi / I - layer_lo / I, g.n_qsa_layers() > 0 ? 1 : 0);   // the session's qsa_alloc
+    int64_t q_ord0 = 0, states = 0, q_total = 0, gdn_ord0 = 0, gdn_n = 0;
+    session_state_counts(g, layer_lo, layer_hi, q_ord0, states, q_total, gdn_ord0, gdn_n);
     uint64_t b = qsa_kv_floor_bytes(g, max_cells, states, solo, gran, cells);
     if (!solo) b += KvArena::array_bytes(slot_state_bytes(g, max_cells, layer_lo, layer_hi, true), 0, 1, max_cells, 0, gran, cells);
     return b;
@@ -299,22 +339,138 @@ uint64_t session_kv_mapped_bytes(const SessionState& s) {
     return b;
 }
 
-bool session_kv_map(SessionState& s, int64_t cells, std::string& err) {
+uint64_t session_kv_unique_mapped_bytes(const SessionState& s, std::unordered_set<unsigned long long>& seen) {
+    uint64_t b = 0;
+    for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j)
+        if (const KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena) b += a->unique_mapped_bytes(seen);
+    for (const KvArena* a : s.kv_extra) b += a->unique_mapped_bytes(seen);
+    return b;
+}
+
+uint64_t session_kv_shared_bytes(const SessionState& s) {
+    uint64_t b = 0;
+    for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j)
+        if (const KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena) b += a->shared_bytes();
+    for (const KvArena* a : s.kv_extra) b += a->shared_bytes();
+    return b;
+}
+
+int64_t session_kv_shared_cells(const SessionState& s) {
+    int64_t c = -1;
+    if (s.kv_group != nullptr && s.kv_group->has_shareable()) c = s.kv_group->shared_cells();
+    for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j) {
+        const QsaState& st = s.qsa_states[s.qsa_ord0 + j];
+        if (st.kv_arena == nullptr && st.kv_group == nullptr) return 0;
+        if (st.kv_arena != nullptr && st.kv_arena->has_shareable())
+            c = c < 0 ? st.kv_arena->shared_cells() : std::min(c, st.kv_arena->shared_cells());
+    }
+    return c > 0 ? c : 0;
+}
+
+bool session_kv_usable(const SessionState& s) {
+    if (s.kv_group != nullptr && !s.kv_group->usable()) return false;
+    for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j)
+        if (const KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena)
+            if (!a->usable()) return false;
+    for (const KvArena* a : s.kv_extra)
+        if (a != nullptr && !a->usable()) return false;
+    return true;
+}
+
+bool session_kv_has_read_only(const SessionState& s) {
+    if (s.kv_group != nullptr && s.kv_group->has_read_only()) return true;
+    for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j)
+        if (const KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena)
+            if (a->has_read_only()) return true;
+    return false;
+}
+
+bool session_kv_needs_privatize(const SessionState& s, int64_t cells) {
+    if (s.kv_group != nullptr && s.kv_group->needs_privatize(cells)) return true;
+    for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j)
+        if (const KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena)
+            if (a->needs_privatize(cells)) return true;
+    return false;
+}
+
+uint64_t session_kv_share_prefix(SessionState& dst, SessionState& src, int64_t prefix_cells, std::string& err) {
+    err.clear();
+    if (&dst == &src || prefix_cells <= 0) return 0;
+    uint64_t shared = 0;
+    const auto rollback = [&] {
+        std::string drop_err;
+        (void) session_kv_unmap(dst, 0, drop_err);
+        if (!session_kv_usable(src)) (void) session_kv_unmap(src, 0, drop_err);
+    };
+    if (dst.kv_group != nullptr && src.kv_group != nullptr) {
+        shared += dst.kv_group->share_prefix_from(*src.kv_group, prefix_cells, err);
+        if (!err.empty()) { rollback(); return 0; }
+    }
+    if (dst.qsa_states != nullptr && src.qsa_states != nullptr && dst.qsa_alloc == src.qsa_alloc) {
+        for (int64_t j = 0; j < dst.qsa_alloc; ++j) {
+            KvArena* da = dst.qsa_states[dst.qsa_ord0 + j].kv_arena;
+            KvArena* sa = src.qsa_states[src.qsa_ord0 + j].kv_arena;
+            if (da != nullptr && sa != nullptr) {
+                shared += da->share_prefix_from(*sa, prefix_cells, err);
+                if (!err.empty()) { rollback(); return 0; }
+            }
+        }
+    }
+    return shared;
+}
+
+bool session_kv_privatize_from(SessionState& s, int64_t cells, std::string& err, uint64_t keep_free) {
+    const auto on_fail = [&] {
+        if (!session_kv_usable(s)) { std::string drop_err; (void) session_kv_unmap(s, 0, drop_err); }
+        return false;
+    };
+    if (s.kv_group != nullptr && !s.kv_group->privatize_from(cells, err, keep_free)) return on_fail();
     for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j)
         if (KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena)
-            if (!a->map(cells, err)) return false;
+            if (!a->privatize_from(cells, err, keep_free)) return on_fail();
+    return true;
+}
+
+uint64_t session_kv_privatize_bytes(const SessionState& s, int64_t cells) {
+    uint64_t b = 0;
+    if (s.kv_group != nullptr) b += s.kv_group->privatize_bytes(cells);
+    for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j)
+        if (const KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena) b += a->privatize_bytes(cells);
+    return b;
+}
+
+bool session_kv_map(SessionState& s, int64_t cells, std::string& err) {
+    const auto on_fail = [&] {
+        if (!session_kv_usable(s)) { std::string drop_err; (void) session_kv_unmap(s, 0, drop_err); }
+        return false;
+    };
+    for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j)
+        if (KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena)
+            if (!a->map(cells, err)) return on_fail();
     for (KvArena* a : s.kv_extra)
-        if (!a->map(cells, err)) return false;
+        if (!a->map(cells, err)) return on_fail();
     return true;
 }
 
 bool session_kv_unmap(SessionState& s, int64_t cells, std::string& err) {
+    bool ok = true;
+    const auto drop_one = [&](KvArena* a) {
+        std::string ae;
+        if (!a->unmap(cells, ae)) {
+            if (ok) err = std::move(ae);
+            ok = false;
+        }
+    };
     for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j)
-        if (KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena)
-            if (!a->unmap(cells, err)) return false;
-    for (KvArena* a : s.kv_extra)
-        if (!a->unmap(cells, err)) return false;
-    return true;
+        if (KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena) {
+            drop_one(a);
+            if (!ok && cells > 0) return false;
+        }
+    for (KvArena* a : s.kv_extra) {
+        drop_one(a);
+        if (!ok && cells > 0) return false;
+    }
+    return ok;
 }
 
 uint64_t session_kv_unmap_bytes(const SessionState& s, int64_t cells) {
@@ -322,6 +478,14 @@ uint64_t session_kv_unmap_bytes(const SessionState& s, int64_t cells) {
     for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j)
         if (const KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena) b += a->unmap_bytes(cells);
     for (const KvArena* a : s.kv_extra) b += a->unmap_bytes(cells);
+    return b;
+}
+
+uint64_t session_kv_reclaimable_bytes(const SessionState& s, int64_t cells) {
+    uint64_t b = 0;
+    for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j)
+        if (const KvArena* a = s.qsa_states[s.qsa_ord0 + j].kv_arena) b += a->reclaimable_bytes(cells);
+    for (const KvArena* a : s.kv_extra) b += a->reclaimable_bytes(cells);
     return b;
 }
 
@@ -339,6 +503,7 @@ void session_zero(SessionState& s, const ModelGeometry& g, const float* R_init, 
     // every owned GDN layer's recurrence and conv history
     cudaMemsetAsync(s.gdn_state, 0, (size_t) s.gdn_alloc * gdn_state_floats(g) * 4, cs);
     // and every owned QSA layer's cache and indexer
+    if (s.kv_disk != nullptr) s.kv_disk->reset_state();
     for (int64_t j = 0; j < s.qsa_alloc; ++j) qsa_state_zero(s.qsa_states[s.qsa_ord0 + j], g, stream);
     // **AND THE PLE'S CONV HISTORY AND TOKEN WINDOW.**  A sequence that started with a warm history would
     // convolve over rows belonging to a different sequence - the conv reads NG_HIST previous NORMALIZED rows,
@@ -363,18 +528,14 @@ uint64_t prompt_session_layout(const ModelGeometry& g, int64_t max_cells, int64_
         used = align_up(used + bytes, SESSION_STATE_ALIGN);
         return r;
     };
-    const int64_t I = std::max<int64_t>(g.qsa_interval, 1);
-    const int64_t q_n_range = layer_hi / I - layer_lo / I;
+    int64_t q_total = 0;
     s.max_cells = max_cells;
     s.k = k;
     s.layer_lo = layer_lo;
     s.layer_hi = layer_hi;
-    s.qsa_ord0 = layer_lo / I;
-    s.qsa_alloc = std::max<int64_t>(q_n_range, g.n_qsa_layers() > 0 ? 1 : 0);   // the primary state, as session_init
-    s.gdn_ord0 = layer_lo - layer_lo / I;
-    s.gdn_alloc = std::max<int64_t>((layer_hi - layer_lo) - q_n_range, 0);
+    session_state_counts(g, layer_lo, layer_hi, s.qsa_ord0, s.qsa_alloc, q_total, s.gdn_ord0, s.gdn_alloc);
     s.gdn_state = (float*) take((uint64_t) s.gdn_alloc * gdn_state_floats(g) * 4);
-    if (s.qsa_states == nullptr && g.n_qsa_layers() > 0) s.qsa_states = new QsaState[(size_t) g.n_qsa_layers()]();
+    if (s.qsa_states == nullptr && q_total > 0) s.qsa_states = new QsaState[(size_t) q_total]();
     const uint64_t per = qsa_prompt_state_bytes(g, max_cells);
     for (int64_t j = 0; j < s.qsa_alloc; ++j) qsa_prompt_state_carve(g, max_cells, take(per), s.qsa_states[s.qsa_ord0 + j]);
     s.ple_hist = (float*) take(ple_hist_bytes());

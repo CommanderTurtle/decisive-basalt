@@ -1,6 +1,8 @@
 #include "common.hpp"
+#include "gdn_fold.hpp"
 #include "basalt/core/load_progress.hpp"
 #include "basalt/core/gpu_mem_info.hpp"
+#include "basalt/core/on_device.hpp"
 #include "basalt/models/qwen4exp/decode/verify.hpp"
 #include "basalt/kernels/elementwise.hpp"
 #include "basalt/models/qwen4exp/kernels/native_qsa_indexer.hpp"
@@ -14,6 +16,17 @@
 
 namespace basalt::core {
 using namespace verify_detail;
+
+bool Verifier::capture_batch_rows(int R, std::string& err) {
+    {
+        const OnDevice on_device(device_);
+        adapted_ = false;
+        if (!refresh_ar(err)) return false;
+        if (!capture_batch(R, err) || !capture_commit_batch(R, err)) return false;
+    }
+    if (tp_peer_ != nullptr && !tp_peer_->capture_batch_rows(R, err)) return false;
+    return true;
+}
 
 bool Verifier::capture_batch(int R, std::string& err) {
     const uint64_t key = bkey(R);
@@ -58,7 +71,7 @@ bool Verifier::capture_batch(int R, std::string& err) {
     }
     size_t free_after = 0;
     basalt::core::gpu_mem_info(&free_after, &total_b);
-    basalt::log::info("basalt verify", "captured the batch window for %d rows (%.1f MiB)", R,
+    basalt::log::info("basalt verify", "captured the batch window for %d rows%s (%.1f MiB)", R, adapted_ ? ", adapted" : "",
                       free_before > free_after ? (double) (free_before - free_after) / 1048576.0 : 0.0);
     return true;
 }
@@ -104,7 +117,8 @@ bool Verifier::capture_commit_side_batch(int R, std::string& err) {
             QsaSegCommit qc;
             qc.segs = d_qsegs_; qc.pos = commitb_ + 2; qc.pos_stride = (int) CB; qc.epsilon = EPS; qc.n_seg = R;
             qc.rope_pos = pos_ + MT * g.n_head; qc.rope_stride = (int) g.n_head_kv;   // the window's rows, as its appends rotated them
-            for (int64_t l = lb_; l < le_ && ok; ++l) {
+            for (int64_t k = 0; k < window_steps() && ok; ++k) {
+                const int64_t l = step_layer(k);
                 if (!is_qsa_layer(g, l)) continue;
                 const LayerView v(*wt_, l);
                 const WeightRef* wikn = need(v, "indexer.k_norm.weight", err);
@@ -161,8 +175,10 @@ bool Verifier::capture_commit_gdn_batch(int R, std::string& err) {
     ga.h_stride = (size_t) MT * C; ga.gb_stride = (size_t) MT * HV;
     ga.C = (int) C; ga.h_k = (int) g.ssm_k_heads; ga.h_v = (int) HV; ga.n_rows = (int) std::min<int64_t>(R, segf_cap_);
     ga.single_in_place = batch_gdn_in_place(g.n_embd) ? 1 : 0;
-    for (int64_t l = lb_; l < le_; ++l) ga.n_layers += is_qsa_layer(g, l) ? 0 : 1;
-    gdn_commit_layers_seg(ga, cs_, commit_seg_blocks_);
+    for (int64_t k = 0; k < window_steps(); ++k) ga.n_layers += is_qsa_layer(g, step_layer(k)) ? 0 : 1;
+    ga.conv_only = fold_ != nullptr ? 1 : 0;   // the fold: the kept rows wait in P (gdn_fold.cpp)
+    gdn_commit_layers_seg(ga, cs_, kCommitSegBlocks, batch_seg_max_);
+    if (fold_ != nullptr) fold_record_commit(R, cs_);
     cudaGraph_t graph = nullptr;
     const cudaError_t ce = cudaStreamEndCapture(cs_, &graph);
     if (ce != cudaSuccess) {
@@ -187,7 +203,7 @@ bool Verifier::evict_batch_graph(int keep) {
     }
     if (victim < 0) return false;
     (void) cudaDeviceSynchronize();
-    for (auto x = exec_bm_.begin(); x != exec_bm_.end();) {
+    for (auto x = exec_bm_.begin(); x != exec_bm_.end();) {   // the row count's every variant
         if ((int) ((x->first >> 32) & 0x3fffffffu) != victim) { ++x; continue; }
         if (x->second != nullptr) cudaGraphExecDestroy(x->second);
         x = exec_bm_.erase(x);

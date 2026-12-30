@@ -1,10 +1,10 @@
-# Contributing to Basalt-Ampere
+# Contributing to Basalt-Ada
 
-Basalt-Ampere targets NVIDIA Ampere (`sm_80`, `sm_86`) and Ada Lovelace (`sm_89`) on Linux and Windows x64. Set `-DCMAKE_CUDA_ARCHITECTURES` to `80`, `86` or `89` to match the main GPU.
+Basalt-Ada targets NVIDIA Ada Lovelace (`sm_89`) on Linux and Windows x64. Configure builds with `-DCMAKE_CUDA_ARCHITECTURES=89`.
 
 ## Scope
 
-- **CUDA on Ampere or Ada for the main GPU.** Build for one architecture at a time. The optional `-DPEER_AMPERE=ON` enables Ampere peer expert tiers only. CPU fallback is allowed for work such as RAM experts or `--vision cpu`. Other main GPU targets, non-CUDA backends and CPU-only inference are out of scope.
+- **CUDA on Ada only for the main GPU.** Every GPU computing model layers must target `sm_89`. The optional `-DPEER_AMPERE=ON` enables Ampere peer expert tiers only. CPU fallback is allowed for work such as RAM experts or `--vision cpu`. Other main GPU targets, non-CUDA backends and CPU-only inference are out of scope.
 - **Support Linux and Windows x64.** Check platform-specific changes on the affected platform. Label Windows-only issues with `windows`.
 - **Engine code is platform-neutral.** No OS or compiler names and no raw OS calls outside the platform layer; a missing seam is added there with a Linux and a Windows body. See [platforms](docs/platforms.md).
 - **Engine log lines carry their level.** A line to stderr goes through `include/basalt/log.hpp` (`basalt::log::info`, `warn` or `error`), which writes `basalt <area>: [warning: |error: ]<text>`; the server and the terminal read the level from that marker and never from the words. A warning is a fallback or a lost function, an error is a failure or a refusal, everything else is info. `tools/check_stderr_logging.sh` fails when engine code names stderr anywhere else. Lines are terse facts (what was decided, its value, at most the flag to change it), and the text of lines the server parses does not change.
@@ -63,12 +63,11 @@ Basalt-Ampere targets NVIDIA Ampere (`sm_80`, `sm_86`) and Ada Lovelace (`sm_89`
 ## Other ways to help
 
 - Cannot contribute code? Add a benchmark run from your hardware to the community table (details in [community runs](docs/community.md)):
-  1. Run `basalt-bench --community --model PACK --submitter YourName`. It writes the row to its own file under `docs/community/runs/` ([building](docs/building.md)).
+  1. From the repository root, run `basalt-bench --community --model PACK --submitter YourName --community-dir docs/community`. It writes the row to its own file under `docs/community/runs/` ([building](docs/building.md)).
   2. Review the file. After a hand edit, format and check it with `python3 tools/check_benchmarks.py --fix docs/community`.
   3. Commit the new or changed file.
-  4. Open a pull request; the `community` workflow runs the same check.
-  5. Once merged, the row appears on the [runs page](https://basaltllm.com/community/).
-- Test on an Ampere (`sm_80`, `sm_86`) or Ada (`sm_89`) GPU and report the model, quantization, GPU power limit and expert placement.
+  4. Open a pull request with just the generated row. See [community runs](docs/community.md) for the submission process.
+- Test on an Ada Lovelace GPU (`sm_89`) and report the model, quantization, GPU power limit and expert placement.
 - A few hours of remote access to a machine speeds up development.
 - Or sponsor the project through GitHub Sponsors (the repository's Sponsor button): it pays for tokens for agentic development and for time on different hardware to test on.
 

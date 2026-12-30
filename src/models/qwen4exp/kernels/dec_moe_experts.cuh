@@ -6,6 +6,7 @@
 
 #include "dec_moe_rows.cuh"
 
+#include "basalt/kernels/doorbell.cuh"
 #include "basalt/models/qwen4exp/kernels/dec_moe.hpp"
 
 #include <cuda_runtime.h>
@@ -17,6 +18,10 @@ namespace {
 
 constexpr int kDmTileEnt = 12;            // entries of one group the down phase holds at a time (a group has at most one per token; more run as tiles)
 constexpr int kDmSpan = 64;               // down rows per work item
+
+__device__ __forceinline__ unsigned int dm_ld(const unsigned int* word) {
+    return device_load_relaxed(word);
+}
 
 constexpr int kDmTileEnt8 = 8;   // entries of one expert an item of the tensor-core experts takes (dm_tile_experts)
 
@@ -65,10 +70,8 @@ __device__ __forceinline__ unsigned long long dm_now() {
 __device__ void dm_abort(const DmWatch& w, const DmShared* sm, uint32_t reason, uint32_t phase, int g, uint32_t have,
                          uint32_t want) {
     if (atomicCAS(w.abort, 0u, 1u) != 0u) return;
-    __threadfence_system();
-    *(volatile uint32_t*) w.done_m = 0xffffffffu;   // CUDA0's waits on this window pass
-    if (w.mdone_m != nullptr) *(volatile uint32_t*) w.mdone_m = 0xffffffffu;
-    __threadfence_system();
+    doorbell_store_release(w.done_m, UINT32_MAX);
+    if (w.mdone_m) doorbell_store_release(w.mdone_m, UINT32_MAX);
     if (w.diag_m == nullptr) return;
     uint32_t h0 = 0, h1 = 0;
     for (int i = 0; sm != nullptr && i < w.n; ++i) {
@@ -81,9 +84,7 @@ __device__ void dm_abort(const DmWatch& w, const DmShared* sm, uint32_t reason, 
     d[9] = sm != nullptr ? (uint32_t) sm->ng : 0u; d[10] = sm != nullptr ? (uint32_t) sm->ne : 0u;
     d[11] = sm != nullptr && g >= 0 && g < sm->ng ? (uint32_t) (sm->start[g + 1] - sm->start[g]) : 0u;
     d[12] = h0; d[13] = h1;
-    __threadfence_system();
-    d[0] = reason;
-    __threadfence_system();
+    doorbell_store_release(w.diag_m, reason);
 }
 
 // Thread 0's spin until *word >= want (acquire): false when the window was aborted or released meanwhile (the
@@ -97,8 +98,8 @@ __device__ __forceinline__ bool dm_wait_ge(const DmWatch& w, const DmShared* sm,
     while ((v = *(const volatile unsigned int*) word) < want) {
         __nanosleep(20);
         if ((++spins & 255u) != 0u) continue;
-        if (*(volatile unsigned int*) w.abort != 0u) return false;
-        if (blockIdx.x == 0 && *w.seq_m == 0xffffffffu) { dm_abort(w, sm, 3u, phase, g, v, want); return false; }
+        if (dm_ld(w.abort) != 0u) return false;
+        if (blockIdx.x == 0 && doorbell_load_relaxed(const_cast<const uint32_t*>(w.seq_m)) == 0xffffffffu) { dm_abort(w, sm, 3u, phase, g, v, want); return false; }
         if (!limit) continue;
         const unsigned long long t = dm_now();
         if (t0 == 0) t0 = t;
@@ -226,10 +227,11 @@ __device__ void dm_experts(DmShared& sm, const block_q8_1* __restrict__ xq, cons
     dm_experts_down<TD>(sm, L, gate, up, out, done, b, nb, gu, watch);
 }
 
-#define DM_GU_FMTS(X) X(16) X(17) X(18) X(19) X(20) X(21) X(22) X(23) X(29) X(42) X(40) X(46) X(12) X(13) X(14) X(8)
-#define DM_D_FMTS(X) X(20) X(42) X(40) X(46) X(7) X(6) X(8) X(12) X(14) X(13) X(16) X(17) X(18) X(21) X(22) X(23)
-// i-quant down rows (IQ2_XXS 16, IQ2_XS 17, IQ3_XXS 18, IQ3_S 21, IQ2_S 22, IQ4_XS 23) take dm_down_item's generic row_dot_multi
-// path (each has a Split); the pairs are the per-layer mixes of non-uniform GGUFs (ISTA-DASLab's GSQ-RCO Qwen4-35B-A3B)
+#define DM_GU_FMTS(X) X(16) X(17) X(18) X(19) X(20) X(21) X(22) X(23) X(29) X(42) X(40) X(46) X(10) X(11) X(12) X(13) X(14) X(8)
+#define DM_D_FMTS(X) X(20) X(42) X(40) X(46) X(7) X(6) X(8) X(14) X(13) X(12) X(16) X(17) X(18) X(21) X(22) X(23)
+// i-quant down rows (IQ2_XXS 16, IQ2_XS 17, IQ3_XXS 18, IQ3_S 21, IQ2_S 22) and IQ4_XS (23) take dm_down_item's generic
+// row_dot_multi path (each has a Split); the pairs are the per-layer mixes of non-uniform GGUFs (ISTA-DASLab's
+// GSQ-RCO Qwen4-35B-A3B) and IQ3_XXS gate/up with IQ4_XS down
 #define DM_PAIRS(X) \
     X(21, 21) X(22, 21) X(16, 21) X(17, 21) X(18, 21) X(22, 22) X(17, 22) X(21, 22) X(22, 18) X(17, 18) X(18, 18) \
     X(29, 16) X(16, 17) \
@@ -239,13 +241,38 @@ __device__ void dm_experts(DmShared& sm, const block_q8_1* __restrict__ xq, cons
     X(16, 6) X(17, 6) X(18, 6) X(21, 6) X(22, 6) X(23, 6) X(29, 6) X(42, 6) \
     X(22, 7) X(18, 7) X(21, 7) \
     X(40, 40) X(46, 46) X(12, 7) X(12, 8) X(13, 8) X(14, 8) X(8, 8) X(21, 8) X(23, 8) \
-    X(20, 12) X(21, 12) X(22, 12) X(23, 12) X(20, 13) X(21, 13) X(22, 13) X(23, 13) \
-    X(12, 14) X(13, 14) X(14, 14) X(12, 13) X(12, 12) X(14, 12) X(13, 12) \
-    X(29, 21) X(13, 13) X(21, 23)   // IQ1_M / IQ3_S and Q5_K / Q5_K (issue #66); IQ3_S gate/up with IQ4_XS down,
-                                     // the last layers of Unsloth's UD-IQ3_XXS
+    X(20, 12) X(21, 12) X(22, 12) X(20, 13) X(21, 13) X(22, 13) X(23, 13) \
+    X(12, 14) X(13, 14) X(14, 14) \
+    X(12, 13) X(8, 13) X(13, 13) \
+    X(23, 12) X(12, 12) X(14, 12) X(13, 12) \
+    X(10, 23) X(11, 23) X(12, 23) X(23, 23) X(11, 12) \
+    X(29, 21) X(18, 23) X(21, 23)   // IQ1_M / IQ3_S, Q5_K / Q5_K (issue #66), IQ3_XXS / IQ4_XS,
+                                     // and IQ3_S gate/up with IQ4_XS down (Unsloth's UD-IQ3_XXS)
 // the mixed gate/up layers (GU_MIX) as (gate, up) for gate/up dispatch and (gate, up, down) for supported triples
-#define DM_MIX_GU_FMTS(X) X(22, 16) X(13, 12) X(12, 13)
-#define DM_MIX(X) X(22, 16, 42) X(13, 12, 12) X(12, 13, 12) X(13, 12, 13) X(12, 13, 13)
+#define DM_MIX_GU_FMTS(X) X(22, 16) X(13, 12) X(12, 13) X(18, 23) X(23, 12)
+#define DM_MIX(X) X(22, 16, 42) X(13, 12, 12) X(12, 13, 12) X(13, 12, 13) X(12, 13, 13) \
+    X(18, 23, 18) X(18, 23, 23) X(23, 12, 13)
+
+// Every listed combination needs its formats in the lists the phases switch over: one that is missing there would be refused
+// (a pair) or leave its rows unwritten (a mix).
+constexpr bool dm_listed(int t, bool gate_up) {
+#define DM_IS(T) if (t == T) return true;
+    if (gate_up) { DM_GU_FMTS(DM_IS) } else { DM_D_FMTS(DM_IS) }
+#undef DM_IS
+    return false;
+}
+constexpr bool dm_mix_listed(int tg, int tu) {
+#define DM_IS(TG, TU) if (tg == TG && tu == TU) return true;
+    DM_MIX_GU_FMTS(DM_IS)
+#undef DM_IS
+    return false;
+}
+#define DM_CHECK(TG, TD) static_assert(dm_listed(TG, true) && dm_listed(TD, false), "DM_PAIRS names a format the lists lack");
+DM_PAIRS(DM_CHECK)
+#undef DM_CHECK
+#define DM_CHECK(TG, TU, TD) static_assert(dm_mix_listed(TG, TU) && dm_listed(TD, false), "DM_MIX names a format the lists lack");
+DM_MIX(DM_CHECK)
+#undef DM_CHECK
 
 // Whether the layer's formats are a combination the kernels are built for (DM_PAIRS, DM_MIX).
 __device__ __forceinline__ bool dm_formats_built(const NativeExpertLayout& L) {
@@ -267,10 +294,31 @@ __device__ __forceinline__ bool dm_formats_built(const NativeExpertLayout& L) {
     }
 }
 
+// The phases as dm_experts_any runs them, once a ring each.  Most are functions the kernel calls: a body compiled by
+// itself takes less time than inlined among all the others, and its rows are read as fast or faster.  The gate/up formats
+// that run two rows a warp (gu2.cuh) use every register a thread has here and lose up to 15 % in a call: those are inlined,
+// but for CALLS, the EXL3 packs' kernel, where they are the exception and would take the registers of the EXL3 rows.
+template<int TG, int TU = TG>
+__device__ __noinline__ DmGuItems dm_experts_gu_call(DmShared& sm, const block_q8_1* xq, const NativeExpertLayout& L, float* gate,
+                                                     float* up, unsigned int* done, int b, int nb, bool gu2) {
+    return dm_experts_gu<TG, true, TU>(sm, xq, L, gate, up, done, b, nb, gu2);
+}
+template<bool CALLS, int TG, int TU = TG>
+__device__ __forceinline__ DmGuItems dm_experts_gu_fn(DmShared& sm, const block_q8_1* xq, const NativeExpertLayout& L, float* gate,
+                                                      float* up, unsigned int* done, int b, int nb, bool gu2) {
+    if constexpr (kGu2Q2<TG> && !CALLS) return dm_experts_gu<TG, true, TU>(sm, xq, L, gate, up, done, b, nb, gu2);
+    else return dm_experts_gu_call<TG, TU>(sm, xq, L, gate, up, done, b, nb, gu2);
+}
+template<int TD>
+__device__ __noinline__ void dm_experts_down_fn(DmShared& sm, const NativeExpertLayout& L, float* gate, float* up, float* out,
+                                                unsigned int* done, int b, int nb, DmGuItems gu, const DmWatch* watch) {
+    dm_experts_down<TD>(sm, L, gate, up, out, done, b, nb, gu, watch);
+}
+
 // dm_experts for the layer's formats, whichever built combination they are: the gate/up phase of its gate/up formats,
 // then the down phase of its down format.
-template<bool Q2 = false>
-__device__ void dm_experts_any(DmShared& sm, const block_q8_1* xq, const NativeExpertLayout& L, float* gate, float* up,
+template<bool CALLS = false>
+__device__ __forceinline__ void dm_experts_any(DmShared& sm, const block_q8_1* xq, const NativeExpertLayout& L, float* gate, float* up,
                                float* out, unsigned int* done, int b, int nb, bool gu2 = false,
                                const DmWatch* watch = nullptr) {
     if (!dm_formats_built(L)) return;
@@ -278,21 +326,21 @@ __device__ void dm_experts_any(DmShared& sm, const block_q8_1* xq, const NativeE
     if (L.up_type != L.gu_type) {
         switch (L.gu_type * 100 + L.up_type) {
 #define DM_MIX_GU(TG, TU) \
-            case TG * 100 + TU: gu = dm_experts_gu<TG, Q2, TU>(sm, xq, L, gate, up, done, b, nb, gu2); break;
+            case TG * 100 + TU: gu = dm_experts_gu_fn<CALLS, TG, TU>(sm, xq, L, gate, up, done, b, nb, gu2); break;
             DM_MIX_GU_FMTS(DM_MIX_GU)
 #undef DM_MIX_GU
             default: break;
         }
     } else {
         switch (L.gu_type) {
-#define DM_GU_CASE(TG) case TG: gu = dm_experts_gu<TG, Q2>(sm, xq, L, gate, up, done, b, nb, gu2); break;
+#define DM_GU_CASE(TG) case TG: gu = dm_experts_gu_fn<CALLS, TG>(sm, xq, L, gate, up, done, b, nb, gu2); break;
             DM_GU_FMTS(DM_GU_CASE)
 #undef DM_GU_CASE
             default: break;
         }
     }
     switch (L.d_type) {
-#define DM_D_CASE(TD) case TD: dm_experts_down<TD>(sm, L, gate, up, out, done, b, nb, gu, watch); break;
+#define DM_D_CASE(TD) case TD: dm_experts_down_fn<TD>(sm, L, gate, up, out, done, b, nb, gu, watch); break;
         DM_D_FMTS(DM_D_CASE)
 #undef DM_D_CASE
         default: break;

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import os
 import struct
 import sys
@@ -13,11 +14,21 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))   # for model_file, gguf_reader, tokenizer
 import hc8 as H  # noqa: E402
 import model_sections as S  # noqa: E402
+from pack_audio import add_audio  # noqa: E402
 from model_file import SECTION_ALIGN, TENSOR_ALIGN, ModelFile, ModelWriter, Stream  # noqa: E402
 
 
 FINGERPRINT_BYTES = 64 << 20
 MTP_LAYER_SECTIONS = ("mtp/dense", "mtp/dense.index", "mtp/experts", "mtp/experts.layout")
+
+
+def json_safe(v):
+    """GGUF metadata as JSON: non-finite floats become strings, which JSON cannot carry."""
+    if isinstance(v, float) and not math.isfinite(v):
+        return repr(v)
+    if isinstance(v, list):
+        return [json_safe(x) for x in v]
+    return v
 
 
 def die(msg: str):
@@ -117,6 +128,9 @@ class Job:
         n = self.w.add_size(name, size) if size is not None and self.dry else self.w.add_chunks(name, chunks)
         self._report(name, n, time.time() - t)
 
+    def audio(self, args, base=None, embedded=None) -> list[str]:
+        return add_audio(self, args, base, embedded)
+
     def hc8(self):
         """The `hc8` section, from the `dense` and `mtp/dense` sections already written."""
         t = time.time()
@@ -143,13 +157,13 @@ class Job:
 
 
 def check_drafter_source(base: ModelFile, meta: dict, fail=die) -> None:
-    """Earlier Ampere adapters rewrote DFlash 2 or aliased every missing MTP matrix to byte zero."""
+    """Reject incompatible DFlash metadata and overlapping MTP placeholders before copying sections."""
     df = meta.get("dflash2") or {}
     if df.get("section") == "dflash2/data" and "target_layer_ids" in df and "target_layers" not in df:
         fail(f"{base.path}: obsolete DFlash 2 layout; rerun --legacy-pack on the original, unadapted pack")
     if "mtp/dense.index" not in base.sections:
         return
-    rows = [line.split() for line in base.read("mtp/dense.index").decode().splitlines()]
+    rows = (line.split() for line in base.read("mtp/dense.index").decode().splitlines())
     at_zero = [f for f in rows if len(f) == 6 and f[4] == "0" and not f[0].startswith("#")]
     if len(at_zero) > 1 and any(f[1] == "bf16" and ".input_mix_weight_" in f[0] for f in at_zero):
         fail(f"{base.path}: overlapping MTP placeholders; rerun --legacy-pack on the original, unadapted pack")

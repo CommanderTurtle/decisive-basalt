@@ -36,6 +36,12 @@ _PARAM_GAP = " \t\r\n\v\f"
 FUNC_END = "</function>"
 PARAM_START = "<parameter="
 FUNC_START = "<function="
+# A tag that starts like a parameter's and goes on neither with its `=` nor as a longer name (`<parameters>`): the next parameter
+# misspelled (`<parameter path>`, `<parameter/path>`, `<parameter"path>`, `<parameter =path>`), or XML text in a value.
+_PARAM_LIKE = re.compile(r"<parameter(?![\w=\-]|[^\x00-\x7f])([^<>]*)(>?)")
+_ATTRIBUTE = re.compile(r"""\s+[A-Za-z_:][\w:.\-]*\s*=\s*["']""")
+# what a value opens and closes of such elements; quoted attribute values keep `/` and `>` as text
+_ELEMENT = re.compile(r"""</parameter>|<parameter(?=[ \t\r\n\v\f>])(?:[^<>'"]|"[^"]*"|'[^']*')*(>?)""")
 _QUOTED_OPEN = re.compile(r"<function=[^<>\s]+>\s*(?:<parameter=|</function>)")
 _DQUOTE = re.compile(r'(?<!\\)(?:\\\\)*"')        # a double quote behind an even run of backslashes
 _QUOTE_OPENERS = (" ", "\t", "(", "[", "{", ":")      # a quote right after one of these opens a quotation
@@ -73,12 +79,36 @@ def _closes_again(rest: str, final: bool, close: str = CALL_END, opener: str = C
     return False if final or opens >= 0 else None
 
 
+def _closes_element(text: str, at: int) -> bool:
+    """Whether the `</parameter>` at `at` closes an element the value itself opened (`<parameter name="a">1</parameter>`), so
+    that it is XML text. The tool grammar goes by the same rule (schema_free_text.cpp)."""
+    is_open = False
+    for m in _ELEMENT.finditer(text, 0, at):
+        is_open = m[0] != PARAM_END and bool(m[1]) and not m[0].endswith("/>")
+    return is_open
+
+
+def _misspelled_param(after: str) -> bool | None:
+    """Whether `after`, the text behind a `</parameter>` that closes no element of the value, is the next parameter with its
+    tag misspelled. An element with an attribute, or with nothing in its tag, stays text. None: the tag is still arriving."""
+    m = _PARAM_LIKE.match(after)
+    if not m or _ATTRIBUTE.match(m[1]):
+        return False
+    if not m[2]:
+        return None if m.end() == len(after) else False
+    return bool(m[1].strip(_PARAM_GAP + "/"))
+
+
 def _param_end_info(text: str, final: bool = False, name: str | None = None, close: str = CALL_END,
-                    opener: str = CALL_START) -> tuple[int, bool]:
+                    opener: str = CALL_START, scan: list | None = None,
+                    elem_state: list | None = None) -> tuple[int, bool]:
     """Like param_end, also returning whether a -2 result can only resolve on a future tag (<tool_call>,
-    </tool_call>, or </parameter>; `opener` and `close` as the text spells the call's tags) or final=True."""
-    at = text.find(PARAM_END)
-    fallback = -1
+    </tool_call>, or </parameter>; `opener` and `close` as the text spells the call's tags) or final=True.
+    `scan`: [start, fallback], kept by a caller whose `text` only grows: no later text changes what the tags before
+    `start` mean, so they are not read again. Not for a `final` call."""
+    start, fallback = scan or (0, -1)
+    at = text.find(PARAM_END, start)
+    elem_pos, elem_open = (elem_state[0], elem_state[1]) if elem_state is not None else (0, False)
     while at >= 0:
         after = text[at + len(PARAM_END):].lstrip(_PARAM_GAP)
         candidate = -1
@@ -100,15 +130,37 @@ def _param_end_info(text: str, final: bool = False, name: str | None = None, clo
                     candidate = -1 if again else at
             else:
                 tail = after[len(FUNC_END):].lstrip()
-                # the </tool_call> may still be arriving: what follows it decides
-                candidate = -2 if not final and (not tail or close.startswith(tail)) else at
+                if close != CALL_END and tail.startswith(CALL_END):
+                    # the tag spelled as text, not the token: a quoted call. It ends the value only when the output
+                    # is over and nothing follows it
+                    if fallback < 0 and not (final and tail[len(CALL_END):].replace(close, "", 1).strip()):
+                        fallback = at
+                else:
+                    # the </tool_call> may still be arriving: what follows it decides
+                    candidate = -2 if not final and (not tail or close.startswith(tail) or CALL_END.startswith(tail)) else at
         elif not after or PARAM_START.startswith(after) or FUNC_END.startswith(after):
             candidate = at if final else -2
+        elif after.startswith("<parameter"):
+            if elem_pos > at:
+                elem_pos, elem_open = 0, False
+            for m in _ELEMENT.finditer(text, elem_pos, at):
+                elem_open = m[0] != PARAM_END and bool(m[1]) and not m[0].endswith("/>")
+            elem_pos = at
+            if elem_state is not None:
+                elem_state[0], elem_state[1] = elem_pos, elem_open
+            if not elem_open:
+                # the value ends at a misspelled tag, and parse_tool_call refuses the call
+                bad = _misspelled_param(after)
+                candidate = at if bad else -2 if bad is None and not final else -1
         if candidate != -1:
             if len(_QUOTED_OPEN.findall(text, 0, at)) <= text.count(FUNC_END, 0, at):
                 return candidate, wait_tags
             if fallback < 0:
                 fallback = at
+        if candidate == -2:
+            scan = None                 # this one is still open: it is read again, and so are those behind it
+        elif scan is not None:
+            scan[:] = at + 1, fallback
         at = text.find(PARAM_END, at + 1)
     # An unclosed quoted function must not hide the enclosing call at end of output.
     if final:
@@ -116,11 +168,12 @@ def _param_end_info(text: str, final: bool = False, name: str | None = None, clo
     return (-2, True) if fallback >= 0 else (-1, False)
 
 
-def param_end(text: str, final: bool = False, name: str | None = None) -> int:
+def param_end(text: str, final: bool = False, name: str | None = None, close: str = CALL_END,
+              opener: str = CALL_START) -> int:
     """Find a structural parameter close, keeping quoted calls, a reopened parameter and a quoted whole call close
     inside its value. -1: none yet; -2: candidate awaiting more output. `final` falls back to the plain structural
     close."""
-    return _param_end_info(text, final=final, name=name)[0]
+    return _param_end_info(text, final=final, name=name, close=close, opener=opener)[0]
 
 
 def call_end(text: str, final: bool = False) -> int:
@@ -193,7 +246,7 @@ def forced_call(tool_choice, tools: list[dict] | None, opening=None) -> tuple[li
     kind, name = tool_choice_of(tool_choice)
     if kind == "none":
         return None, None
-    if kind in ("auto", "none"):
+    if kind == "auto":
         return tools, None
     names = [t.get("name") for t in tools or []]
     if kind == "required":
@@ -209,7 +262,7 @@ def forced_call(tool_choice, tools: list[dict] | None, opening=None) -> tuple[li
 
 
 def _is_string_choice_union(schema: dict) -> bool:
-    """Match schema.cpp's finite string choices that can be written as raw tool text."""
+    """Match schema_tool_params.cpp's finite string choices that can be written as raw tool text."""
     forms = schema.keys() & {"oneOf", "anyOf"}
     if len(forms) != 1 or schema.keys() - {"oneOf", "anyOf", "title", "description"}:
         return False
@@ -234,7 +287,7 @@ def _is_string_choice_union(schema: dict) -> bool:
 
 
 def _is_bare_type_union(schema: dict) -> tuple[bool, bool]:
-    """Match schema.cpp's bare_type_union(): a oneOf/anyOf union whose branches carry only type/title/description
+    """Match schema_tool_params.cpp's bare_type_union(): a oneOf/anyOf union whose branches carry only type/title/description
     and include "string", returning (True, null) like the type list it spells."""
     forms = schema.keys() & {"oneOf", "anyOf"}
     if len(forms) != 1 or any(k in schema for k in ("type", "enum", "const", "properties", "items", "allOf")):
@@ -375,11 +428,17 @@ def _string_object_union(schema) -> bool:
 
 
 def _resolve_mixed_parameter(root, schema):
-    """Resolve nested refs for mixed-parameter decoding, retaining the union's structure."""
+    """Resolve refs where the grammar writes text or a string-or-object union, retaining the union's structure."""
     mixed, types = _object_text_types(root, schema)
     if types == {"string", "object"} and not _text_kinds(mixed)[0]:
         return mixed
-    return schema
+    for k in ("oneOf", "anyOf", "allOf"):
+        if isinstance(mixed, dict) and isinstance(mixed.get(k), list):
+            branches = [_deref(root, b) for b in mixed[k]]
+            # The grammar reads string choices as text only where the union spells them itself, not through a ref.
+            if not any(isinstance(b, dict) and ("enum" in b or "const" in b) for b in branches):
+                mixed = dict(mixed, **{k: branches})
+    return mixed if _text_kinds(mixed)[0] else schema
 
 
 def _union_variants(root: dict, schema, out: list, depth: int = 0) -> None:
@@ -427,12 +486,16 @@ def _tool_properties(tool: dict | None) -> dict:
                 merged[name] = {"anyOf": cur["anyOf"] + ([value] if value not in cur["anyOf"] else [])}
             else:
                 merged[name] = {"anyOf": [cur, value]}
-    return {k: _resolve_mixed_parameter(params, v) for k, v in merged.items()}
+    # The grammar's flattened variants keep the definitions but not the union: a ref into it is any JSON value there.
+    root = {k: params[k] for k in ("$defs", "definitions") if k in params}
+    return {k: _resolve_mixed_parameter(root, v) for k, v in merged.items()}
 
 
-def parse_tool_call(body: str, schema: dict | None = None) -> ToolCall:
+def parse_tool_call(body: str, schema: dict | None = None, close: str = CALL_END, opener: str = CALL_START) -> ToolCall:
     """`<function=NAME>...</function>` -> ToolCall. Values are JSON-decoded when the schema says non-string
-    (without a schema: when they parse as JSON objects, arrays, numbers or booleans)."""
+    (without a schema: when they parse as JSON objects, arrays, numbers or booleans). `opener` and `close`: the call's
+    tags as the text spells them. A parameter whose tag is misspelled (`<parameter path>`), the first one too, is a
+    ValueError: its value would be lost."""
     body = body.strip()
     if not body.startswith("<function=") or ">" not in body:
         raise ValueError("malformed tool call: " + body[:80])
@@ -440,7 +503,13 @@ def parse_tool_call(body: str, schema: dict | None = None) -> ToolCall:
     rest = body[body.index(">") + 1:]
     props = _tool_properties(schema)
     args = {}
+
+    def refuse_misspelled(between: str):
+        # no value's text stands between the parameters
+        if m := _PARAM_LIKE.search(between.partition(FUNC_END)[0]):
+            raise ValueError("malformed tool call: " + m[0][:80])
     while "<parameter=" in rest:
+        refuse_misspelled(rest[:rest.index("<parameter=")])
         rest = rest[rest.index("<parameter=") + len("<parameter="):]
         pname = rest[:rest.index(">")]
         rest = rest[rest.index(">") + 1:]
@@ -449,7 +518,8 @@ def parse_tool_call(body: str, schema: dict | None = None) -> ToolCall:
         # the body stops before its </tool_call>: put it back, so a quoted whole close inside a value is told from
         # the real one the same way as in the output; non-string schema types cannot contain a reopened tag, so a
         # repeated <parameter=X> ends the first one instead of merging them into a string (#523)
-        end = param_end(rest + "\n" + CALL_END, final=True, name=pname.strip() if keep_reopen else None)
+        end = param_end(rest + "\n" + close, final=True, name=pname.strip() if keep_reopen else None, close=close,
+                        opener=opener)
         end = end if end < len(rest) else -1
         value = rest[:end] if end >= 0 else rest
         rest = rest[end + len(PARAM_END):] if end >= 0 else ""
@@ -458,6 +528,7 @@ def parse_tool_call(body: str, schema: dict | None = None) -> ToolCall:
         if value.endswith("\n"):
             value = value[:-1]
         args[pname] = _decode_param(value, props.get(pname))
+    refuse_misspelled(rest)
     return ToolCall(name=name, arguments=args)
 
 

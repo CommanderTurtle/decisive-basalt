@@ -14,6 +14,7 @@
 #include "basalt/kernels/native_mmvq.hpp"
 #include "basalt/kernels/router.hpp"
 #include "basalt/models/inkling2/kernels.hpp"
+#include "basalt/platform/clock.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_fp8.h>
@@ -21,7 +22,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -392,7 +392,7 @@ void test_attention() {
         const uint64_t hash = print_hash("output", bytes_of(got));
         // Frozen outputs from the FP16/FP8 kernels on the fixed attention fixture.
         static constexpr uint64_t kBaseHashes[] = {0x72538aec1379b868ull, 0x59167d639fa4a77bull, 0x3460547e2a0576d1ull};
-        if (mode < 3) {
+        if (BASALT_CUDA_CC >= 90 && mode < 3) {   // recorded on newer cards
             const bool baseline = hash == kBaseHashes[mode];
             std::printf("  previous FP16/FP8 baseline %s\n", baseline ? "matches" : "FAIL");
             failures += !baseline;

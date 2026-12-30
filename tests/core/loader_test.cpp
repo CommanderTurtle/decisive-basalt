@@ -9,7 +9,9 @@
 #include "basalt/core/load_progress.hpp"
 #include "basalt/core/mapped_table.hpp"
 #include "basalt/core/ram_table.hpp"
+#include "basalt/core/shared_ram.hpp"
 #include "basalt/log.hpp"
+#include "basalt/platform/clock.hpp"
 
 #include "basalt/kernels/f16_bits.hpp"
 #include "basalt/platform/file.hpp"
@@ -18,15 +20,20 @@
 #include <cuda_runtime.h>
 
 #include <algorithm>
+#include <atomic>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <future>
+#include <iterator>
 #include <random>
 #include <thread>
 #include <string>
 #include <vector>
+
 
 using namespace basalt::core;
 
@@ -41,17 +48,25 @@ void host_ranges(const TestFile& f, int threads) {
     const int file = plan.file(f.path);
     std::vector<std::vector<uint8_t>> out;
     for (const R& r : ranges) out.emplace_back(r.len + 8, (uint8_t) 0xEE);
+    std::atomic<int> completions{0};
+    auto ready = std::make_shared<std::function<void()>>([&] {
+        for (size_t i = 0; i < out.size(); ++i)
+            if (std::memcmp(out[i].data(), f.bytes.data() + ranges[i].off, ranges[i].len) != 0) return;
+        ++completions;
+    });
     for (size_t i = 0; i < out.size(); ++i) {
         LoadItem it;
         it.file = file;
         it.off = ranges[i].off;
         it.bytes = ranges[i].len;
         it.host = out[i].data();
+        it.ready = ready;
         plan.add(it);
     }
     Loader loader(threads);
     std::string err;
     check(loader.run(plan, err), "host ranges run");
+    check(completions == 1, "group completes once after every host piece lands");
     for (size_t i = 0; i < out.size(); ++i) {
         check(std::memcmp(out[i].data(), f.bytes.data() + ranges[i].off, ranges[i].len) == 0, "host range bytes");
         check(out[i][ranges[i].len] == 0xEE, "host range wrote past its end");
@@ -80,10 +95,59 @@ void coalescing(const TestFile& f) {
     gap.count = 0;
     plan.add(gap);
     check(plan.items().size() == 2 && plan.counted() == 8000, "a gap starts an item; a count of 0 adds nothing");
+    int completed = 0;
+    gap.ready = std::make_shared<std::function<void()>>([&] { ++completed; });
+    for (int i = 0; i < 2; ++i) {
+        gap.off += gap.bytes;
+        gap.host += gap.bytes;
+        plan.add(gap);
+    }
+    check(plan.items().size() == 3 && plan.items().back().bytes == 20, "coalescing respects completion groups");
     Loader loader;
     std::string err;
     check(loader.run(plan, err), "coalesced run");
+    check(completed == 1, "a coalesced group completes once");
+    check(loader.run(plan, err) && completed == 2, "each run counts its own pieces");
     check(std::memcmp(dst.data(), f.bytes.data() + 4096, 8000) == 0, "coalesced bytes");
+}
+
+// Reads whose memory another thread is still backing: they wait for it, follow a span that landed elsewhere than planned,
+// and fail the run when nothing could back it.
+void host_spans(const TestFile& f) {
+    constexpr uint64_t kBytes = (18ull << 20) + 77;
+    std::vector<uint8_t> planned(2 * kBytes, (uint8_t) 0xEE), other(kBytes + 1, (uint8_t) 0xEE);
+    for (uint8_t* second : {planned.data() + kBytes, other.data(), (uint8_t*) nullptr}) {
+        std::shared_ptr<HostSpan> spans[2];
+        LoadPlan plan;
+        for (size_t i = 0; i < 2; ++i) {
+            spans[i] = std::make_shared<HostSpan>(planned.data() + i * kBytes);
+            LoadItem it;
+            it.file = plan.file(f.path);
+            it.off = 5 + i * kBytes;
+            it.bytes = kBytes;
+            it.host = planned.data() + i * kBytes;
+            it.span = spans[i];
+            plan.add(it);
+        }
+        check(plan.items().size() == 2, "host spans: ranges of two spans stay two");
+        std::thread backing([&] {
+            for (size_t i = 0; i < 2; ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                spans[i]->backed(i == 0 ? planned.data() : second);
+            }
+        });
+        Loader loader(4);
+        std::string err;
+        const bool ok = loader.run(plan, err);
+        backing.join();
+        check(ok == (second != nullptr), "host spans: a run ends as its spans were backed");
+        check(ok || err.find("host memory") != std::string::npos, "host spans: a span nothing backs is named");
+        if (!ok) continue;
+        check(std::memcmp(planned.data(), f.bytes.data() + 5, kBytes) == 0, "host spans: a span where it was planned");
+        check(std::memcmp(second, f.bytes.data() + 5 + kBytes, kBytes) == 0, "host spans: a span's bytes where it landed");
+        check(other[kBytes] == 0xEE, "host spans: a read stays in its span");
+        std::fill(planned.begin(), planned.end(), (uint8_t) 0xEE);
+    }
 }
 
 // The bar's share per destination comes from the plan: what each item counts, summed where it lands, the main card
@@ -200,13 +264,16 @@ void ram_table_shared(const TestFile& f) {
     std::string attach_err;
     bool attach_ok = false;
     std::thread t([&] {
-        attach_ok = attacher.open_shared(f.path, off, bytes, RamTable::kNgramPart, attach_plan, group, attach_err);
+        attach_ok = attacher.open_shared(f.path, off, bytes, RamTable::kNgramPart, attach_plan, group, attach_err,
+                                         /*defer_attach=*/true);
     });
 
     Loader loader;
     check(loader.run(owner_plan, err), "ram table shared: owner load run");
     t.join();
     check(attach_ok, "ram table shared: attacher open");
+    check(!attacher.attached(), "ram table shared: attacher is pending until awaited");
+    check(attacher.await_ready(attach_err), "ram table shared: attacher await");
     check(attacher.attached() && attach_plan.empty() && attach_plan.counted() == 0,
           "ram table shared: attacher queues no duplicate read");
     check(attacher.data() != nullptr && attacher.bytes() == bytes &&
@@ -215,6 +282,7 @@ void ram_table_shared(const TestFile& f) {
     attacher.close();
     owner.close();
 }
+
 
 void conversions(const TestFile& f) {
     const uint64_t n = 4096 * 5 + 8;   // elements: whole, at an odd file offset
@@ -362,6 +430,88 @@ void bf16_blocks(Conv conv) {
     std::filesystem::remove(path);
 }
 
+// ggml's block_q8_0 -> nearest-even bf16 over several of a conversion's pieces, to host and to device memory
+void q8_bf16_blocks() {
+    const uint64_t blocks = ((5ull << 20) / 32) + 3;   // ~5 MiB of Q8_0: three 4 MiB pieces and a tail
+    const uint64_t bytes = blocks * 34;
+    const uint64_t off = 4098;
+    std::vector<uint8_t> raw(bytes);
+    std::mt19937 rng(17);
+    std::normal_distribution<float> g(0.f, 0.05f);
+    for (uint64_t b = 0; b < blocks; ++b) {
+        const float scale = (b % 97 == 0) ? 0.f : g(rng);
+        const uint16_t sh = basalt::kernels::f16_from_f32(scale);
+        std::memcpy(raw.data() + b * 34, &sh, 2);
+        for (int i = 0; i < 32; ++i) raw[b * 34 + 2 + (uint64_t) i] = (uint8_t) (int8_t) (int) std::lround(g(rng) * 200.f);
+    }
+    const std::string path = (std::filesystem::current_path() / "loader_q8_bf16_test.bin").string();
+    {
+        std::vector<uint8_t> pad(off, 0x5a);
+        std::FILE* fp = basalt::platform::open_file_utf8(path, "wb");
+        check(fp != nullptr, "open q8_0 bf16 test file");
+        if (fp == nullptr) return;
+        check(std::fwrite(pad.data(), 1, pad.size(), fp) == pad.size() &&
+                  std::fwrite(raw.data(), 1, raw.size(), fp) == raw.size(),
+              "write q8_0 bf16 test file");
+        std::fclose(fp);
+    }
+    std::vector<uint8_t> want(blocks * 64);
+    for (uint64_t b = 0; b < blocks; ++b) {
+        uint16_t sh;
+        std::memcpy(&sh, raw.data() + b * 34, 2);
+        const float scale = basalt::kernels::f32_from_f16(sh);
+        for (int i = 0; i < 32; ++i) {
+            const int8_t q = (int8_t) raw[b * 34 + 2 + (uint64_t) i];
+            const float v = scale * (float) q;
+            uint32_t u;
+            std::memcpy(&u, &v, 4);
+            const uint16_t h = (uint16_t) ((u + 0x7fffu + ((u >> 16) & 1u)) >> 16);   // nearest even
+            std::memcpy(want.data() + b * 64 + (uint64_t) i * 2, &h, 2);
+        }
+    }
+    check(conv_out_bytes(Conv::Q8_0ToBf16, bytes) == want.size(), "q8_0 -> bf16 output bytes");
+    for (const bool to_dev : {false, true}) {
+        if (to_dev && !has_device()) continue;
+        std::vector<uint8_t> got(want.size());
+        void* dev = nullptr;
+        if (to_dev && cudaMalloc(&dev, got.size()) != cudaSuccess) {
+            check(false, "q8_0 bf16 device buffer");
+            continue;
+        }
+        LoadPlan plan;
+        LoadItem it;
+        it.file = plan.file(path);
+        it.off = off;
+        it.bytes = bytes;
+        if (to_dev) it.dev = dev;
+        else it.host = got.data();
+        it.conv = Conv::Q8_0ToBf16;
+        plan.add(it);
+        Loader loader;
+        std::string err;
+        check(loader.run(plan, err), "q8_0 -> bf16 run");
+        if (to_dev) {
+            cudaMemcpy(got.data(), dev, got.size(), cudaMemcpyDeviceToHost);
+            cudaFree(dev);
+        }
+        check(got == want, to_dev ? "q8_0 -> bf16 on the device" : "q8_0 -> bf16 in host memory");
+    }
+    {   // a range that is not whole blocks
+        std::vector<uint8_t> out(64);
+        LoadPlan plan;
+        LoadItem it;
+        it.file = plan.file(path);
+        it.bytes = 100;
+        it.host = out.data();
+        it.conv = Conv::Q8_0ToBf16;
+        plan.add(it);
+        Loader loader;
+        std::string err;
+        check(!loader.run(plan, err), "a q8_0 -> bf16 range of partial blocks is refused");
+    }
+    std::filesystem::remove(path);
+}
+
 void errors(const TestFile& f) {
     std::vector<uint8_t> dst(4096);
     {   // a read past the end of the file
@@ -371,10 +521,13 @@ void errors(const TestFile& f) {
         it.off = f.bytes.size() - 10;
         it.bytes = 100;
         it.host = dst.data();
+        bool finished = false;
+        it.ready = std::make_shared<std::function<void()>>([&] { finished = true; });
         plan.add(it);
         Loader loader;
         std::string err;
         check(!loader.run(plan, err) && !err.empty(), "a read past the end fails with a reason");
+        check(!finished, "a failed read does not publish its group");
     }
     {   // a file that is not there
         LoadPlan plan;
@@ -591,6 +744,67 @@ void steps(const TestFile& f) {
     }
 }
 
+void shared_ram_region() {
+    using basalt::core::SharedRamRegion;
+    const std::string group = "loader_test_sr_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    const std::string key = SharedRamRegion::make_key(group, "tst", 0x123456789abcdef0ull);
+    constexpr uint64_t kCap = 4ull << 20;
+
+    SharedRamRegion owner;
+    check(owner.open(key, kCap, "test region") && owner.valid() && owner.is_owner() && owner.capacity() == kCap,
+          "SharedRamRegion owner open");
+    if (!owner.valid()) return;
+    std::memset(owner.data(), 0x5A, 4096);
+    owner.data()[kCap - 1] = 0xA5;
+
+    // Attacher waits until owner calls mark_ready(), then sees identical bytes.
+    std::atomic<bool> attach_ok{false};
+    std::atomic<bool> attach_is_owner{true};
+    std::atomic<bool> attach_bytes_ok{false};
+    std::thread attacher_thread([&] {
+        SharedRamRegion att;
+        if (att.open(key, kCap, "test region")) {
+            attach_ok.store(true);
+            attach_is_owner.store(att.is_owner());
+            attach_bytes_ok.store(att.data()[0] == 0x5A && att.data()[4095] == 0x5A && att.data()[kCap - 1] == 0xA5);
+            att.close();
+        }
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(40));
+    owner.mark_ready();
+    attacher_thread.join();
+    check(attach_ok.load() && !attach_is_owner.load() && attach_bytes_ok.load(),
+          "SharedRamRegion attacher waits for mark_ready and shares pages");
+
+    // Mismatched capacity must be rejected cleanly.
+    SharedRamRegion bad_cap;
+    check(!bad_cap.open(key, kCap + 4096, "test region"), "SharedRamRegion rejects mismatched capacity");
+    owner.close();
+
+    // Owner closing before mark_ready() must wake and fail waiting attacher cleanly.
+    const std::string fail_key = SharedRamRegion::make_key(group, "tst", 0xfedcba9876543210ull);
+    SharedRamRegion abort_owner;
+    check(abort_owner.open(fail_key, kCap, "abort region") && abort_owner.is_owner(), "SharedRamRegion abort owner open");
+    // A late thread can create a new region if the owner closes first. Admission runs with the mapping held.
+    std::promise<bool> mapped;
+    auto attached = mapped.get_future();
+    bool abort_att_res = true;
+    std::thread abort_att([&] {
+        SharedRamRegion att;
+        bool admitted = false;
+        abort_att_res = att.open(fail_key, kCap, "abort region", /*defer_attach=*/false, [&](bool creating, uint64_t) {
+            admitted = true;
+            mapped.set_value(!creating);
+            return true;
+        });
+        if (!admitted) mapped.set_value(false);   // open failed before admission
+    });
+    const bool was_attacher = attached.get();
+    abort_owner.close();
+    abort_att.join();
+    check(was_attacher && !abort_att_res, "SharedRamRegion attacher fails cleanly when owner closes before mark_ready");
+}
+
 void descriptor(const TestFile& f) {
     const int fd = basalt::platform::open_fd_utf8(f.path);
     check(fd >= 0, "open descriptor");
@@ -609,6 +823,59 @@ void descriptor(const TestFile& f) {
     basalt::platform::close_fd(fd);
 }
 
+void retained_descriptor(const TestFile& f) {
+    using basalt::platform::OpenedFile;
+    std::weak_ptr<const OpenedFile> hold;
+    std::vector<uint8_t> dst(100000);
+    {
+        Loader loader;
+        {
+            const auto file = OpenedFile::open(f.path);
+            check(file != nullptr, "open the owned descriptor");
+            if (!file) return;
+            hold = file;
+            LoadPlan source;
+            LoadItem it;
+            it.file = source.file(f.path, file);
+            it.off = 5000;
+            it.bytes = dst.size();
+            it.host = dst.data();
+            source.add(it);
+            LoadPlan plan;
+            plan.append(source);
+            std::string err;
+            check(loader.run(plan, err) && std::memcmp(dst.data(), f.bytes.data() + 5000, dst.size()) == 0,
+                  "an appended plan reads the owned descriptor");
+        }
+        check(!hold.expired(), "the loader cache retains the descriptor after the plan releases it");
+    }
+    check(hold.expired(), "destroying the loader releases the cached descriptor");
+}
+
+void page_cache_policy() {
+    constexpr uint64_t GiB = 1ull << 30;
+    constexpr uint64_t kUnlimited = ~uint64_t{0};
+    check(!page_cache_fits(kPageCacheMinBytes - 1, 0, 512 * GiB, kUnlimited), "page cache policy rejects < 1 GiB");
+    check(page_cache_fits(kPageCacheMinBytes, 0, kPageCacheMinBytes + kPageCacheMarginBytes, kUnlimited),
+          "page cache policy accepts exact 1 GiB + margin");
+    check(!page_cache_fits(kPageCacheMinBytes, 0, kPageCacheMinBytes + kPageCacheMarginBytes - 1, kUnlimited),
+          "page cache policy rejects 1 byte short of available headroom");
+    check(!page_cache_fits(kPageCacheMinBytes, 0, 512 * GiB, kPageCacheMinBytes + kPageCacheMarginBytes - 1),
+          "page cache policy respects cgroup limit");
+    check(page_cache_fits(50 * GiB, 30 * GiB, 80 * GiB + kPageCacheMarginBytes, 80 * GiB + kPageCacheMarginBytes),
+          "page cache policy accounts for extra host allocations");
+    check(!page_cache_fits(50 * GiB, 30 * GiB, 80 * GiB + kPageCacheMarginBytes - 1, kUnlimited),
+          "page cache policy rejects insufficient headroom with host allocations");
+    check(!page_cache_fits(UINT64_MAX - 10, 20, UINT64_MAX, UINT64_MAX), "page cache policy guards sum overflow");
+    check(!page_cache_fits(UINT64_MAX - GiB, 0, UINT64_MAX, UINT64_MAX), "page cache policy guards margin overflow");
+    const uint64_t prev_reserve = basalt::platform::ram_reserve();
+    basalt::platform::set_ram_reserve(~uint64_t{0} >> 1);
+    uint64_t avail_out = 1;
+    check(!should_keep_page_cache(2 * GiB, 0, &avail_out) && avail_out == 0,
+          "should_keep_page_cache honors ram_reserve headroom");
+    basalt::platform::set_ram_reserve(prev_reserve);
+}
+
 }  // namespace loader_test
 
 using namespace loader_test;
@@ -619,18 +886,23 @@ int main() {
     host_ranges(f, 1);
     host_ranges(f, 8);
     coalescing(f);
+    host_spans(f);
     shares_by_target();
     ram_table(f);
     ram_table_shared(f);
+    shared_ram_region();
     conversions(f);
     bf16_blocks(Conv::Bf16ToQ8_0);
     bf16_blocks(Conv::Bf16ToQ4_0);
+    q8_bf16_blocks();
     errors(f);
     host_aligned(f);
     adjacent_device_allocations();
     memory_sources(f);
     steps(f);
     descriptor(f);
+    retained_descriptor(f);
+    page_cache_policy();
     device(f);
     pinned_fallback(f);
     preallocated_staging(f);

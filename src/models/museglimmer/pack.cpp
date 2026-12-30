@@ -11,7 +11,103 @@ namespace {
 using core::Json;
 using namespace basalt::model::pack_json;
 
+/// The key=value tokens of an stq.layout header: line 0 "# stq dense pair1 v1" (its suffix may carry tokens) and the
+/// '#' comment lines that follow it; the first non-# non-empty line ends the header, so a data row cannot spoof one.
+/// False with `err` when line 0 is not the header or `codebook=` appears twice.
+bool stq_layout_header(const std::string& text, std::string& codebook, bool& codebook_seen, std::string& tile_order,
+                       std::string& digest, std::string& hadamard, std::string& err) {
+    std::vector<std::string> lines;
+    size_t b = 0;
+    for (;;) {
+        const size_t nl = text.find('\n', b);
+        std::string ln = nl == std::string::npos ? text.substr(b) : text.substr(b, nl - b);
+        if (!ln.empty() && ln.back() == '\r') ln.pop_back();
+        lines.push_back(std::move(ln));
+        if (nl == std::string::npos) break;
+        b = nl + 1;
+    }
+    const std::string kHeader = "# stq dense pair1 v1";
+    if (lines[0] != kHeader && !lines[0].starts_with(kHeader + " ")) {
+        err = "stq.layout line 0 is not \"" + kHeader + "\"";
+        return false;
+    }
+    std::string tokens;
+    if (lines[0].size() > kHeader.size()) tokens = lines[0].substr(kHeader.size() + 1);
+    bool dup = false;
+    const auto scan = [&](const std::string& s) {
+        size_t i = 0;
+        while (i < s.size()) {
+            while (i < s.size() && (s[i] == ' ' || s[i] == '\t')) ++i;
+            const size_t j = i;
+            while (i < s.size() && s[i] != ' ' && s[i] != '\t') ++i;
+            if (i == j) continue;
+            const std::string tok = s.substr(j, i - j);
+            const size_t eq = tok.find('=');
+            if (eq == std::string::npos) continue;
+            const std::string key = tok.substr(0, eq), val = tok.substr(eq + 1);
+            if (key == "codebook") {
+                if (codebook_seen)
+                    dup = true;
+                else {
+                    codebook_seen = true;
+                    codebook = val;
+                }
+            } else if (key == "tile_order")
+                tile_order = val;
+            else if (key == "digest")
+                digest = val;
+            else if (key == "hadamard")
+                hadamard = val;
+        }
+    };
+    scan(tokens);
+    for (size_t li = 1; li < lines.size(); ++li) {
+        if (lines[li].empty()) continue;
+        if (lines[li].front() != '#') break;
+        scan(lines[li].substr(1));
+    }
+    if (dup) {
+        err = "stq.layout header carries codebook= twice";
+        return false;
+    }
+    return true;
+}
+
 }  // namespace
+
+bool text_table(Pack& p, std::string& err) {
+    const Geometry& g = p.geo;
+    const TensorRef* embd = p.find("token_embd.weight");
+    p.mx8 = embd && embd->type == kTypeMxfp8;
+    if (!p.mx8) return true;
+    const int64_t E = g.n_embd, F = g.n_ff, qd = (int64_t) g.n_head * g.hd, kd = (int64_t) g.n_kv * g.hd;
+    const auto want = [&](const std::string& name, int64_t rows, int64_t K) {
+        const TensorRef* t = p.find(name + ".weight");
+        if (t && t->type == kTypeMxfp8 && K % 128 == 0 && rows % 16 == 0 && t->shape.size() == 2 && (int64_t) t->shape[0] == K &&
+            (int64_t) t->shape[1] == rows && t->bytes == mx8_bytes(rows, K))
+            return true;
+        err = "an 8-bit pack's " + name + ".weight" +
+              (t ? " is not MXFP8 [" + std::to_string(rows) + "][" + std::to_string(K) + "]" : " is missing");
+        return false;
+    };
+    if (!want("token_embd", g.vocab_rows(), E) || !want("output", g.vocab_rows(), E)) return false;
+    for (int l = 0; l < g.n_layers; ++l) {
+        const std::string b = "blk." + std::to_string(l) + ".";
+        if (!want(b + "attn_qgkv", 2 * qd + 2 * kd, E) || !want(b + "attn_output", E, qd) || !want(b + "ffn_gate_up", 2 * F, E) ||
+            !want(b + "ffn_down", E, F))
+            return false;
+    }
+    for (const auto& [name, t] : p.tensors) {   // the tower's (v.) and the drafter's (dflash.) tensors are an NVFP4 pack's
+        if (name.starts_with("v.") || name.starts_with("dflash.")) continue;
+        int n = 0;
+        if (name.ends_with(".scale") || name.ends_with(".input_scale") || name.find(".ffn_gate.") != std::string::npos ||
+            name.find(".ffn_up.") != std::string::npos || stq_pair_type(t.type, n)) {
+            err = "an 8-bit pack holds no " + name;
+            return false;
+        }
+    }
+    return true;
+}
 
 bool open_pack(const std::string& path, Pack& p, std::string& err) {
     if (!p.file.open(path, err) || !p.file.load_meta(err)) return false;
@@ -65,15 +161,15 @@ bool open_pack(const std::string& path, Pack& p, std::string& err) {
         err = path + ": meta.gguf_kv's museglimmer geometry is incomplete";
         return false;
     }
+    if (g.native && (g.n_layers != 52 || g.n_embd != 6656 || g.n_ff != 19968 || g.n_vocab != 202048 ||
+                     g.n_head != 32 || g.n_kv != 2 || g.window != 2048)) {
+        err = path + ": expected Glimmer 1.5 30B GGUF geometry";
+        return false;
+    }
     if (g.hd != kHeadDim || g.n_kv < 1 || g.n_head % g.n_kv || g.n_head > kMaxHeads || g.n_head / g.n_kv > kMaxGroup ||
         (g.n_head / g.n_kv & (g.n_head / g.n_kv - 1)) || (g.n_head * g.hd) % 256) {
         err = path + ": a Muse Glimmer attention layout this engine does not run (heads of 128, at most " +
               std::to_string(kMaxHeads) + " query heads, a power of two up to " + std::to_string(kMaxGroup) + " per key head)";
-        return false;
-    }
-    if (g.native && (g.n_layers != 52 || g.n_embd != 6656 || g.n_ff != 19968 || g.n_vocab != 202048 ||
-                     g.n_head != 32 || g.n_kv != 2 || g.window != 2048)) {
-        err = path + ": expected Glimmer 1.5 30B GGUF geometry";
         return false;
     }
     if (kv->get("museglimmer.dflash.block_count")) {   // the drafter (tools/convert/checkpoint_museglimmer_drafter.py)
@@ -99,11 +195,6 @@ bool open_pack(const std::string& path, Pack& p, std::string& err) {
         }
         bool targets_ok = (int) d.targets.size() == kTaps;
         for (int j = 0; targets_ok && j < kTaps; ++j) targets_ok = d.targets[(size_t) j] == kTapLayers[j];
-        if (g.native && (d.layers != 5 || d.n_head != 32 || d.n_kv != 8 || d.n_ff != g.n_ff || d.rank != 256 ||
-                         d.conv_group != 16 || d.window != 2048)) {
-            err = path + ": expected Glimmer 1.5 DFlash GGUF geometry";
-            return false;
-        }
         if (d.layers < 1 || d.block < 2 || d.block > kRows || d.mask_id < 0 || d.mask_id >= g.n_vocab || !targets_ok ||
             d.conv_kernel != 2 || d.conv_group < 1 || g.n_embd % d.conv_group || d.hd != 128 || d.n_kv < 1 || d.n_head % d.n_kv ||
             d.rank % 32 || d.rank < 32 || d.top_k < 1 || d.top_k > 64 || d.window < 1 || d.rope_base <= 0.f || d.eps <= 0.f) {
@@ -111,7 +202,13 @@ bool open_pack(const std::string& path, Pack& p, std::string& err) {
                   "convolutions, blocks of at most " + std::to_string(kRows) + " rows)";
             return false;
         }
+        if (g.native && (d.layers != 5 || d.n_head != 32 || d.n_kv != 8 || d.n_ff != g.n_ff || d.rank != 256 ||
+                         d.conv_group != 16 || d.window != 2048)) {
+            err = path + ": expected Glimmer 1.5 DFlash GGUF geometry";
+            return false;
+        }
     }
+    bool has_stq_w16 = false, has_stq_w18 = false;
     for (const auto& [name, t] : tj->members) {
         TensorRef r;
         r.name = name;
@@ -121,18 +218,127 @@ bool open_pack(const std::string& path, Pack& p, std::string& err) {
         r.bytes = t.get("bytes") ? (uint64_t) t.get("bytes")->num() : 0;
         std::string section = "gguf";
         if (const Json* s = t.get("section"); s && s->is_string()) section = s->s;
+        r.section = section;
         const core::ModelFile::Section* sec = p.file.find(section);
         if (!sec) {
             err = path + ": tensor " + name + " names a missing section " + section;
             return false;
         }
-        const Json* off = t.get("offset");
-        if (!off || !off->is_number() || off->u64() > sec->bytes || r.bytes > sec->bytes - off->u64()) {
-            err = path + ": tensor outside its section: " + name;
+        int n = 0;
+        if (stq_pair_type(r.type, n)) {
+            if (section != "stq") {
+                err = path + ": STQ_PAIR1 tensor " + name + " must live in section stq, got " + section;
+                return false;
+            }
+            if (r.shape.size() != 2) {
+                err = path + ": STQ_PAIR1 tensor " + name + " needs a 2-D shape [K, rows]";
+                return false;
+            }
+            const int64_t K = (int64_t) r.shape[0], rows = (int64_t) r.shape[1];
+            if (K <= 0 || rows <= 0 || K % 128 != 0 || rows % 128 != 0) {
+                err = path + ": STQ_PAIR1 tensor " + name + " geometry " + std::to_string(rows) + "x" + std::to_string(K) +
+                      " is not divisible by 128";
+                return false;
+            }
+            const uint64_t want = stq_pair_blob_bytes(rows, K, n);
+            if (r.bytes != want) {
+                err = path + ": STQ_PAIR1 tensor " + name + " has " + std::to_string(r.bytes) + " bytes, expected " +
+                      std::to_string(want) + " for rate n=" + std::to_string(n);
+                return false;
+            }
+            if (const Json* rn = t.get("rate_n"); rn && rn->is_number() && (int) rn->num() != n) {
+                err = path + ": STQ_PAIR1 tensor " + name + " rate_n " + std::to_string((int) rn->num()) +
+                      " does not match type_id rate " + std::to_string(n);
+                return false;
+            }
+            if (const Json* off = t.get("offset"); !off || off->u64() % 256 != 0) {
+                err = path + ": STQ_PAIR1 tensor " + name + " offset is not 256-byte aligned";
+                return false;
+            } else if (off->u64() > sec->bytes || r.bytes > sec->bytes - off->u64()) {
+                err = path + ": STQ_PAIR1 tensor " + name + " extends past section stq";
+                return false;
+            }
+            r.rate_n = n;
+            p.has_stq = true;
+            if (r.type >= 217)
+                has_stq_w18 = true;
+            else
+                has_stq_w16 = true;
+        }
+        r.offset = sec->offset + t.get("offset")->u64();
+        p.tensors.emplace(name, std::move(r));
+    }
+    if (!text_table(p, err)) {
+        err = path + ": " + err;
+        return false;
+    }
+    if (p.has_stq) {
+        const Json* sm = meta.get("stq");
+        if (!sm || !sm->is_object()) {
+            err = path + ": STQ pack has no meta.stq";
             return false;
         }
-        r.offset = sec->offset + off->u64();
-        p.tensors.emplace(name, std::move(r));
+        auto eq = [&](const char* k, const char* want) {
+            const Json* j = sm->get(k);
+            return j && j->is_string() && j->s == want;
+        };
+        if (!eq("format", "stq dense pair1 v1") || !eq("codebook_digest", "c089b4eb") ||
+            !eq("tile_order", "pair_major")) {
+            err = path + ": meta.stq does not name dense pair1 / pair_major / c089b4eb";
+            return false;
+        }
+        // The codebook name stamps the pack's window mix, and must name exactly the windows its STQ tensors hold:
+        // W16 only, W18 only, or both (a W18 tensor's type id says which).
+        const Json* cb = sm->get("codebook");
+        if (!cb || !cb->is_string() || (cb->s != "pair1-w16-v1" && cb->s != "pair1-w18-v1" &&
+                                        cb->s != "pair1-w16+w18-v1")) {
+            err = path + ": meta.stq codebook is not pair1-w16-v1 / pair1-w18-v1 / pair1-w16+w18-v1";
+            return false;
+        }
+        const char* want_cb =
+            has_stq_w16 && has_stq_w18 ? "pair1-w16+w18-v1" : has_stq_w16 ? "pair1-w16-v1" : "pair1-w18-v1";
+        if (cb->s != want_cb) {
+            err = path + ": meta.stq codebook " + cb->s + " does not match the pack's STQ tensor windows, expected " +
+                  want_cb;
+            return false;
+        }
+        if (const Json* h = sm->get("hadamard"); !h || !h->is_number() || (int) h->num() != 128) {
+            err = path + ": meta.stq.hadamard must be 128";
+            return false;
+        }
+        if (!p.file.find("stq.layout")) {
+            err = path + ": STQ pack has no stq.layout section";
+            return false;
+        }
+        std::vector<uint8_t> layout;
+        if (!p.file.read("stq.layout", layout, err)) return false;
+        const std::string text((const char*) layout.data(), layout.size());
+        std::string l_codebook, l_tile_order, l_digest, l_hadamard;
+        bool l_codebook_seen = false;
+        if (!stq_layout_header(text, l_codebook, l_codebook_seen, l_tile_order, l_digest, l_hadamard, err)) {
+            err = path + ": " + err;
+            return false;
+        }
+        if (!l_codebook_seen) {
+            err = path + ": stq.layout header has no codebook=";
+            return false;
+        }
+        if (l_codebook != cb->s) {
+            err = path + ": stq.layout codebook " + l_codebook + " does not match meta.stq codebook " + cb->s;
+            return false;
+        }
+        if (l_tile_order != "pair_major") {
+            err = path + ": stq.layout header tile_order is not pair_major";
+            return false;
+        }
+        if (l_digest != "c089b4eb") {
+            err = path + ": stq.layout header digest is not c089b4eb";
+            return false;
+        }
+        if (!l_hadamard.empty() && l_hadamard != "128") {
+            err = path + ": stq.layout header hadamard is not 128";
+            return false;
+        }
     }
     return true;
 }

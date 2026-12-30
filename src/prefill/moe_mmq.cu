@@ -1,5 +1,6 @@
 // src/prefill/moe_mmq.cu - see include/basalt/prefill/moe_mmq.hpp.  llama.cpp's MMQ (ggml-cuda, MIT) lives in
 // src/prefill/mmq/; mmq_host.cu supplies the host symbols it references.
+#include "moe_mxfp4_i8.hpp"
 #include "basalt/prefill/moe_mmq.hpp"
 #include "basalt/prefill/moe_mxfp8.hpp"
 
@@ -169,6 +170,7 @@ unsigned blocks(int64_t n) { return (unsigned) ((n + 255) / 256); }
 template <class F>
 void with_type(ggml_type t, F&& f) {
     switch (t) {
+        case GGML_TYPE_Q1_0: f(std::integral_constant<ggml_type, GGML_TYPE_Q1_0>{}); break;
         case GGML_TYPE_Q2_0: f(std::integral_constant<ggml_type, GGML_TYPE_Q2_0>{}); break;
         case GGML_TYPE_IQ1_S: f(std::integral_constant<ggml_type, GGML_TYPE_IQ1_S>{}); break;
         case GGML_TYPE_IQ1_M: f(std::integral_constant<ggml_type, GGML_TYPE_IQ1_M>{}); break;
@@ -202,6 +204,7 @@ bool built() { return true; }
 bool supported(int t) {
     if (t == kMxfp8) return true;
     switch ((ggml_type) t) {
+        case GGML_TYPE_Q1_0:
         case GGML_TYPE_Q2_0:
         case GGML_TYPE_IQ1_S: case GGML_TYPE_IQ1_M:
         case GGML_TYPE_IQ2_XXS: case GGML_TYPE_IQ2_XS: case GGML_TYPE_IQ2_S:
@@ -281,8 +284,7 @@ int64_t q8_blocks(int64_t cols) { return pad512(cols) / (4 * QK8_1); }
 void quantize(const float* x, const int32_t* ids, void* xq, int t, int64_t cols, int64_t ld, int64_t rows, void* stream) {
     if (rows <= 0) return;
     if (t == kMxfp8) return mxfp8::quantize_rows(x, ids, rows, cols, ld, xq, stream);
-    quantize_mmq_q8_1_cuda(x, ids, xq, (ggml_type) t, cols, ld, rows * ld, rows * ld, pad512(cols), rows, 1, 1,
-                           (cudaStream_t) stream);
+    quantize_mmq_q8_1_cuda(x, ids, xq, (ggml_type) t, cols, ld, pad512(cols), rows, (cudaStream_t) stream);
     ck(cudaGetLastError(), "quantize");
 }
 
@@ -299,6 +301,13 @@ Context::~Context() {
 
 void Context::run(const Product& p, void* stream) {
     if (p.n <= 0 || p.max_rows <= 0) return;
+    constexpr int64_t kMaxCmDimension = 16384;   // mxfp4_permute_down_colmajor's mask limit
+    if (p.colmajor_w4 &&
+        (p.type != GGML_TYPE_MXFP4 || !mxfp4_fits(p) || p.w_rows <= 0 || p.w_cols <= 0 ||
+         p.w_rows > kMaxCmDimension || p.w_cols > kMaxCmDimension)) {
+        basalt::log::error("basalt", "prefill mmq: column-major MXFP4 product has an unsupported type or shape");
+        std::exit(1);
+    }
     if (p.type == kMxfp8) {
         if (p.n > kMxfp8Experts) {
             basalt::log::error("basalt", "prefill mmq: %d MXFP8 matrices in one product", p.n);
@@ -322,6 +331,15 @@ void Context::run(const Product& p, void* stream) {
         m.ld_dst = p.ld_dst;
         mxfp8::run(m, stream);
         return;
+    }
+    // from sm_89 on only the squared ReLU epilogue comes here: MMQ's tiles are faster on sm_89 (later ones not measured)
+    if (p.type == GGML_TYPE_MXFP4 && (p.colmajor_w4 || BASALT_CUDA_CC < 89 || p.relu2_q8) && mxfp4_fits(p)) {
+        mxfp4_run(p, stream);
+        return ck(cudaGetLastError(), "mxfp4 experts");
+    }
+    if (p.relu2_q8) {
+        basalt::log::error("basalt", "prefill mmq: a squared ReLU epilogue takes MXFP4 products of whole tiles");
+        std::exit(1);
     }
     const ggml_type t = (ggml_type) p.type;
     const int64_t qk = ggml_blck_size(t), bpr = p.w_cols / qk;
@@ -359,9 +377,10 @@ void swiglu_clamped_quantize(const float* gate, const float* up, void* xq, int d
     ck(cudaGetLastError(), "swiglu_clamped_quantize");
 }
 
-void load(int t, int64_t w_rows, bool pointer_weights) {
+void load(int t, int64_t w_rows) {
     if (t == kMxfp8) return;   // mxfp8::run raises its shared memory at its first launch on a card
-    with_type((ggml_type) t, [&](auto c) { mul_mat_q_load<decltype(c)::value>(w_rows, pointer_weights); });
+    if (t == GGML_TYPE_MXFP4 && w_rows % 128 == 0) mxfp4_load();
+    with_type((ggml_type) t, [&](auto c) { mul_mat_q_load<decltype(c)::value>(w_rows); });
 }
 
 void gather_native(const void* gate, const void* up, size_t gate_bytes, const void* down, size_t d_bytes,

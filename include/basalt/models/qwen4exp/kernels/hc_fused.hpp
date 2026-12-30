@@ -86,6 +86,9 @@ struct HcFusedArgs {
     /// products over the whole window (xn its up logits), the same bits. Without a router.
     const int8_t* i8_down = nullptr;    ///< [hc_lr][hc * n_embd], scales [hc_lr] right after
     const int8_t* i8_up = nullptr;      ///< [hc * n_embd][hc_lr], scales [hc * n_embd] right after
+    /// Optional BF16 tap output ([T][tap_ld], written at offset 0 of each row) fused into the mixed epilogue.
+    uint16_t* tap_bf16 = nullptr;
+    int64_t tap_ld = 0;
 };
 
 /// The hyper-connection reads use 8-bit copies of their matrices (every token's outputs stay independent of T and
@@ -113,7 +116,8 @@ size_t hc8_bytes();
 bool hc8_only();
 /// Decode the E4M3 rows of an hc matrix into its BF16 form: out[r][c] = bf16(e4m3(codes[r][c]) * scales[r]), the
 /// codes exact in BF16 and the row-scale product rounded once.  `codes` [rows][cols], `scales` BF16 [rows],
-/// `out` BF16 [rows][cols], all on the current device.
+/// `out` BF16 [rows][cols], all on the current device.  The load-time BF16 form for builds without FP8 tensor
+/// cores (hc_fp8_place), where a pack's E4M3 rows are the hc matrices' only form.
 void hc8_e4m3_to_bf16(const uint8_t* codes, const uint16_t* scales, uint16_t* out, int64_t rows, int64_t cols,
                       void* stream);
 /// Quantize the bf16 matrix staged at w (the caller frees it afterwards) and register the copy under the copy's own
@@ -138,7 +142,7 @@ void hc_fused_init();
 bool hc_fused_supported();
 /// Enqueue the read on `stream` (a PdlScope applies).  Aborts on invalid arguments.
 void hc_fused_read(const HcFusedArgs& a, void* stream);
-/// The bench only: per-CTA phase times (globaltimer ns) into dbg[nb][16]: start, after the dependency wait, down/up
+/// The bench only, in a build with its stamping instances (stamps.hpp): per-CTA phase times (globaltimer ns) into dbg[nb][16]: start, after the dependency wait, down/up
 /// input ready, down/up done, router input ready, router rows done, top-10 done (last CTA), exit; [15] = 1 for a CTA
 /// that ran a down item, 2 for an up item.  nullptr = off.
 void hc_fused_set_debug(unsigned long long* dbg);

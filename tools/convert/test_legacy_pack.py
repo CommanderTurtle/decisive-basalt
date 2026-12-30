@@ -1,7 +1,10 @@
 """HC8, Q8_0 and drafter preservation on a synthetic Qwen4 pack.
 
     python3 -m unittest discover -s tools/convert -p 'test_legacy_pack.py'"""
+import hashlib
 import json
+import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,7 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import hc8 as H  # noqa: E402
 import legacy_pack as LP  # noqa: E402
-from model_file import ModelFile, ModelWriter, Stream, append_sections, resplit, undo_append  # noqa: E402
+from convert_splice import add_dspark  # noqa: E402
+from model_file import (ENTRY, HEADER, HEADER_BYTES, ModelFile, ModelWriter, Stream, append_section,  # noqa: E402
+                        append_sections, resplit, undo_append)
 
 # tiny geometry: 2 layers, hc 2 x embd 64 = dim 128, low_rank 32
 LAYERS, HC_N, EMBD, LR = 2, 2, 64, 32
@@ -41,8 +46,8 @@ def fp8_encode(w):
     return codes, scale_bf16
 
 
-def make_pack(dirpath: Path, scale_type="fp32"):
-    rng = np.random.default_rng(7)
+def make_pack(dirpath: Path, scale_type="fp32", seed=0):
+    rng = np.random.default_rng(seed)
     path = dirpath / "mini.basalt"
     w = ModelWriter(str(path))
 
@@ -384,6 +389,274 @@ class TestLegacyPack(unittest.TestCase):
         self.assertEqual(self.pack.read_bytes(), adapted)
         undo_append(str(self.pack), str(self.undo))
         self.assertEqual(self.pack.read_bytes(), original)
+        undo_append(str(self.pack), str(self.undo))
+        self.assertEqual(self.pack.read_bytes(), original)
+
+    def test_cli_legacy_pack_and_rollback(self):
+        before = self.pack.read_bytes()
+        cmd = [sys.executable, str(Path(__file__).with_name("convert.py")), "--into", str(self.pack),
+               "--undo-dir", str(self.undo)]
+        mixed = subprocess.run([*cmd, "--legacy-pack", "--roll-back"], capture_output=True, text=True)
+        self.assertNotEqual(mixed.returncode, 0)
+        self.assertIn("--legacy-pack takes only", mixed.stderr)
+        self.assertFalse(self.undo.exists())
+        for option in ("--legacy-pack", "--roll-back"):
+            result = subprocess.run([*cmd, option], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            if option == "--legacy-pack":
+                self.assertIn("hc8", ModelFile(str(self.pack)).names())
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_an_undo_directory_is_used_once(self):
+        self.adapt()
+        (self.dir / "other").mkdir()
+        self.pack, _ = make_pack(self.dir / "other", seed=7)
+        before = self.pack.read_bytes()
+        with self.assertRaisesRegex(AssertionError, "another change"):
+            self.adapt()
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_undo_directory_of_another_change_is_refused(self):
+        self.undo.mkdir()
+        (self.undo / "header.bin").write_bytes(b"")
+        with self.assertRaisesRegex(AssertionError, "another change"):
+            self.adapt()
+
+    def write_steps(self):
+        """Build a step-by-step backup for the legacy --roll-back reader."""
+        self.undo.mkdir()
+        for name, sub in LP.STEPS:
+            m = ModelFile(str(self.pack))
+            blob, meta = name.encode(), m.read("meta")
+            with self.pack.open("rb") as f:
+                head = f.read(HEADER_BYTES)
+            hashes = b"".join(hashlib.sha256(chunk).digest() for chunk in (blob, meta, head))
+            (self.undo / (sub + ".sha256")).write_bytes(hashes)
+            append_sections(str(self.pack), {name: blob}, meta, str(self.undo / sub))
+
+    def roll_back(self):
+        class A:
+            pass
+        a = A()
+        a.into, a.undo_dir, a.roll_back = str(self.pack), str(self.undo), True
+        add_dspark(a)
+
+    def test_roll_back_restores_the_pack(self):
+        before = self.pack.read_bytes()
+        self.write_steps()
+        self.roll_back()
+        self.assertEqual(self.pack.read_bytes(), before)
+        self.roll_back()   # again: nothing left to do
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_roll_back_goes_on_after_an_interrupted_one(self):
+        before = self.pack.read_bytes()
+        self.write_steps()
+        undo_append(str(self.pack), str(self.undo / "dflash2"))
+        undo_append(str(self.pack), str(self.undo / "gguf_extra"))
+        self.roll_back()
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_roll_back_after_a_step_that_never_reached_the_pack(self):
+        before = self.pack.read_bytes()
+        self.write_steps()
+        undo_append(str(self.pack), str(self.undo / "dflash2"))
+        (self.undo / "dflash2" / "header.bin").write_bytes(b"")   # the disk was full
+        (self.undo / "dflash2" / "meta.bin").unlink()
+        self.roll_back()
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_roll_back_with_a_step_missing_changes_nothing(self):
+        self.write_steps()
+        (self.undo / "gguf_extra").rename(self.dir / "gone")
+        before = self.pack.read_bytes()
+        with self.assertRaises(SystemExit):
+            self.roll_back()
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_roll_back_takes_out_the_index_rows_of_earlier_versions(self):
+        before = self.pack.read_bytes()
+        self.write_steps()
+        self.damage()
+        with self.assertRaisesRegex(AssertionError, "earlier --legacy-pack"):
+            self.adapt()
+        self.roll_back()
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_roll_back_leaves_another_pack_alone(self):
+        self.write_steps()
+        self.damage()
+        (self.dir / "other").mkdir()
+        self.pack, _ = make_pack(self.dir / "other", seed=7)
+        for adapted in (False, True):
+            if adapted:
+                mine, self.undo = self.undo, self.dir / "undo2"
+                self.write_steps()
+                self.undo = mine
+            before = self.pack.read_bytes()
+            with self.assertRaises(SystemExit):
+                self.roll_back()
+            self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_roll_back_keeps_a_section_added_since(self):
+        src = self.dir / "s.bin"
+        src.write_bytes(b"x" * 100)
+        meta = ModelFile(str(self.pack)).read("meta")
+        for damaged in (True, False):   # on the adapted pack, then on the restored one
+            if damaged:
+                self.write_steps()
+                self.damage()
+            append_section(str(self.pack), "extra", str(src), meta, str(self.dir / f"undo-extra-{damaged}"))
+            before = self.pack.read_bytes()
+            with self.assertRaises(SystemExit):
+                self.roll_back()
+            self.assertEqual(self.pack.read_bytes(), before)
+            undo_append(str(self.pack), str(self.dir / f"undo-extra-{damaged}"))
+            self.roll_back()
+
+    def test_roll_back_with_a_damaged_undo_directory_changes_nothing(self):
+        self.write_steps()
+        self.damage()
+        before = self.pack.read_bytes()
+        for sub in ("hc8", "gguf_extra", "dflash2"):
+            for name in ("header.bin", "meta.bin"):
+                f = self.undo / sub / name
+                good = f.read_bytes()
+                for bad in (b"", good[:-1], b"\0" * len(good), b"\xff" * len(good), None):
+                    f.unlink() if bad is None else f.write_bytes(bad)
+                    with self.assertRaises(SystemExit):
+                        self.roll_back()
+                    self.assertEqual(self.pack.read_bytes(), before, (sub, name))
+                    f.write_bytes(good)
+            f = self.undo / sub / "header.bin"
+            good = f.read_bytes()
+            for at in (24, 25, HEADER.size + 112):   # part, extra parts, the first section's part
+                f.write_bytes(good[:at] + b"\1" + good[at + 1:])
+                with self.assertRaises(SystemExit):
+                    self.roll_back()
+                self.assertEqual(self.pack.read_bytes(), before, (sub, at))
+            entry = next(e for e in range(HEADER.size, HEADER_BYTES, ENTRY.size) if good[e:e + 5] == b"meta\0")
+            other = HEADER.size + (ENTRY.size if entry == HEADER.size else 0)
+            for at in (16, len(good) - 1):   # the file's bytes, the padding
+                f.write_bytes(good[:at] + bytes([good[at] ^ 1]) + good[at + 1:])
+                with self.assertRaises(SystemExit):
+                    self.roll_back()
+                self.assertEqual(self.pack.read_bytes(), before, (sub, at))
+            digest = self.undo / (sub + ".sha256")
+            hashes = digest.read_bytes()
+            f.write_bytes(good)
+            digest.write_bytes(hashes[:-1])
+            with self.assertRaises(SystemExit):
+                self.roll_back()
+            self.assertEqual(self.pack.read_bytes(), before, sub)
+            digest.write_bytes(hashes)
+            f.write_bytes(good[:entry + 64] + good[other + 64:other + 72] + good[entry + 72:])   # meta over a section
+            with self.assertRaises(SystemExit):
+                self.roll_back()
+            self.assertEqual(self.pack.read_bytes(), before, sub)
+            f.write_bytes(good)
+        self.roll_back()
+
+    def test_roll_back_leaves_a_section_of_the_same_name_alone(self):
+        self.write_steps()
+        self.roll_back()
+        src = self.dir / "s.bin"
+        src.write_bytes(b"x" * 100)
+        append_section(str(self.pack), "hc8", str(src), ModelFile(str(self.pack)).read("meta"), str(self.dir / "undo-hc8"))
+        before = self.pack.read_bytes()
+        with self.assertRaises(SystemExit):
+            self.roll_back()
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_roll_back_leaves_a_later_last_section_alone(self):
+        self.write_steps()
+        undo_append(str(self.pack), str(self.undo / "dflash2"))
+        src = self.dir / "s.bin"
+        src.write_bytes(b"x" * 100)
+        append_section(str(self.pack), "dflash2/data", str(src), ModelFile(str(self.pack)).read("meta"), str(self.dir / "u2"))
+        before = self.pack.read_bytes()
+        with self.assertRaises(SystemExit):
+            self.roll_back()
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_roll_back_leaves_a_later_meta_alone(self):
+        self.write_steps()
+        data = self.dir / "data.bin"
+        data.write_bytes(ModelFile(str(self.pack)).read("dflash2/data"))
+        undo_append(str(self.pack), str(self.undo / "dflash2"))
+        meta = json.loads(ModelFile(str(self.pack)).read("meta"))
+        append_section(str(self.pack), "dflash2/data", str(data), json.dumps({**meta, "name": "other"}).encode(),
+                       str(self.dir / "u2"))
+        before = self.pack.read_bytes()
+        with self.assertRaises(SystemExit):
+            self.roll_back()
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_roll_back_with_the_first_step_missing_changes_nothing(self):
+        self.write_steps()
+        (self.undo / "hc8").rename(self.dir / "gone")
+        before = self.pack.read_bytes()
+        with self.assertRaises(SystemExit):
+            self.roll_back()
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def test_roll_back_with_a_hash_file_missing_or_damaged_changes_nothing(self):
+        self.write_steps()
+        before = self.pack.read_bytes()
+
+        def refused(what):
+            with self.assertRaises(SystemExit):
+                self.roll_back()
+            self.assertEqual(self.pack.read_bytes(), before, what)
+        for sub in ("hc8", "gguf_extra", "dflash2"):
+            f = self.undo / (sub + ".sha256")
+            good = f.read_bytes()
+            for at in (0, 32, 64):   # the section, the meta, the header
+                f.write_bytes(good[:at] + bytes([good[at] ^ 1]) + good[at + 1:])
+                refused((sub, at))
+            f.unlink()
+            refused((sub, "missing"))
+            f.write_bytes(good)
+        (self.undo / "hc8").rename(self.dir / "gone")
+        (self.undo / "hc8.sha256").write_bytes(b"")
+        refused("the first step and its hashes")
+
+    def test_roll_back_after_an_earlier_version_stopped_at_an_index(self):
+        before = self.pack.read_bytes()
+        for cut in (("dense.index", "mtp/dense.index"), ("mtp/dense.index",)):   # the .orig files that were cut short
+            self.write_steps()
+            self.damage([s for s in ("dense.index", "mtp/dense.index") if s not in cut])
+            (self.undo / (cut[0].replace("/", "_") + ".orig")).write_bytes(b"")
+            for f in self.undo.glob("*.sha256"):
+                f.unlink()   # earlier versions kept none
+            self.roll_back()
+            self.assertEqual(self.pack.read_bytes(), before)
+            self.undo = self.dir / "undo2"
+
+    def test_roll_back_after_an_earlier_version_stopped_before_the_table_entry(self):
+        before = self.pack.read_bytes()
+        self.write_steps()
+        head = self.pack.read_bytes()[:HEADER_BYTES]
+        self.damage()
+        with open(self.pack, "r+b") as f:   # the new rows are written, the entries still name the old bytes
+            f.write(head)
+        self.roll_back()
+        self.assertEqual(self.pack.read_bytes(), before)
+
+    def damage(self, sections=("dense.index", "mtp/dense.index")):
+        """What earlier versions did last: the indexes rewritten in place, the old bytes kept as NAME.orig."""
+        for sec in sections:
+            m = ModelFile(str(self.pack))
+            old = m.read(sec)
+            new = old + b"blk.0.hc_attn_down.weight 0 4 4096 8192 4096 8192 128 32 0 0 1 0 0 0 0 0 0 0\n"
+            (self.undo / (sec.replace("/", "_") + ".orig")).write_bytes(old)
+            off, _ = m.section(sec)
+            with open(self.pack, "r+b") as f:
+                f.seek(off)
+                f.write(new)
+                f.seek(HEADER.size + m.names().index(sec) * ENTRY.size)
+                f.write(ENTRY.pack(sec.encode(), off, len(new), hashlib.sha256(new).digest(), 0, b"\0" * 15))
+            self.assertTrue(ModelFile(str(self.pack)).verify(sec))
 
 
 if __name__ == "__main__":

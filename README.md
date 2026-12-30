@@ -93,7 +93,7 @@ omp config set spotlight.timeoutMs 12000
 omp config set tools.intentTracing on
 ```
 
-e.g. 
+e.g.
 
 ```bash
 omp config set spotlight.model Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE
@@ -221,17 +221,19 @@ failures: 0` with nonzero `spotlight_ms`, not `no_credential`.
 
 <details><summary>click to expand upstream readme</summary>
 
-# Basalt-Ampere (`sm_86`)
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/basalt-ampere-lockup-dark.png"><img src="assets/basalt-ampere-lockup-light.png" alt="Basalt-Ampere (sm_86 / sm_80)" width="520"></picture></p>
 
-**Basalt-Ampere** is the community NVIDIA Ampere (`sm_86` — RTX 3090, RTX 3080, RTX A6000, etc.) fork of [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada) (`main`, rebased on upstream v0.10.0 and later), built on upstream [Basalt](https://github.com/jesdga95/basalt). It is a local inference engine for large language models: **Qwen3.8-Flash-Next**, **DeepSeek-V4.1-Flash**, **Qwen3.8-27B**, **Qwen4-35B-A3B**, **Qwen3.6-35B-A3B**, **Hy4-flash**, **Inkling 2 Mini**, **ERNIE-5.5-Flash**, **Gemma 4**, **GLM-5.3-Flash**, **Mistral 5 Nano** and **Muse Glimmer 1.5** — every model family builds cleanly under `-DCMAKE_CUDA_ARCHITECTURES=86 -DBASALT_MODELS=all`. It runs on an NVIDIA Ampere (`sm_86`, RTX 30-series) or Ada Lovelace GPU (`sm_89`, RTX 40-series) on Linux and Windows x64, with what does not fit in VRAM (the experts of a mixture-of-experts model) in system RAM, and optionally on more GPUs. The server speaks the OpenAI and Anthropic APIs.
+**Basalt-Ampere** is the community NVIDIA Ampere (`sm_86` — RTX 3090, RTX 3080, RTX A4000/A6000, etc., and `sm_80` — A100 / A30) fork of [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada) (`main`, synced through `v0.12.0-ada.1`), built on upstream [Basalt](https://github.com/jesdga95/basalt). It is a local inference engine for large language models: **Qwen3.8-Flash-Next**, **DeepSeek-V4.1-Flash**, **Qwen3.8-27B**, **Qwen4-35B-A3B**, **Qwen3.6-35B-A3B**, **Hy4.1-flash**, **DFly2.1**, **Inkling 2 Mini**, **ERNIE-5.5-Flash**, **Gemma 4**, **GLM-5.3-Flash**, **Mistral 5 Nano** and **Muse Glimmer 1.5** — every model family builds cleanly under `-DCMAKE_CUDA_ARCHITECTURES=86 -DBASALT_MODELS=all` (and `-DCMAKE_CUDA_ARCHITECTURES=80` for A100/A30). It runs on an NVIDIA Ampere (`sm_86`/`sm_80`) or Ada Lovelace GPU (`sm_89`, RTX 40-series) on Linux and Windows x64, with what does not fit in VRAM (the experts of a mixture-of-experts model) in system RAM, and optionally on more GPUs. The server speaks the OpenAI and Anthropic APIs.
 
 Thanks to **Sudoeste** for suggesting publishing standalone `sm_86` as its own fork!
 
-<p align="center"><img src="docs/img/frontend.gif" alt="The Basalt web UI while a reply streams" width="720"></p>
+<p align="center"><img src="docs/img/frontend-ampere.gif" alt="Basalt-Ampere v0.11.0 web UI streaming live on RTX 3090" width="760"></p>
 
-Ampere (`sm_86`) issues and benchmarks: [dunkman/Basalt-Ampere Issues](https://github.com/dunkman/Basalt-Ampere/issues). Ada (`sm_89`) fork: [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada). Upstream project: [basaltllm.com](https://basaltllm.com) and [Discord](https://discord.gg/HMakYWw9G6).
+Ampere (`sm_86`) issues and benchmarks: [dunkman/Basalt-Ampere Issues](https://github.com/dunkman/Basalt-Ampere/issues) · [Ampere Benchmarks](docs/ampere-benchmarks.md) · [Sponsor Basalt-Ampere](https://github.com/sponsors/dunkman). Ada (`sm_89`) fork: [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada). Upstream project: [basaltllm.com](https://basaltllm.com) and [Discord](https://discord.gg/HMakYWw9G6).
 
 ## RTX 3090 (24 GB, `sm_86`) Benchmarks: `llama.cpp` vs. Basalt-Ampere
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/ampere-bench-dark.png"><img src="assets/ampere-bench-light.png" alt="RTX 3090 Qwen4-35B-A3B Benchmarks: llama.cpp vs Basalt-Ampere" width="760"></picture></p>
 
 Measured standalone on a single NVIDIA RTX 3090 (24 GB) running **Qwen4-35B-A3B** (65K context, `--vision dynamic` enabled on Basalt-Ampere; `llama.cpp` ran without mmproj loaded):
 
@@ -243,9 +245,30 @@ Measured standalone on a single NVIDIA RTX 3090 (24 GB) running **Qwen4-35B-A3B*
 | **UD-Q3_K_XL** | **Basalt-Ampere (DFlash 2)** | **162.3 t/s (+6%)** | **253.8 t/s (+34%)** | **5,547 / 6,042 t/s (+57%)** | **235.5 t/s** | **42/50** | **23.6 GB VRAM + 0.9 GB RAM** |
 
 - **Peak coding throughput:** `UD-IQ3_XXS` reaches **301 t/s** on coding prompts with DFlash 2 while staying 100% resident in 24 GB VRAM alongside 65K context and dynamic vision.
-- **Ampere (`sm_86`) notes & limitations:**
-  - Standard GGUF-converted packs (`UD-IQ3_XXS`, `UD-Q3_K_XL`, `UD-Q4_K_M`, `Q8_0`, etc.), NVFP4 (`fp4_dense` / `moe_fp4` via FP16 MMA), official NVFP4 `hc_fp8` packs (direct E4M3 prefill and BF16 mix read), FP8 prefill, and `mxfp8` MoE experts are all supported on `sm_86`.
-  - Hardware-only FP8/FP4/TMA/cluster fast paths remain gated to Ada/Blackwell (`sm_89+`/`sm_120+`), with software/FP16-BF16 tensor-core fallbacks on `sm_86`.
+
+### `v0.11.0-ampere.4` Multi-Model Benchmarks on Single RTX 3090 (24 GB, `sm_86`)
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/ampere-models-dark.png"><img src="assets/ampere-models-light.png" alt="RTX 3090 v0.11.0-ampere.4 Multi-Model Benchmarks" width="760"></picture></p>
+
+Standardized cold runs with `basalt-bench -p 16384 -t conv,struct,prose --seed 1 -- --kv int8` on a single RTX 3090 (400 W, driver `595.112.07`, CUDA 13.5, AVX2 host with 61 GiB RAM):
+
+| Model / Pack | Loaded | 16K Prefill | `conv` Decode | `struct` Decode | `prose` Decode | Accept (`conv` / `struct`) |
+|---|---:|---:|---:|---:|---:|---:|
+| **Muse-Glimmer-1.5-30B `NVFP4`** *(DFlash 2, 100% VRAM)* | 16.3 GiB | **2,916 t/s** | **133 t/s** | **731 t/s** | **95 t/s** | 20.8% / 95.7% |
+| **Qwen4-35B-A3B `NVFP4`** *(DFlash 2)* | 23.2 GiB | **4,096 t/s** | **265 t/s** | **546 t/s** | **209 t/s** | 64.6% / 94.0% |
+| **Qwen4-35B-A3B `UD-IQ3_XXS`** *(DFlash 2, 100% VRAM)* | 20.2 GiB | **4,158 t/s** | **253 t/s** | **494 t/s** | **224 t/s** | 66.1% / 94.3% |
+| **Qwen4-35B-A3B `UD-Q3_K_XL`** *(DFlash 2)* | 21.9 GiB | **4,616 t/s** | **254 t/s** | **481 t/s** | **207 t/s** | 66.0% / 94.7% |
+| **Qwen4-35B-A3B `UD-Q4_K_M`** *(DFlash 2, VRAM + RAM)* | 26.3 GiB | **4,191 t/s** | **222 t/s** | **414 t/s** | **194 t/s** | 68.3% / 92.7% |
+| **Mistral 5 Nano `MXFP4`** *(MTP, 24 GB VRAM + RAM)* | 52.0 GiB | **2,451 t/s** | **111 t/s** | **321 t/s** | **124 t/s** | 50.5% / 95.5% |
+
+- **More Ampere (`sm_86` / `sm_80`) benchmarks:** See [docs/ampere-benchmarks.md](docs/ampere-benchmarks.md) for full run details, Mistral 5 Nano warm-decode/high-RAM numbers, and how to submit runs from 3080 / 3090 / A4000 / A6000 / A100 cards.
+- **Ampere (`sm_86` / `sm_80`) notes & highlights:**
+  - Standard GGUF-converted packs (`UD-IQ3_XXS`, `UD-Q3_K_XL`, `UD-Q4_K_M`, `Q8_0`, etc.), NVFP4 (`fp4_dense` / `moe_fp4` via per-row symmetric int8 `m16n8k32` tensor cores), official NVFP4 `hc_fp8` packs (BF16 materialisation + `e4m3::mma_scaled`), STQ-Trellis (`v8`) packs, FP8 prefill, and `mxfp8` MoE experts (including column-major `W_down` and ranged prompt passes) are all supported on Ampere.
+  - **`v0.12.0-ampere.2` highlights:** Fixes Qwen4 16K/64K prefill speed on 3–6 MiB L2 RTX 30-series cards (`+21%` GPU prefill on RTX 3090 by skipping L2 HC slicing when weights exceed L2, #182), restores Qwen4 i-quant down tail formats (`+22%` decode on `UD-IQ3_XXS`, #181 / Basalt-Ada #303), restores streamed hybrid K8V4 (`--kv k8v4 --kv-resident`, #180), fixes `Dockerfile` to pass `CUDA_ARCH=86` again (#179), ports 12 post-`v0.12.0` crash, grammar, `--loop`, and LoRA fixes from Basalt-Ada (#175), adds exact `Q6_K` two-stage rescoring (#176), Mistral 5 MTP FP8 KV rows (#167), lone-surrogate log stream fix (#162), and dashboard polish (#177).
+  - **`v0.12.0-ampere.1` highlights:** Synced with upstream Basalt `v0.12.0` and `KurrynDev13/Basalt-Ada` `v0.12.0-ada.1` — adds LoRA and control-vector `--adapter` support, **Hy4.1-flash** and **DFly2.1** models (including `Q1_0` experts), `--kv-resident host/auto` for Muse Glimmer 1.5 and Mistral 5 Nano, Qwen4 tool-call grammar/parser hardening (#142), `f16_gemm` gated to `sm_89+` to restore RTX 3090 prefill speed (#143), resident NVFP4 prefill fix (#148), `< sm_89` `hc_bf16` scratch allocation & `tap_bf16` fixes for `hc_fp8` packs, and `serve/` status/dialect stability fixes.
+  - **`v0.11.0-ampere.4` highlights:** Synced with `KurrynDev13/Basalt-Ada` `v0.11.0-ada.4` — per-row symmetric int8 `m16n8k32` NVFP4 MoE & dense prefill (2.6× faster 16K prefill on Muse Glimmer 1.5 NVFP4), QSA prompt union & LPTune adapter support, `f16_gemm` prefill, DeepSeek-V4.1-Flash BF16 index scoring, NVFP4 KV cache, and column-major MXFP4 + ranged rebase support in pre-`sm_89` `moe_mxfp8` (2.3× faster Mistral 5 Nano decode & +64% 16K prefill on RTX 3090), while gating `sm_89`-only FP8 flat batches cleanly.
+  - **`v0.11.0-ampere.3` highlights:** Mistral 5 Nano long-prompt corruption fix (#120), sampled top-k barrier fix (#111), stale expert & peer/TP2 fixes (#88, #89, #91, #110, #115), and restored GGUF converter + MTP-block handling (#127); Muse Glimmer INT8 NVFP4 prompts (#121), shared decode-attention cache tiles (#122), and converter `write_pack` fix (#95); Qwen4/Ampere kernel speedups — register-friendly 7–8 row hyper-connection reads (#125), E2M1 byte-permute decode (#117), FP8 prompt staging (#116), MXFP4 single-pass prefill (#114), NVFP4 256-row down tiles (#92), EXL3 direct tile reads (#118), looped-window step indexing (#113), `--kv-resident` slot fixes (#90), and verifier staging caps (#109); v2 config validation for boolean values on value-taking engine flags (#130); and SLSA build provenance attestations on release archives (#128).
+  - Hardware-only FP8/FP4/TMA/cluster fast paths remain gated to Ada/Blackwell (`sm_89+`/`sm_120+`), with fast software/FP16/BF16/int8 tensor-core paths on Ampere.
   - For mixed Ada/Blackwell main GPU + Ampere peer tiers, build with `-DCMAKE_CUDA_ARCHITECTURES=89 -DPEER_AMPERE=ON` (also upstream in `KurrynDev13/Basalt-Ada`).
   - The **`ampere-sm86`** branch is the default branch of this repo; **`main`** stays synced to upstream `KurrynDev13/Basalt-Ada`.
 
@@ -259,7 +282,7 @@ Measured standalone on a single NVIDIA RTX 3090 (24 GB) running **Qwen4-35B-A3B*
 
 ## Requirements
 
-- Linux x86-64 with AVX2, or Windows 10 1903+ x64, with an NVIDIA Ampere GPU (`sm_86`, RTX 30-series / RTX A-series) or Ada Lovelace GPU (`sm_89`, RTX 40-series) ([platforms](docs/platforms.md)).
+- Linux x86-64 with AVX2, or Windows 10 1903+ x64, with an NVIDIA Ampere GPU (`sm_86` RTX 30-series / RTX A-series, or `sm_80` A100 / A30) or Ada Lovelace GPU (`sm_89`, RTX 40-series) ([platforms](docs/platforms.md)).
 - An NVIDIA driver of the R580 branch or newer, and the CUDA 13 toolkit (or its cuBLAS package): Basalt loads cuBLAS at run time.
 - To build: CMake 3.30+ with Ninja and GCC 13+ on Linux, or Visual Studio 2022+ with its C++ workload on Windows.
 - Enough system RAM for the experts that do not fit in VRAM.
@@ -269,18 +292,18 @@ Measured standalone on a single NVIDIA RTX 3090 (24 GB) running **Qwen4-35B-A3B*
   matching the archive (x64 or Arm64). Without it, even `basalt.exe doctor` can exit silently with `0xC0000135`.
   Current source builds link the MSVC runtime statically by default.
 
-## Quick start (Ampere `sm_86`)
+## Quick start (Ampere `sm_86` / `sm_80`)
 
-Either unpack a prebuilt archive (Linux and Windows x64) from a
-[release](https://github.com/KurrynDev13/Basalt-Ada/releases) and make the server's Python environment in its folder with
+Either unpack a prebuilt archive (`linux-x64` / `windows-x64` for `sm_86`, or `linux-x64-sm80` for A100/A30) from a
+[Basalt-Ampere release](https://github.com/dunkman/Basalt-Ampere/releases) and make the server's Python environment in its folder with
 [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
 ```sh
-cd basalt-ada-vX.Y.Z-linux-x64
+cd basalt-v0.12.0-ampere.2-linux-x64
 uv sync                                 # .venv with the packages uv.lock pins, and a Python 3.12+ if the machine has none
 ```
 
-Or build from source, which also makes `.venv` (and fetches uv when it is not installed):
+Or build from source (use `-DCMAKE_CUDA_ARCHITECTURES=80` for A100/A30), which also makes `.venv` (and fetches uv when it is not installed):
 
 ```sh
 git clone https://github.com/dunkman/Basalt-Ampere && cd Basalt-Ampere
@@ -290,30 +313,34 @@ cmake --build build                     # bin/basalt, bin/basalt-bench, bin/basa
                                         # -DBASALT_MODELS is required: all, or specific models such as -DBASALT_MODELS=qwen4exp
 ```
 
-Optional, to build only some models (or add `-DPEER_AMPERE=ON` for `sm_86` peer expert tiers):
+Optional, to build only specific models (or use `80` for `sm_80` A100/A30, or `89 -DPEER_AMPERE=ON` for an Ada main card + Ampere peer tiers):
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=89 -DBASALT_MODELS=qwen4exp
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86 -DBASALT_MODELS=qwen4exp,mistral5
 cmake --build build
 ```
 
 Then check the machine. `basalt doctor` names each missing piece (driver, GPU, cuBLAS, Python packages) in one line with
 its fix, and `basalt serve` runs the same checks before it starts. The Windows archive needs the CUDA 13 cuBLAS DLLs at
-run time: download a CUDA 13 `libcublas` zip from NVIDIA's redist folder
-(`https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/`, or `windows-arm64/` on Arm64)
-and copy `bin\x64\cublas64_13.dll` and `bin\x64\cublasLt64_13.dll` (`bin\arm64\` on Arm64) beside `basalt.exe` (or put
-that folder on `PATH`), or install the CUDA 13 toolkit; `doctor` names the cuBLAS DLL it could not load:
+run time (`cublas64_13.dll` and `cublasLt64_13.dll`) — either install the CUDA 13 toolkit, or run
+[`tools/get-cublas.ps1`](tools/get-cublas.ps1) (bundled in Windows archives starting with `v0.11.0-ampere.5`) to fetch
+and SHA-256-verify them directly from NVIDIA's redistributable archive into `bin\`:
+
+```powershell
+.\tools\get-cublas.ps1
+.\bin\basalt.exe doctor
+```
+
+On Linux:
 
 ```sh
 bin/basalt doctor
 ```
 
-On Windows, run `.\bin\basalt.exe doctor` from PowerShell.
-
 If you serve from a config file, run `bin/basalt doctor --config basalt_config.json` with the same file.
 This checks the configured host, port and model paths. A bare `doctor` checks the default port 8080.
 
-This example uses one Ada Lovelace card. From the Basalt-Ada folder, download the [Qwen4 NVFP4 pack](docs/models/qwen4-35b-a3b.md):
+This example uses one Ampere card. From the Basalt-Ampere folder, download the [Qwen4 NVFP4 pack](docs/models/qwen4-35b-a3b.md):
 
 ```sh
 uv tool run --from huggingface-hub hf download jesdga/Qwen4-35B-A3B-Basalt Qwen4-35B-A3B-NVFP4.basalt --local-dir models
@@ -401,10 +428,15 @@ How a request names a video, and the limits: [video](docs/running.md#video).
   [changelog](docs/changelog/index.md), [contributing](CONTRIBUTING.md).
 - **Coding agents:** In a Basalt checkout, ask your agent to read [AGENTS.md](AGENTS.md) and follow [CONTRIBUTING.md](CONTRIBUTING.md) before changing or benchmarking Basalt.
 
+## Support
+
+If Basalt-Ampere keeps your RTX 30-series, A-series, or A100 cards running fast, you can support ongoing maintenance and hardware testing via [GitHub Sponsors](https://github.com/sponsors/dunkman).
+
 ## Credits
 
 - **Upstream:** [Basalt](https://github.com/jesdga95/basalt) by Jesús Gulfo (`jesdga95`) and [contributors](https://github.com/jesdga95/basalt/graphs/contributors).
 - **Basalt-Ada contributors:** [KurrynDev13](https://github.com/KurrynDev13), [BenjaminBilbro](https://github.com/BenjaminBilbro), [briancappello](https://github.com/briancappello), [dunkman](https://github.com/dunkman), [akodoreign](https://github.com/akodoreign), [damien1141](https://github.com/damien1141), [chenwenqing550-source](https://github.com/chenwenqing550-source), [yusrmuttaqien](https://github.com/yusrmuttaqien), [raph559](https://github.com/raph559), and [BrilZliaN](https://github.com/BrilZliaN).
+- **Basalt-Ampere contributors:** [dunkman/Basalt-Ampere contributors](https://github.com/dunkman/Basalt-Ampere/graphs/contributors).
 - **Code:** [Strata](https://github.com/Niko1221/Strata) (MIT), where Basalt started; [Infernix](https://github.com/Wallawalla47/Infernix)
   (Ian Ranson and contributors, Apache-2.0), whose kernels are adapted; [ggml and llama.cpp](https://github.com/ggml-org/llama.cpp)
   (MIT); and [NInfer](https://github.com/Neroued/ninfer) (Neroued and contributors, Apache-2.0), whose FP8, int8 and expert
@@ -412,9 +444,11 @@ How a request names a video, and the limits: [video](docs/running.md#video).
 - **Models:** [Qwen](https://huggingface.co/Qwen), [DeepSeek](https://huggingface.co/deepseek-ai), [Tencent](https://huggingface.co/tencent) (Hy4-flash), Thinking Machines Lab (Inkling 2 Mini), [Baidu](https://huggingface.co/baidu) (ERNIE-5.5-Flash), [Google](https://huggingface.co/google) (Gemma 4), [Mistral AI](https://huggingface.co/mistralai) (Mistral 5 Nano) and [Meta](https://huggingface.co/meta-models) (Muse Glimmer 1.5), under the licences on their cards;
   [Unsloth](https://huggingface.co/unsloth)'s GGUFs; [NVIDIA](https://huggingface.co/nvidia)'s NVFP4 checkpoints;
   [QUASAR-QAT](https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4)'s NVFP4 27B (Apache-2.0); [z-lab](https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2)'s DFlash 2 drafter.
+- **LPTune:** [LatentPort/latentport](https://github.com/LatentPort/latentport) (Apache-2.0),
+  adapters [LPTune-Qwen4-35b-Efficient](https://huggingface.co/latentport/LPTune-Qwen4-35b-Efficient)
+  and [LPTune-Qwen3.8-27b-Efficient](https://huggingface.co/latentport/LPTune-Qwen3.8-27b-Efficient).
 
-Thank you to everyone who has [contributed](https://github.com/jesdga95/basalt/graphs/contributors) or
-[sponsored](https://github.com/sponsors/jesdga95) the project.
+Thank you to everyone who has contributed or sponsored [Basalt-Ampere](https://github.com/sponsors/dunkman) and upstream [Basalt](https://github.com/sponsors/jesdga95).
 
 ## License
 

@@ -1,4 +1,4 @@
-// The DeepSeek prompt's CPU experts share inputs and return a row per routed pair.
+// The DeepSeek prompt's CPU experts share inputs and return a row per routed pair, and mixed blobs are staged aligned.
 #pragma once
 
 #include "basalt/ggml/ggml.h"
@@ -76,6 +76,55 @@ inline void test_cpu_rows(Verdict& v, cudaStream_t st, int n, int ff, float limi
     }
     pool.run_split_multi_native(fmt, jobs.data(), (int) jobs.size());
     v.expect(std::memcmp(host.hrows, ref.data(), ref.size() * sizeof(float)) == 0, "CPU jobs share inputs bitwise");
+
+    // One expert spans full batches and a tail. Another shares the last token across that boundary.
+    constexpr int count = 129;
+    std::vector<int32_t> pairs;
+    for (int t = 0; t < count; ++t) pairs.push_back((chunk - 1 - t) * g.n_used);
+    std::fill(slots.begin(), slots.end(), -1);
+    CpuRows wide;
+    wide.add(g, host, blobs, pairs, slots);
+    wide.add(g, host, blobs + stride, {pairs.back() + 1}, slots);
+    const size_t batches = (count + cpu::MAXT - 1) / cpu::MAXT;
+    const bool shape = wide.jobs.size() == batches + 1 && wide.act_tokens.size() == count &&
+                       wide.pair.size() == count + 1 && wide.jobs[batches - 1].nt == 1 &&
+                       wide.jobs.back().nact[0] == wide.jobs[batches - 1].nact[0];
+    v.expect(shape, "multi-batch CPU expert shares its tail input");
+    if (!shape) return;
+    const bool loaded = host.read_cpu_inputs(dx.p, n, wide.act_tokens, st);
+    v.expect(loaded, "stage compact multi-batch CPU inputs");
+    if (!loaded) return;
+    wide.run(host, fmt, pool, /*parallel_quant=*/true);
+    for (int i = 0; i < count; ++i) {
+        cpu::native_quant_act(fmt, x.data() + (size_t) (chunk - 1 - i) * n, act.data());
+        v.expect(std::memcmp(act.data(), host.act + (size_t) i * cpu::kNativeActBytes, fmt.act_bytes) == 0,
+                 "parallel CPU input matches serial quantization");
+    }
+    // Recompute the two outputs for the shared tail using independent jobs and buffers.
+    jobs.assign(2, {});
+    for (int i = 0; i < 2; ++i) {
+        auto& job = jobs[(size_t) i];
+        job.blob = blobs + (size_t) i * stride;
+        job.nt = 1;
+        job.nact[0] = act.data();
+        job.out[0] = ref.data() + (size_t) i * n;
+    }
+    pool.run_split_multi_native(fmt, jobs.data(), 2);
+    v.expect(std::memcmp(host.hrows + (size_t) (count - 1) * n, ref.data(), 2 * n * sizeof(float)) == 0,
+             "multi-batch CPU outputs retain pair order");
+}
+
+/// IQ2 gate/up beside MXFP4 down: the staging stride of such a blob.
+inline void test_mixed_stride(Verdict& v, int n, int ff) {
+    using namespace basalt::models::deepseek41;
+    for (int gu : {GGML_TYPE_IQ2_XXS, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ2_S}) {
+        ExpertLayer iq;
+        iq.gu_type = gu, iq.d_type = GGML_TYPE_MXFP4;
+        iq.blob_bytes = 2 * ggml_row_size((ggml_type) gu, n) * ff + ggml_row_size(GGML_TYPE_MXFP4, ff) * n;
+        const uint64_t s = staged_stride(iq);
+        v.expect(s % 8 == 0 && s % ggml_type_size((ggml_type) gu) == 0 && s % ggml_type_size(GGML_TYPE_MXFP4) == 0,
+                 "a mixed blob's staging stride keeps whole blocks and the MXFP4 kernel's 8-byte alignment");
+    }
 }
 
 }  // namespace dstest

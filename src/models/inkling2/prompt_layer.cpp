@@ -282,7 +282,9 @@ bool Prompt::local_experts(const LayerWeights& w, int n, int rows) {
     form.up_softcap = g_.up_softcap;
     form.row_expert = b().exp;
     form.tail_stride = w.expert_stride;
-    const bool nvfp4 = w.gu_type == kTypeNvfp4;
+    form.scale_gu = w.gu_type == kTypeNvfp4;
+    form.scale_down = w.d_type == kTypeNvfp4;
+    const bool nvfp4 = form.scale_gu || form.scale_down;
     mmq::swiglu(b().gu, b().h, pairs, F, false, strm(), nvfp4 ? (const float*) (w.experts + L.bytes - 16) : nullptr, nullptr, 0,
                 form);
     mmq::quantize(b().h, nullptr, b().xq, w.d_type, F, F, pairs, strm());
@@ -415,20 +417,15 @@ bool Prompt::experts_fp4(const LayerWeights& w, int n, int rows) {
     gu.two = true;
     if (!staged_ready(w)) return false;
     fp4::run(gu, strm());
+    fp4::quantize_f16(h16, b().bounds, b().tile_off, n, b().a4h, b().gsh, F, F, pairs, strm());
     fp4::Product d = gu;
     d.swiglu = false;
     d.ids = nullptr;
     d.w_off = L.down_off;
     d.w_rows = E;
     d.w_cols = F;
-#if BASALT_CUDA_CC >= 100
-    fp4::quantize_f16(h16, b().bounds, b().tile_off, n, b().a4h, b().gsh, F, F, pairs, strm());
     d.a4 = b().a4h;
     d.gs = b().gsh;
-#else
-    d.a4 = h16;
-    d.gs = nullptr;
-#endif
     d.tile_off = b().tile_off;
     auto* gu16 = reinterpret_cast<uint16_t*>(b().gu);
     d.dst = nullptr;

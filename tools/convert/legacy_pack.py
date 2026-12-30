@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import pathlib
 import re
 import sys
@@ -22,7 +23,7 @@ import model_sections as S
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from convert_job import check_drafter_source  # noqa: E402
-from model_file import ModelFile, Stream, append_sections  # noqa: E402
+from model_file import ENTRY, HEADER, ModelFile, Stream, append_sections, undo_append, undo_state  # noqa: E402
 
 E4M3 = S.fp8_e4m3_table()
 TYPE_Q8_0 = 8
@@ -176,6 +177,11 @@ def add_legacy_pack(a, die) -> None:
     arch = (meta.get("gguf_kv") or {}).get("general.architecture")
     if arch != "qwen4exp":
         die(f"{pack}: --legacy-pack supports qwen4exp packs (got {arch!r})")
+    if "dense.index" in m.sections:
+        rows = H._dense_rows(m.read("dense.index").decode())
+        if any(int(f[3]) + int(f[4]) > m.section("dense")[1] for n, f in rows.items()
+               if ".hc_" in n or n.startswith("output_hc_")):
+            die(f"{pack}: an earlier --legacy-pack left an out-of-bounds index; restore it with --roll-back")
     check_drafter_source(m, meta, die)
     updates = {}
     if "hc8" not in m.sections or meta.get("hc_fp8"):
@@ -186,6 +192,8 @@ def add_legacy_pack(a, die) -> None:
             meta.setdefault("tensors", {}).update(additions)
             updates["gguf_extra"] = blob
     if updates:
+        if pathlib.Path(a.undo_dir).exists():
+            die(f"{a.undo_dir} holds the undo state of another change; name a new directory")
         replaced = tuple(k for k in updates if k in m.sections)
         encoded = json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         append_sections(str(pack), updates, encoded, a.undo_dir, replace=replaced)
@@ -194,3 +202,121 @@ def add_legacy_pack(a, die) -> None:
     if not all(m.verify(n) for n in m.names()):
         die(f"{pack}: section verification failed after adaptation")
     print(f"done: {pack} is {pack.stat().st_size} bytes, {len(m.names())} sections, all sha256 ok")
+
+
+# The sections in the order they are added, each with its folder under the undo directory.
+STEPS = (("hc8", "hc8"), ("gguf_extra", "gguf_extra"), ("dflash2/data", "dflash2"))
+INDEXES = ("dense.index", "mtp/dense.index")
+
+
+def _saved_index(undo_dir: pathlib.Path, section: str) -> pathlib.Path:
+    return undo_dir / (section.replace("/", "_") + ".orig")
+
+
+def _restore_index(pack: str, section: str, old: bytes) -> None:
+    """Puts back an index that an earlier version rewrote in place, with its entry in the header table."""
+    m = ModelFile(pack, one_file=True)
+    off, size = m.section(section)
+    end = min((o for o, _, _ in m.sections.values() if o > off), default=off + len(old))   # up to there a gap
+    entry = ENTRY.pack(section.encode(), off, len(old), hashlib.sha256(old).digest(), 0, b"\0" * 15)
+    with open(pack, "r+b") as f:
+        f.seek(off)
+        f.write(old + b"\0" * (end - off - len(old)))
+        f.flush()
+        os.fsync(f.fileno())
+        f.seek(HEADER.size + m.names().index(section) * ENTRY.size)
+        f.write(entry)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def is_undo_dir(undo_dir: str) -> bool:
+    """Whether --legacy-pack made this undo directory."""
+    d = pathlib.Path(undo_dir)
+    return not (d / "header.bin").exists() and (
+        any((d / sub).exists() or _digest_file(d, sub).exists() for _, sub in STEPS)
+        or any(_saved_index(d, s).exists() for s in INDEXES))
+
+
+def _digest_file(undo_dir: pathlib.Path, sub: str) -> pathlib.Path:
+    return undo_dir / (sub + ".sha256")
+
+
+def undo_legacy_pack(pack: str, undo_dir: str) -> None:
+    """Restores the pack --legacy-pack changed, bit for bit: the indexes first, then the sections, last one first.
+    Everything is compared before the first write, so another pack, one with a section added since, or a damaged undo
+    directory leaves it as it is. (Earlier versions kept no hashes. With their directories, or with every hash file gone,
+    a later section or meta in the place of the last step's is taken for it, and a missing first step or a small damage
+    to a saved header is not noticed.)"""
+    d = pathlib.Path(undo_dir)
+    m = ModelFile(pack, one_file=True)
+    cur = m.sections
+    if "meta" not in cur:
+        raise ValueError(f"{pack}: has no meta section")
+    digest = {}   # section: the hashes of it, of the meta written with it and of the header before it
+    for name, sub in STEPS:
+        f = _digest_file(d, sub)
+        if f.exists():
+            got = f.read_bytes()
+            digest[name] = got[:32], got[32:64], got[64:]
+            if name in cur and not (d / sub).exists():
+                raise ValueError(f"{undo_dir}: the state of the step {sub} is missing, or another run added {name} since; "
+                                 "undo that one first")
+    kept = [(name, d / sub) for name, sub in STEPS if (d / sub).exists()]
+    for name, sub in kept:
+        if digest and name not in digest:   # earlier versions kept a hash for no step
+            raise ValueError(f"{sub}.sha256 is missing")
+    steps = []   # (section, its undo directory, the file's bytes and sections before it)
+    for i, (name, sub) in enumerate(kept):
+        try:
+            head, _, *state = undo_state(str(sub))
+            if name in digest and hashlib.sha256(head).digest() != digest[name][2]:
+                raise ValueError(f"{sub}: header.bin or its hash is damaged")
+            steps.append((name, sub, *state))
+        except (ValueError, OSError):
+            # append_section keeps its state before it touches the pack: only the last step can have stopped there
+            if i + 1 < len(kept) or name in cur:
+                raise
+    if not steps:
+        if any(_saved_index(d, s).exists() for s in INDEXES):
+            raise ValueError(f"{undo_dir}: holds only the indexes of a run that added no section; copy its .orig files into "
+                             "the undo directory of the run before it, and use that one")
+        raise ValueError(f"{undo_dir}: holds no finished step of --legacy-pack, which changed nothing")
+    first = steps[0][3]
+
+    def rest(table, *but):
+        return {k: v for k, v in table.items() if k != "meta" and k not in but}
+
+    def follows(after, step, *but):   # whether `after` is the table that adding step's section left
+        name, _, size, table = step
+        return (name in after and name not in table and after["meta"][0] >= size
+                and rest(after, *but) == {**rest(table, *but), name: after[name]})
+
+    for step, (_, sub, _, after) in zip(steps, steps[1:]):
+        if not follows(after, step):
+            raise ValueError(f"{undo_dir}: the state of a step before {sub.name} is missing")
+        if step[0] in digest and digest[step[0]][:2] != (after[step[0]][2], after["meta"][2]):
+            raise ValueError(f"{step[1]}.sha256 is damaged")
+    # the last step the pack still holds; none after an undo that was cut short at its end: the first is repeated
+    held = [i for i, step in enumerate(steps) if follows(cur, step, *INDEXES)
+            and (i + 1 == len(steps) or all(cur[k] == steps[i + 1][3][k] for k in (step[0], "meta")))
+            and (step[0] not in digest or digest[step[0]][:2] == (cur[step[0]][2], cur["meta"][2]))]
+    if not held and (rest(cur, *INDEXES) != rest(first, *INDEXES) or cur["meta"] != first["meta"]):
+        raise ValueError(f"{pack}: does not match {undo_dir}, or a section was added since; undo that one first")
+    todo = steps[:max(held, default=0) + 1]
+    if os.path.getsize(pack) < todo[-1][2]:
+        raise ValueError(f"{pack}: shorter than {undo_dir} says")
+    indexes = []
+    for section in INDEXES:
+        now, was, saved = cur.get(section), first.get(section), _saved_index(d, section)
+        old = saved.read_bytes() if saved.exists() else None
+        if (old is not None and now is not None and was is not None and now[0] == was[0]
+                and was[1:] == (len(old), hashlib.sha256(old).digest())):
+            indexes.append((section, old))
+        elif now != was or (now is not None and not m.verify(section)):   # else never rewritten: a .orig cut short comes before
+            raise ValueError(f"{pack}: does not match {undo_dir} ({section}); if --legacy-pack ran again with another "
+                             f"directory, copy its {saved.name} here")
+    for section, old in indexes:
+        _restore_index(pack, section, old)
+    for _, sub, *_ in reversed(todo):
+        undo_append(pack, str(sub))

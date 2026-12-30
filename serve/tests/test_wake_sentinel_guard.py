@@ -35,6 +35,12 @@ class WakeSentinelGuardTest(unittest.TestCase):
         self.assertEqual(out, {"expert_slots": 8, "vram_free_mib": 12345})
         self.assertEqual(eng.sent, ["SLEEP"])
 
+    def test_trim_skips_a_stray_wake_without_changing_vram_stats(self):
+        eng = self._engine([_WAKE, "TRIM before_mib=1900 after_mib=3100"])
+        self.assertEqual(eng.trim(timeout=1.0), {"before_mib": 1900, "after_mib": 3100})
+        self.assertEqual(eng.sent, ["TRIM"])
+        self.assertEqual(eng.info, {})
+
     def test_encode_skips_stray_wakes_between_replies(self):
         eng = self._engine([_WAKE, "ENC OK 3 640 480 12", _WAKE, "ENC OK 2 320 240 9"])
         got = eng._encode("ENC /img /out", 2, "image", 5.0)
