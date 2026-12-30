@@ -6,7 +6,7 @@ pack. [Enable Jev](../decisions.md#quick-start) before trying the examples.
 
 - [Request and reply](#request-and-reply) · [Structured state](#structured-state)
 - [Noul](#noul) · [Choice](#choice) · [Score](#score) · [Box](#box)
-- [Confidence and routing](#confidence-and-routing) · [Images](#images) · [Limits](#limits)
+- [Confidence and routing](#confidence-and-routing) · [Speech](#speech) · [Images](#images) · [Limits](#limits)
 - [Settings](../decisions.md#runtime-and-settings) · [HTTP errors](../decisions.md#limits-and-http-errors) · [Status](../decisions.md#status-and-controls)
 
 ## Request and reply
@@ -195,6 +195,12 @@ Basalt sorts each pair to avoid inverted boxes. Confidence is the lowest of the 
 confidences, computed like a Score on the coordinate grid. In the local reply, `edges` gives
 each edge's peak `probability`, `modal`, `mean` and `median`, plus `moved` if sorting changed it.
 
+## Speech
+
+With a speech projector, put a named audio reference in `state`. Basalt transcribes each clip
+once before scoring all questions. See [speech assets](../../audio.md#speech-assets-for-jev-and-spotlight)
+for the JSON form, limits and an example. Image assets use the separate path below.
+
 ## Images
 
 Use a vision-capable pack with [vision enabled](../../running.md#vision---vision), for example
@@ -279,7 +285,7 @@ estimate and sorting affected that edge. The picture is encoded once for the req
 
 - **Questions:** 1..32. Each Choice takes 1..255 named criteria, each Score 1..10 levels.
   State and compiled questions together fit in 1 MiB. A Box compiles to four edge questions.
-- **Assets:** 1..8 still PNG or JPEG images, 280..1568 pixels per side, at most 16 MiB each.
+- **Image assets:** 1..8 still PNG or JPEG images, 280..1568 pixels per side, at most 16 MiB each.
   Use unique, nonblank reference strings of at most 1024 UTF-8 bytes. Every asset must be referenced.
   Matching is literal, including inside longer strings, but skips object keys.
 - **Placement:** at most eight image occurrences per question including state. An image in the state

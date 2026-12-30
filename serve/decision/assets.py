@@ -1,4 +1,4 @@
-"""System One inline and multipart image assets. Only uploaded bytes, never paths or URLs."""
+"""System One uploaded assets. Images use layout; inline speech uses the decision text path."""
 from __future__ import annotations
 
 import base64
@@ -7,6 +7,7 @@ import json
 import re
 from email.parser import BytesHeaderParser
 
+from serve.decision import speech
 from serve.decision.schema import dump, keys, require
 from serve.decision.transport import BodyError
 
@@ -24,7 +25,7 @@ def multipart(headers):
 
 
 def request(body, headers):
-    """Return a JSON object and its unclaimed uploads. Non-image clients still send plain JSON."""
+    """Return a JSON object and its unclaimed image uploads."""
     files = {}
     if headers.get_content_type() == "multipart/form-data":
         require(enabled(headers), "multipart images require TypeSafe-Danger-Zone-Images: true")
@@ -54,7 +55,10 @@ def request(body, headers):
     req = json.loads(body or b"{}")
     require(isinstance(req, dict), "send a JSON object")
     if "assets" in req:
-        require(enabled(headers), "assets require TypeSafe-Danger-Zone-Images: true")
+        if speech.has_audio(req):
+            require(headers.get_content_type() == "application/json", "audio assets require JSON")
+        else:
+            require(enabled(headers), "assets require TypeSafe-Danger-Zone-Images: true")
         require("images" not in req, "send either assets or images, not both")
     else:
         require(not files, "uploaded images require assets")
