@@ -54,6 +54,10 @@ def has_document(content) -> bool:
     return isinstance(content, list) and any(is_document(p) for p in content)
 
 
+class DocumentFrame(dict):
+    """Opening or closing text that stays separate from captions and the document body."""
+
+
 def expand_documents(content: list) -> list:
     """`content` with each document part replaced by its text and image items, in place. A document beside other
     parts is set off from them by blank lines, so a tool result's caption and the document text stay apart."""
@@ -62,7 +66,9 @@ def expand_documents(content: list) -> list:
         if not is_document(part):
             out.append(part)
             continue
-        items = [dict(i) for i in _document_items(part)]
+        blocks = _document_items(part)
+        items = [DocumentFrame(item) if j in (0, len(blocks) - 1) and item["type"] == "text" else dict(item)
+                 for j, item in enumerate(blocks)]
         if items and items[0]["type"] == "text" and k > 0:
             items[0]["text"] = "\n\n" + items[0]["text"]
         if items and items[-1]["type"] == "text" and k < len(content) - 1:

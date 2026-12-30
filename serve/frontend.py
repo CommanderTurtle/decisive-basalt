@@ -19,7 +19,7 @@ from jinja2 import nodes
 from jinja2.ext import Extension
 from jinja2.sandbox import ImmutableSandboxedEnvironment
 
-from serve.api.documents import expand_documents, has_document
+from serve.api.documents import DocumentFrame, expand_documents, has_document
 from serve.literal_tags import (CONTROL_MARK0, LITERAL_TAGS, THINK_MARKS, THINK_TAGS, TOOL_LITERAL_TAGS,  # noqa: F401
                                 VISION_TAGS, _has_tag, _mark, _mark_deep, literal_tags, mark_think_literals,
                                 unmark_think_literals)
@@ -236,10 +236,7 @@ def _parts_of(content):
         content = [content]
     elif content is not None and not isinstance(content, (str, list)):
         raise ValueError("content must be a string, list, or object")
-    original = None
     if has_document(content):
-        # The document reader emits distinct captions, page text and delimiters.
-        original = {id(part) for part in content}
         content = expand_documents(content)
     if not _has_image(content):
         return _text_of(content)
@@ -253,7 +250,7 @@ def _parts_of(content):
     for part in content:
         if not isinstance(part, dict):
             continue
-        if isinstance(part, _ToolDefinitions):
+        if isinstance(part, (_ToolDefinitions, DocumentFrame)):
             flush()
             items.append(dict(part))
         elif part.get("type") in IMAGE_PARTS:
@@ -266,11 +263,7 @@ def _parts_of(content):
             text = part.get("text")
             if text is not None and not isinstance(text, str):
                 raise ValueError("content text must be a string")
-            if original is not None and id(part) not in original:
-                flush()
-                items.append({"type": "text", "text": text or ""})
-            else:
-                pending.append(text or "")
+            pending.append(text or "")
     flush()
     return items
 
