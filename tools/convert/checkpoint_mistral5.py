@@ -677,6 +677,7 @@ def build(a, Job, fingerprint, die, gguf_paths=None) -> None:
                     }),
                 },
             }
+            job.audio(a)
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
         ok = True

@@ -446,6 +446,7 @@ def write_pack(a, Job, die, kv, items, metadata) -> None:
                 tens[name_] = {"type": type_name, "type_id": tid, "shape": [int(x) for x in ne],
                                "bytes": size, "offset": off, "how": how}
             meta = metadata(tens)
+            job.audio(a)
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
         ok = True
