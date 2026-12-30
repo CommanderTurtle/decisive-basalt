@@ -8,6 +8,7 @@
 #include "basalt/core/checkpoint_regions.hpp"
 #include "basalt/core/decision_schedule.hpp"
 #include "basalt/core/spotlight.hpp"
+#include "basalt/core/token_mixture.hpp"
 #include "basalt/core/window_clock.hpp"
 #include "basalt/core/decode_host_timing.hpp"
 #include "basalt/core/window_parts.hpp"
@@ -193,6 +194,7 @@ struct PrefillRequest : PrefillCallbacks {
     const PrefillImageSpan* images = nullptr; ///< optional: sorted image blocks inside [pos, pos + n_tokens)
     int n_images = 0;                    ///< count of image blocks in `images`
     core::Spotlight* spotlight = nullptr;  ///< optional fresh, depth-limited read; its state cannot continue a conversation
+    core::TokenMixtures mixtures{};        ///< sorted alternatives at absolute text positions in this span
 };
 
 /// Model-owned per-conversation state (recurrent state, KV, windows).
@@ -225,6 +227,7 @@ public:
     virtual bool prefill_yieldable() const { return false; }
     /// True when prefill_chunk accepts mixed text + PrefillImageSpan blocks in a single call.
     virtual bool prefill_mixed_images() const { return false; }
+    virtual bool prefill_token_mixtures() const { return false; }
     /// Preferred token span when coalescing mixed text + image blocks (0: engine default).
     virtual int prefill_mixed_chunk_rows() const { return 0; }
     /// The rows a decode_batch call holds in all; 0: this model's sessions do not batch their windows.

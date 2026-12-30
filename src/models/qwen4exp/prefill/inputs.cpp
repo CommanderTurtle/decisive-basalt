@@ -1,4 +1,5 @@
 #include "run.hpp"
+#include "basalt/kernels/elementwise.hpp"
 #include "basalt/models/qwen4exp/prefill/prefill.hpp"
 #include "basalt/models/qwen4exp/decode/mtp.hpp"
 #include "basalt/models/qwen4exp/decode/layout.hpp"
@@ -107,6 +108,13 @@ bool Prefill::Run::Chunk::inputs() {
                 ++t;
             }
         }
+    }
+    if (first_stage && !owner.mixtures.empty()) {
+        const auto rows = core::mixtures_in(owner.mixtures, p0, p0 + T);
+        if (!core::mix_token_rows(rows, p0, N, m.emb, m.R,
+                [&](int32_t id, float* x) { return core::embed_row(*m.wt, g, id, x, m.cs, err); },
+                [&](float* x, float w) { basalt::kernels::scale_inplace(x, N, w, m.cs); },
+                [&](float* x, const float* y) { basalt::kernels::add_inplace(x, y, N, m.cs); })) return false;
     }
     if (first_stage) gr_broadcast(m.emb, m.Rb, T, m.cs);
     else r_narrow(m.Rb, T * D, m.cs);   // the rows handed on, or left by the run before (FP32): BF16 inside the chunk

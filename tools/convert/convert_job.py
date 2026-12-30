@@ -128,8 +128,8 @@ class Job:
         n = self.w.add_size(name, size) if size is not None and self.dry else self.w.add_chunks(name, chunks)
         self._report(name, n, time.time() - t)
 
-    def audio(self, args, base=None) -> list[str]:
-        return add_audio(self, args, base)
+    def audio(self, args, base=None, embedded=None) -> list[str]:
+        return add_audio(self, args, base, embedded)
 
     def hc8(self):
         """The `hc8` section, from the `dense` and `mtp/dense` sections already written."""

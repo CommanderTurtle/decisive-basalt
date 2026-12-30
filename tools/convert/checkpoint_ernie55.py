@@ -788,7 +788,6 @@ def build(a, Job, fingerprint, die) -> None:
                     "transforms": {k: METHODS[k] for k in sorted({t_.how for t_ in plan.tensors.values()})},
                 },
             }
-            job.audio(a)
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
         ok = True

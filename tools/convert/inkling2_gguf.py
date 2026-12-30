@@ -589,7 +589,6 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
             }
             if vision_meta:
                 meta["vision"] = vision_meta
-            job.audio(a, base)
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
             mw.close()
         except BaseException:

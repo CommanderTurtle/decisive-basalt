@@ -565,7 +565,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                     build = router.build()
                     self._json(200, {**status, "engine": build["version"] if build else None, "models": router.models(), "swap": router.swap_status(), **startup,
                                      **router.extra_fields()})
-            elif path in POST_ONLY_PATHS and (path != audio_input.PATH or getattr(shared, "audio", None) is not None):
+            elif path in POST_ONLY_PATHS and (path != audio_input.PATH or self._has_audio()):
                 self._json(405, {"error": {"type": "invalid_request_error",
                                            "message": f"{path} answers a POST, not a GET"}}, headers={"Allow": "POST"})
             else:
@@ -620,9 +620,8 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                     self._end_request()
                 return
             try:
-                audio = getattr(shared, "audio", None)
                 if path == audio_input.PATH:
-                    return self._transcriptions(audio)
+                    return self._transcriptions()
                 if path == spotlight.PATH:
                     return self._spotlight()
                 if path in DECISION_ROUTES:
@@ -789,7 +788,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                 if self.svc is None:
                     self._unknown_model(path, requested)
                     return
-                audio_input.normalize(path, req, audio, self._check_audio)
+                self.svc.request_ctx.audio = audio_input.normalize(path, req, getattr(self.svc, "audio", None), self._check_audio)
                 if path in ("/v1/chat/completions", "/v1/messages", "/v1/responses"):
                     self.svc.monitor.begin(path, req)
                 self.svc.request_ctx.path = path
@@ -873,6 +872,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
 
         def _end_request(self) -> None:
             if getattr(self, "svc", None) is not None:
+                self.svc.request_ctx.audio = None
                 self.svc.drop_embeddings()
                 self.svc.monitor.finish()
             if self.turn is not None:

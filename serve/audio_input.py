@@ -1,9 +1,10 @@
-"""Bounded audio uploads and ordered speech-to-text parts for the chat APIs."""
+"""Bounded audio uploads and ordered speech projections for the chat APIs."""
 from __future__ import annotations
 
 import base64
 import json
 import re
+import secrets
 from email.parser import BytesHeaderParser
 
 from serve.engine.audio import AUDIO_BYTES, AudioError
@@ -93,12 +94,43 @@ def normalize(path, req, audio, check=None):
             raise AudioError(400, "send inline base64 audio instead of a URL")
         clips.append((part, raw))
         remaining -= len(raw)
+    spans = {}
     for part, raw in clips:
         if check is not None:
             check()
-        text = audio.transcribe(raw)
+        if path == "/apply-template":
+            text = audio.transcribe(raw)
+        else:
+            text = "BasaltAudio" + secrets.token_hex(16)
+            spans[text] = audio.project(raw)
         part.clear()
         part.update(type="text", text=text)
+    return spans
+
+def encode_projected(tok, prompt, plain, spans, cuts=()):
+    """Insert host IDs at the clip boundaries, preserving plain text and tokenizer cuts around each."""
+    ids, start = [], 0
+
+    def append(end):
+        if end == start:
+            return
+        options = {}
+        if plain:
+            options["plain"] = [(max(a, start) - start, min(b, end) - start)
+                                for a, b in plain if a < end and b > start]
+        if cuts:
+            options["cuts"] = [i - start for i in cuts if start < i < end]
+        ids.extend(tok.encode(prompt[start:end], parse_special=True, **options))
+
+    for marker, rows in spans.items():
+        pos = prompt.find(marker, start)
+        if pos < 0 or prompt.count(marker) != 1:
+            raise AudioError(400, "the template and its audio clips do not match")
+        append(pos)
+        ids.extend(rows)
+        start = pos + len(marker)
+    append(len(prompt))
+    return ids
 
 
 def body_limit(headers):
@@ -118,13 +150,13 @@ def _multipart(body, headers):
     fields = {}
     for match in marker.finditer(body, start):
         end = body.find(b"\r\n\r\n", start, min(start + 16384, match.start()))
-        if end <= start or len(fields) == 4:
+        if end <= start or len(fields) == 3:
             raise AudioError(400, "invalid multipart headers")
         meta = BytesHeaderParser().parsebytes(body[start:end])
         name = meta.get_param("name", header="Content-Disposition")
         if (meta.defects or meta.get_content_disposition() != "form-data" or "Content-Transfer-Encoding" in meta
                 or len(meta.get_all("Content-Disposition", [])) != 1 or len(meta.get_all("Content-Type", [])) > 1
-                or name not in ("file", "model", "language", "response_format") or name in fields):
+                or name not in ("file", "model", "response_format") or name in fields):
             raise AudioError(400, "invalid or duplicate transcription field")
         size = match.start() - end - 4
         if name == "file":
@@ -145,7 +177,7 @@ def _multipart(body, headers):
 
 
 def upload(body, headers):
-    """Return the requested model, audio bytes, language and response format."""
+    """Return the requested model, audio bytes and response format."""
     if headers.get_content_type() == "multipart/form-data":
         fields = _multipart(body, headers)
     elif headers.get_content_type() == "application/json":
@@ -153,17 +185,15 @@ def upload(body, headers):
             fields = json.loads(body)
         except (ValueError, RecursionError):
             raise AudioError(400, "invalid transcription JSON") from None
-        if not isinstance(fields, dict) or fields.keys() - {"model", "input_audio", "language", "response_format"}:
+        if not isinstance(fields, dict) or fields.keys() - {"model", "input_audio", "response_format"}:
             raise AudioError(400, "invalid transcription fields")
         fields["file"] = _clip(fields.get("input_audio"), AUDIO_BYTES)
     else:
         raise AudioError(415, "send multipart/form-data or application/json")
     model, data = fields.get("model"), fields.get("file")
-    language, fmt = fields.get("language", ""), fields.get("response_format", "json")
+    fmt = fields.get("response_format", "json")
     if not isinstance(model, str) or not model.strip() or len(model) > 1024 or not data:
         raise AudioError(400, "a model and nonempty audio file are required")
-    if not isinstance(language, str) or len(language) > 64:
-        raise AudioError(400, "invalid audio language")
     if fmt not in ("json", "text"):
         raise AudioError(400, "audio response_format must be json or text")
-    return model, data, language, fmt
+    return model, data, fmt

@@ -34,18 +34,20 @@ def small_ints(rng, shape):
     return rng.integers(-8, 9, size=shape).astype(np.float32)
 
 
-class ConvertTest(unittest.TestCase):
+class TinyConversion(unittest.TestCase):
+    arch_name = "qwen"
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         t = Path(self.tmp.name)
         self.t = t
         rng = np.random.default_rng(0)
         g = GGUFWriter()
-        g.add("general.architecture", "qwen")
+        g.add("general.architecture", self.arch_name)
         g.add("general.quantized_by", "Someone")
-        g.add("qwen.block_count", N_LAYERS, "u32")
-        g.add("qwen.rope.freqs", [0.5, 1.5], "array:f32")
-        g.add("qwen.nan", float("inf"), "f32")
+        g.add(self.arch_name + ".block_count", N_LAYERS, "u32")
+        g.add(self.arch_name + ".rope.freqs", [0.5, 1.5], "array:f32")
+        g.add(self.arch_name + ".nan", float("inf"), "f32")
         g.add("tokenizer.ggml.tokens", TOKENS)
         self.router = small_ints(rng, (8, N_EXPERT))
         self.attn = rng.standard_normal((3, 8)).astype(np.float32)
@@ -109,36 +111,8 @@ class ConvertTest(unittest.TestCase):
             convert.convert(self.args(dry_run=True, **kw))
         return {m.group(1): int(m.group(3)) for m in re.finditer(r"^ {9}(\S+) +(\d+) +(\d+)$", out.getvalue(), re.M)}
 
-    # ---------------------------------------------------------------- sections
-    def test_audio_preserved_and_replaced(self):
-        from test_pack_audio import write_model
-        audio = write_model(self.t / "speech")
-        self.assertEqual(self.planned(audio=audio)["audio/encoder.int8.onnx"], len(b"encoder.int8.onnx"))
-        convert.convert(self.args(audio=audio))
-        base = self.model()
-        out = str(self.t / "copy.basalt")
-        args = self.args(sections_from=base.path, out=out, mmproj=None)
-        convert.convert(args)
-        copied = ModelFile(out)
-        meta = json.loads(copied.read("meta"))
-        self.assertIn("audio/encoder.int8.onnx", base.names())
-        for section in [name for name in base.names() if name.startswith("audio/")]:
-            self.assertIn(section, meta["sections_from"]["copied"])
-            self.assertEqual(copied.read(section), base.read(section))
-        args.audio, args.force = audio, True
-        (audio / "encoder.int8.onnx").write_bytes(b"new encoder")
-        convert.convert(args)
-        replacement = ModelFile(out)
-        self.assertEqual(replacement.read("audio/encoder.int8.onnx"), b"new encoder")
-        self.assertEqual(replacement.read("vision/mmproj"), base.read("vision/mmproj"))
-        args.audio = None
-        with open(base.path, "r+b") as f:
-            f.seek(base.section("audio/encoder.int8.onnx")[0])
-            f.write(b"!")
-        with self.assertRaisesRegex(SystemExit, "SHA-256"):
-            convert.convert(args)
-        self.assertEqual(ModelFile(out).read("audio/encoder.int8.onnx"), b"new encoder")
 
+class ConvertTest(TinyConversion):
     def test_sections(self):
         convert.convert(self.args())
         m = self.model()

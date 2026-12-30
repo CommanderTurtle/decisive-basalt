@@ -654,6 +654,7 @@ bool PromptRead::read_part(int64_t a0, int64_t b0, std::string& e) {
         rt_.sp.set_tp_ple_share(&ple_share);
         rt_.tp.sp.set_tp_ple_share(&ple_share);
         rt_.tp.sp.embd_rows = rt_.sp.embd_rows;
+        rt_.tp.sp.mixtures = rt_.sp.mixtures;
         rt_.tp.sp.set_head_chunk(0);
         rt_.sp.set_head_chunk(0);
         struct Restore {
@@ -666,6 +667,7 @@ bool PromptRead::read_part(int64_t a0, int64_t b0, std::string& e) {
                 sp0.should_stop = std::move(fn);
                 sp1.should_stop = nullptr;
                 sp1.embd_rows = nullptr;
+                sp1.mixtures = {};
             }
         } restore{rt_.sp, rt_.tp.sp, stop_fn};
 

@@ -55,7 +55,7 @@ def page_routes(router, shared):
             # "video" only where a video can be read: image input on, a model that reads video, FFmpeg found
             props["basalt"] = {"version": str(version) if version else None,
                                "capabilities": list(CAPABILITIES) + (["video"] if svc.video_on() else [])}
-            if getattr(shared, "audio", None) is not None:
+            if getattr(svc, "audio", None) is not None:
                 props["modalities"]["audio"] = True
                 props["basalt"]["capabilities"].append("audio")
             self._json(200, props)

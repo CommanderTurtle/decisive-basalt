@@ -1,73 +1,79 @@
-# Speech input
+# Speech input for Flash Next
 
-`--audio` adds local speech recognition to a running chat model. The CPU worker runs Qwen3-ASR's own frontend,
-encoder, projection and decoder. The host receives the spoken words as user text, in place of each audio part.
-This works with Flash Next and alongside `--vision`. It gives the model a transcript, not acoustic features
-such as tone of voice. A detached audio projection from another decoder cannot provide that alignment.
+A single `.basalt` holds the language weights, optional vision projector and `audio/mmproj`.
+Start it with `bin/basalt serve MODEL.basalt`. The server discovers speech per model. The first
+recording verifies the audio section and maps it read-only. Refresh the server dependencies
+with `uv sync` for MP3, FLAC, Ogg Vorbis and float WAV. PCM WAV uses Python's own reader.
 
-## Use an existing model
+## Build a model
 
-1. Install the two optional packages into the Python environment used by `basalt serve`. From a checkout
-   with its usual `.venv`, run `uv pip install --python .venv sherpa-onnx==2.0.4 soundfile==0.14.0`.
-   Use `uv sync --inexact` if you sync that environment again. A different interpreter can be selected with
-   `basalt serve --python PATH`.
-2. Extract the [Qwen3-ASR 0.6B int8 bundle](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2) locally.
-   For a raw Qwen3-ASR checkpoint, [export the matching ONNX graphs](https://k2-fsa.github.io/sherpa/onnx/qwen3-asr/export.html)
-   first. Use trusted local weights. The server never downloads a model.
-3. Give the server the directory containing the graphs:
+Use the [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) checkpoint
+(`*.safetensors` containing `thinker.audio_tower.*`, plus `vocab.json`) and the matching
+[CTC head](https://huggingface.co/JazerJu/qwen3-asr-ctc)
+(`ctc_head.safetensors` and `vocab_compact.json`). Keep both donors at their trained precision.
+Use the converter and server from the same checkout.
 
-```sh
-bin/basalt serve MODEL.basalt --audio sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25
-```
-
-In a config, put `"audio": "path/to/asr"` under `server`. Relative paths there start at the config file.
-Omit the option for a standard server without the extra dependencies. The recognizer starts on the first clip
-and stays warm. It runs one clip at a time; a competing request gets HTTP 429. The first request includes
-model load time.
-
-## Convert once (optional)
+**Existing Basalt model.** Keep the quantization, PLE, vision, draft weights and profile:
 
 ```sh
-python3 tools/convert/convert.py --audio DIR --out ASR.basalt
-bin/basalt serve MODEL.basalt --audio ASR.basalt
+python3 tools/convert/patch_audio.py --checkpoint BASE.basalt --tower ASR_DIR --head CTC_DIR --out MODEL.basalt
 ```
 
-An ASR-only pack goes in `--audio`, never in the chat model slot. To embed speech in a new chat pack, add
-`--audio DIR` to a [GGUF or checkpoint conversion](model-file.md), then run
-`bin/basalt serve MODEL.basalt --audio MODEL.basalt`. Conversions copying base sections keep the base's
-audio unless a new directory replaces it. Use the converter from the same build as the server. The directory
-form works across pack versions.
-
-The converter stores the following files under `audio/`, with each graph's adjacent `.onnx.data` if present.
-It prefers int8 graphs. The server materializes only these sections under `~/.cache/basalt/audio/`, keyed by
-their hashes. The directory form avoids this extra copy.
-
-```text
-conv_frontend.onnx
-encoder.int8.onnx or encoder.onnx
-decoder.int8.onnx or decoder.onnx
-tokenizer/{vocab.json,merges.txt,tokenizer_config.json}
-```
-
-## API
-
-Transcribe without asking the chat model to repeat anything:
+To reuse an audio projector across packs, split the operation:
 
 ```sh
-curl http://127.0.0.1:8080/v1/audio/transcriptions \
-  -F model=qwen3-asr -F file=@speech.wav -F language=en
+python3 tools/convert/patch_audio.py --tower ASR_DIR --head CTC_DIR --out AUDIO.gguf
+python3 tools/convert/patch_audio.py --checkpoint BASE.basalt --audio AUDIO.gguf --out MODEL.basalt
 ```
 
-The response is `{"text":"..."}`. Add `-F response_format=text` for plain text. Omit `language` for
-automatic detection, or use a supported name or code such as `French` or `fr`. Multipart accepts WAV,
-MP3, FLAC and Ogg Vorbis. For JSON, replace the file field with the `input_audio` object below.
+**Starting with safetensors.** Add the tower and head as an indexed shard in a new checkpoint:
 
-Send speech to a chat model with a user content array. Substitute the model ID from `/v1/models`
-and the bare base64 of a WAV or MP3 file:
+```sh
+python3 tools/convert/patch_audio.py --checkpoint FLASH_DIR --tower ASR_DIR --head CTC_DIR --out PATCHED_DIR
+python3 tools/convert/patch_audio.py --checkpoint PATCHED_DIR --out AUDIO.gguf
+```
+
+`PATCHED_DIR/model.safetensors.index.json` addresses every original tensor plus the
+`basalt_audio.*` tensors in `basalt-audio.safetensors`. Treat both directories as immutable:
+the original weight files are hard-linked where possible. Add `--copy` to make independent copies.
+For the [NVFP4 checkpoint conversion](model-file.md), `--checkpoint PATCHED_DIR` picks up
+the extra shard automatically:
+
+```sh
+python3 tools/convert/convert.py --sections-from BASE.basalt --checkpoint PATCHED_DIR --out MODEL.basalt
+```
+
+**Starting with a quantized GGUF.** For an external GSQ pipeline, quantize the original language
+checkpoint as usual. Keep the acoustic tensors out of the language quantizer. Join them at pack time:
+
+```sh
+python3 tools/convert/convert.py --gguf FLASH-GSQ.gguf --mmproj VISION.gguf --audio AUDIO.gguf --out MODEL.basalt
+```
+
+Use `--no-vision` in place of `--mmproj VISION.gguf` for speech and text alone. To carry the
+tower in an intermediate single-file GGUF as well:
+
+```sh
+python3 tools/convert/patch_audio.py --checkpoint FLASH-GSQ.gguf --audio PATCHED_DIR --out COMBINED.gguf
+python3 tools/convert/convert.py --gguf COMBINED.gguf --mmproj VISION.gguf --out MODEL.basalt
+```
+
+## Use the audio API
+
+Use the served name from `GET /v1/models` (look for `audio` in `architecture.input_modalities`).
+
+```sh
+bin/basalt serve MODEL.basalt
+# In another terminal:
+curl http://127.0.0.1:8080/v1/audio/transcriptions -F model=NAME -F file=@speech.wav
+```
+
+The response is `{"text":"..."}`. Add `-F response_format=text` for plain text. For JSON, send
+`model`, `input_audio` as below and optionally `response_format`. Language detection is automatic.
 
 ```json
 {
-  "model": "MODEL",
+  "model": "NAME",
   "messages": [{"role": "user", "content": [
     {"type": "text", "text": "Summarize this recording: "},
     {"type": "input_audio", "input_audio": {"format": "wav", "data": "BASE64"}}
@@ -75,11 +81,43 @@ and the bare base64 of a WAV or MP3 file:
 }
 ```
 
-Use this body with `POST /v1/chat/completions`; for `/v1/responses`, use `input` instead of `messages`.
-`/v1/messages` and `/v1/messages/count_tokens` also accept
+Use this form with `/v1/chat/completions` or use `input` instead of `messages` with `/v1/responses`.
+For `/v1/messages` and `/v1/messages/count_tokens`, the audio block is
 `{"type":"audio","source":{"type":"base64","media_type":"audio/wav","data":"BASE64"}}`.
-Token counts include the transcript. Normal chat logging and context limits apply to that text.
+Inline formats are `wav` and `mp3`. Allow up to four user clips, 25 MiB combined before base64,
+subject to the server request limit. Each clip is 0.1 to 30 seconds, mono or stereo, 8 to 96 kHz.
+A busy encoder returns HTTP 429; retry after the active clip finishes.
 
-Clips must be 0.1 to 60 seconds, mono or stereo, 8 to 96 kHz. Each request accepts up to four user
-clips totaling 25 MiB before base64 encoding. The transcription endpoint takes one file. Longer recordings
-can be split at pauses and submitted in order. Clients send bytes, never file paths or URLs.
+To exercise prefill on the GPU, use a short, known recording and compare this reply with the
+transcription above. Replace `NAME` with the actual served name:
+
+```sh
+python3 -c 'import base64, json, sys
+data = base64.b64encode(open(sys.argv[1], "rb").read()).decode()
+parts = [{"type": "text", "text": "Repeat the spoken words verbatim: "},
+         {"type": "input_audio", "input_audio": {"format": "wav", "data": data}}]
+print(json.dumps({"model": sys.argv[2], "messages": [{"role": "user", "content": parts}]}))' speech.wav NAME |
+  curl --json @- http://127.0.0.1:8080/v1/chat/completions
+```
+
+## How the projection works
+
+The in-process CPU encoder resamples to 16 kHz, computes 128 log-mel bands and runs the frozen
+24-layer Qwen tower, its learned projection and the trained CTC head. OpenBLAS defaults to four
+threads for these short clips; set `OPENBLAS_NUM_THREADS` before starting Basalt to override it.
+
+The decoder sums CTC paths with an eight-prefix beam. It maps donor BPE spellings to Flash Next
+rows byte by byte, including partial UTF-8 sequences. This preserves ordinary user tokens even
+when the donor and host assign different IDs. The transcription API decodes the best sequence.
+
+Chat sends host IDs directly. At uncertain positions it also sends a sparse distribution from
+surviving hypotheses with the same token boundaries. For weights `p(i)` and the pack's own
+embedding table `E`, prefill uses `sum(p(i) * E[i])` while PLE reads the best sequence's IDs.
+The request's embedding stream carries these rows after any image records. Cache keys include
+the alternatives and probabilities. Text and single-candidate positions use normal lookup.
+
+This is an experimental speech adapter. A trained CTC bridge supplies the alignment to language;
+the acoustic tower alone projects into its original decoder's space. The bridge represents speech,
+rather than speaker identity or sound effects. Names, noisy speech and languages outside the
+head's training set can produce substantial transcription errors. Compare a known recording
+through both routes before relying on it.

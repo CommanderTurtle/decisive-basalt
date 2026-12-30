@@ -19,7 +19,6 @@
     "jev-max-nodes": {"type": ["string", "number"], "description": "Divergent nodes per request."},
     "jev-tree-max": {"type": ["string", "number"], "description": "Largest domain scored exhaustively in auto mode."},
     "pool-spread": {"type": "boolean", "description": "In request pools, route requests without a session ID by load first (a replica with room and no prompt read first), with prompt-prefix matching as the tie-break."},
-    "audio": {"type": ["string", "number"], "description": "One local [speech recognizer](../audio.md) shared by all models. Takes a Qwen3-ASR directory or a pack with audio sections."},
     "image-url-host": {"anyOf": [{"type": ["string", "number"]}, {"type": "array", "items": {"type": ["string", "number"]}}], "description": "Allow `http(s)` image URLs on this host from other machines. [image sources](image-sources.md)"},
     "image-dir": {"anyOf": [{"type": ["string", "number"]}, {"type": "array", "items": {"type": ["string", "number"]}}], "description": "Allow image files under this directory from other machines. [image sources](image-sources.md)"},
     "image-remote-only": {"type": "boolean", "description": "Treat this machine's requests as remote too. [image sources](image-sources.md)"},

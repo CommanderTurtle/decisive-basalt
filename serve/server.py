@@ -518,6 +518,9 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
                   video_max_tokens=a.video_max_tokens or dialect.video_max_tokens or VIDEO_MAX_TOKENS,
                   more_samplers=more_samplers, gbnf_grammar=gbnf_grammar)
     svc.logs = logs
+    if cfg.get("audio"):
+        from serve.engine.audio import Audio
+        svc.audio = Audio(cfg["audio"], tok)
     # ---- Jev: construct no decision gate or service when disabled ----
     if a.jev:
         from serve.decision.engine import Decisions
@@ -696,13 +699,6 @@ def main() -> int:
     except ValueError as e:
         fail(str(e))
     shared = Shared(logs)
-    shared.audio = None
-    if a.audio:
-        from serve.engine.audio import Audio
-        try:
-            shared.audio = Audio(Path(a.audio))
-        except (OSError, ValueError) as e:
-            fail(f"--audio: {e}")
     shared.image_sources = image_sources
     shared.settings_view = settings_view(a.config, sys.argv[1:])
     shared.build = engine_build_of(engine_bin) if engine_bin else None   # the console shows it before any model loads
@@ -969,7 +965,7 @@ def main() -> int:
         if not rc:
             print("[server] stopping (Ctrl+C again to force)", flush=True)
         services = list(router.services)
-        closers = [router.stop, httpd.shutdown, shared.audio.close if shared.audio else None]
+        closers = [router.stop, httpd.shutdown]
         for s in router.engines:
             closers += [getattr(s.engine, "close", None), s.vision.close if s.vision else None]
         for close in filter(None, closers):

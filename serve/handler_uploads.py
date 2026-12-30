@@ -29,7 +29,7 @@ def upload_routes(router, shared):
                 return True
             if path == "/v1/systemone" and assets.multipart(self.headers):
                 return False
-            if (path == audio_input.PATH and getattr(shared, "audio", None) is not None
+            if (path == audio_input.PATH and self._has_audio()
                     and self.headers.get_content_type() == "multipart/form-data"):
                 return False
             if not self._is_json_content_type():
@@ -48,18 +48,23 @@ def upload_routes(router, shared):
             if self._client_cancel().is_set():
                 raise ClientGone()
 
-        def _transcriptions(self, audio):
-            if audio is None:
+        def _has_audio(self):
+            return any(getattr(svc, "audio", None) is not None for svc in router.services)
+
+        def _transcriptions(self):
+            if not self._has_audio():
                 self._drain_body()
                 return self._unsupported("/v1/audio")
             limit = audio_input.body_limit(self.headers)
-            model, data, language, fmt = audio_input.upload(self._body(limit), self.headers)
-            if model != audio.model:
-                router.await_model(model)
-                if router.service_for(model) is None:
-                    return self._unknown_model(audio_input.PATH, model)
+            model, data, fmt = audio_input.upload(self._body(limit), self.headers)
+            router.await_model(model)
+            svc = router.service_for(model)
+            if svc is None:
+                return self._unknown_model(audio_input.PATH, model)
+            if getattr(svc, "audio", None) is None:
+                raise audio_input.AudioError(400, "this model has no speech projector")
             self._check_audio()
-            text = audio.transcribe(data, language=language)
+            text = svc.audio.transcribe(data)
             if fmt == "json":
                 return self._json(200, {"text": text})
             body = text.encode()

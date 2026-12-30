@@ -55,7 +55,7 @@ def _schemas() -> dict:
                        "properties": {"data": {"type": "string", "contentEncoding": "base64"},
                                       "format": {"enum": ["wav", "mp3"]}}},
         "AudioPart": {"type": "object", "required": ["type", "input_audio"],
-                      "description": "User audio is transcribed in place with --audio. Up to four clips, 25 MiB total.",
+                      "description": "Speech is projected in place by the served model. Up to four clips, 25 MiB total.",
                       "properties": {"type": {"const": "input_audio"}, "input_audio": _ref("InputAudio")}},
         # anyOf, not oneOf: a text part matches the text variant and the permissive object alike, and oneOf would
         # refuse it for matching twice
@@ -331,8 +331,7 @@ def _paths() -> dict:
         return {"post": out}
 
     def transcriptions():
-        fields = {"model": {"type": "string", "description": "qwen3-asr or a served chat model name"},
-                  "language": {"type": "string", "description": "Optional language code or name"},
+        fields = {"model": {"type": "string", "description": "Served model name with embedded audio"},
                   "response_format": {"enum": ["json", "text"], "default": "json"}}
         content = {}
         for media, key, schema in (("multipart/form-data", "file", {"type": "string", "format": "binary"}),
@@ -344,8 +343,8 @@ def _paths() -> dict:
                                               "properties": {"text": {"type": "string"}}}},
             "text/plain": {"schema": {"type": "string"}}}}
         return {"post": {"tags": ["Audio"], "operationId": "createTranscription",
-                         "summary": "Transcribe speech with the local --audio model",
-                         "description": "Upload a WAV, MP3, FLAC or Ogg/Vorbis file up to 25 MiB, or inline WAV/MP3.",
+                         "summary": "Transcribe speech with the served model",
+                         "description": "Upload PCM WAV (optional soundfile: MP3, FLAC, Ogg) or inline WAV/MP3. Up to 25 MiB and 30 seconds.",
                          "requestBody": {"required": True, "content": content},
                          "responses": {"200": success, **{str(code): _err() for code in
                                                           (400, 401, 403, 404, 413, 415, 429, 501, 503, 504)}}}}
