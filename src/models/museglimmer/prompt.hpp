@@ -10,6 +10,7 @@
 // W8A8 on the int8 tensor cores (prompt_i8.hpp): each matrix written out as int8 rows, every input rounded to int8 per token.
 #pragma once
 
+#include "basalt/core/token_mixture.hpp"
 #include "basalt/kernels/stq_dense.hpp"
 #include "basalt/models/museglimmer/kernels.hpp"
 #include "basalt/prefill/i8_gemm.hpp"
@@ -56,7 +57,8 @@ public:
         const float* rows;
     };
     void chunk(const int32_t* tokens, int rows, int64_t pos0, const std::vector<SegKv>& caches, cudaStream_t st, bool paced = false,
-               int l1 = -1, int adapter = -1, bool taps = true, bool kv_only = false, std::span<const PictureRows> pics = {});
+               int l1 = -1, int adapter = -1, bool taps = true, bool kv_only = false, std::span<const PictureRows> pics = {},
+               core::TokenMixtures mixtures = {});
     /// [vision] A picture's rows in place of embedded tokens: `rows` fp32 [n][n_embd] (host memory, staged before the call
     /// returns; the projector's rows enter the residual stream as they are) at positions pos0.., at most kChunk and not past
     /// the next multiple of kChunk, through every layer as chunk() runs them (`l1` >= 0: layers 0 .. l1 - 1).
