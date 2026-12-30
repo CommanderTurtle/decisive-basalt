@@ -130,7 +130,7 @@ Events share an integer `item_id` per turn. `input_audio_buffer.speech_started` 
 `input_audio_buffer.speech_stopped` give the retained interval (`audio_start_ms`,
 `audio_end_ms` from the first sample). Expect one `transcription.delta` for nonempty text,
 then `transcription.done` with `text`, both timestamps, `active_ms` and `reason` (`silence`,
-`commit` or `limit`). These are finalized turns, not speculative words. With questions,
+`commit` or `limit`). Text arrives once per completed utterance, with no interim revisions. With questions,
 `transcription.decisions` follows with `model`, `answers` and `usage`. Read while sending;
 the server processes turns in order.
 
