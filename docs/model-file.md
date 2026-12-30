@@ -12,12 +12,35 @@ The layout diagram is in the [README](../README.md#models).
   sampling, provenance and license), `tokenizer/*`, `dense`, `experts` and `experts.layout` (the routed
   experts, laid out per layer), `gguf` (every non-expert source tensor), `mtp/*` (the drafter), `profile`, `hc8` and
   `vision/*`. The authoritative description is [include/basalt/core/model_format.hpp](../include/basalt/core/model_format.hpp).
-- **Weights as published:** a pack built from a GGUF copies every tensor byte for byte, except with `--compat-bf16`,
-  for GGUFs that store the small projections the engine reads as BF16 in another type (it converts them and records
-  that in `meta`). The NVIDIA NVFP4 pack keeps NVIDIA's NVFP4 experts bit for bit and quantizes its dense tensors once
+- **Main weights:** the converter copies quantized experts and PLE rows byte for byte. `--compat-bf16`
+  converts small projections for v1 and records the changes in `meta`. The NVIDIA NVFP4 pack keeps
+  NVIDIA's NVFP4 experts bit for bit and quantizes its dense tensors once
   from BF16 ([below](#nvfp4-pack)).
 
-Build one from the source GGUF shards (give shard 1; the others are found beside it):
+## Flash Next: split GGUF with embedded MTP
+
+Run from the pinned v1 checkout. Keep the numbered files together. Select one vision projector
+and the n-gram table for **the same posttrain**. Substitute the filenames below:
+
+```sh
+python3 tools/convert/convert.py \
+    --gguf MODEL-00001-of-00006.gguf --ple MODEL-PLE-Q8_0.gguf \
+    --mmproj MMPROJ-BF16.gguf --compat-bf16 --out MODEL.basalt --dry-run
+```
+
+Check for `48 layers`, `PLE Q8_0` and `MTP yes`. Repeat without `--dry-run` to write the pack.
+This checks file sizes and headers, not the values or provenance of the weights.
+
+- Give only shard 1. Omit `--ple` if the numbered shards already contain the table.
+  The converter splits fused projections at row boundaries; the original GGUFs stay untouched.
+- Prefer BF16 for a direct copy. An F16 vision projector is converted once during packing.
+- The final next-n block becomes the native drafter. Its projections follow v1's mixed precision
+  layout and its experts use Q2_0. Requantizing a Q4_0 draft expert is lossy. For an external
+  BF16 draft source use `--mtp-source`; to deliberately drop the draft block use `--no-mtp`.
+- `--sections-from` replaces the drafter, vision and profile together. Use it only when those
+  are the sections you want. A matching vocabulary alone cannot establish matching weights.
+
+Other input combinations:
 
 ```sh
 python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPROJ.gguf --out MODEL.basalt \

@@ -2,7 +2,7 @@
 
   dense / dense.index       float tensors in the form the engine reads, and the table of every non-expert tensor
   experts / experts.layout  per layer, n_expert blobs of [gate | up | down] rows, and where each layer starts
-  mtp/dense, mtp/dense.index, mtp/experts  the draft layer from the BF16 `mtp.*` tensors (tools/convert/mtp_fetch.py)
+  mtp/dense, mtp/dense.index, mtp/experts  the BF16 draft layer; embedded_mtp.py writes the same layout from GGUF
   profile                   the expert ranking from routing traces or an existing profile
 
 Sections are produced as byte-chunk iterators for ModelWriter.add_chunks. Needs numpy.
@@ -305,8 +305,13 @@ class Experts:
         self.model = model
         self.n_layers = 1 + max(int(n.split(".")[1]) for n in exps)
         # router rows = experts kept (a pruned model has fewer)
-        self.n_expert = int(T["blk.0.ffn_gate_inp.weight"].shape[1])
-        if any(int(T["blk.%d.ffn_gate_inp.weight" % l].shape[1]) != self.n_expert for l in range(self.n_layers)):
+        if self.n_layers > len(exps):
+            raise ConvertError("missing expert layers in the GGUF")
+        routers = [T.get(f"blk.{l}.ffn_gate_inp.weight") for l in range(self.n_layers)]
+        if any(t is None or len(t.shape) != 2 or not t.shape[1] for t in routers):
+            raise ConvertError("each layer needs a two-dimensional ffn_gate_inp.weight router")
+        self.n_expert = int(routers[0].shape[1])
+        if any(int(t.shape[1]) != self.n_expert for t in routers):
             raise ConvertError("the routers disagree on the expert count; a per-layer pruned model cannot be converted")
         self.layout = []
         offset = 0

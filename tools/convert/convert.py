@@ -1,5 +1,10 @@
 """Build the single .basalt model file from the source GGUF shards.
 
+Flash Next with a separate n-gram table and embedded MTP (add --dry-run to check headers first):
+    python3 tools/convert/convert.py --gguf MODEL-00001-of-00006.gguf --ple PLE-Q8_0.gguf \\
+        --mmproj MMPROJ-BF16.gguf --compat-bf16 --out MODEL.basalt
+
+Other layouts:
     python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPROJ.gguf --out MODEL.basalt \\
         [--mtp-source DIR] [--mtp-dense FILE] [--profile FILE | --profile-from TRACE ...] [--draft-vocab FILE] [--hc8 FILE] \\
         [--name NAME] [--compat-bf16] [--no-vision] [--force]
@@ -16,11 +21,11 @@ Inputs
   --sections-from BASE.basalt  with --gguf: the drafter, profile, hc8 and vision sections are copied from BASE byte for
                      byte (BASE's vocabulary must be the GGUF's); replaces --mmproj, --mtp-*, --draft-vocab, --profile*, --hc8
   --mmproj FILE      the vision projector GGUF (required unless --no-vision)
-  --mtp-source DIR   the draft layer's BF16 tensors from `mtp_fetch.py fetch --out DIR`; without it there is no drafter
+  --mtp-source DIR   external BF16 draft layer, overriding any embedded draft block
   --mtp-dense FILE   a tuned `mtp/dense` section (raw bytes, same layout as the source; needs --mtp-source); the packs
                      with a self-distilled MTP layer carry one. Its size is checked and its SHA-256 goes to meta.mtp.
                      With --sections-from and --checkpoint it replaces the mtp/dense copied from BASE (same size required)
-  --draft-vocab FILE the token subset the draft head may propose (int32 ids; needs --mtp-source)
+  --draft-vocab FILE the token subset the draft head may propose (int32 ids; needs a drafter)
   --profile FILE     an expert profile stored as is (`--expert-profile-save`'s file)
   --profile-from TRACE ...  `--dump-routing` traces: routed experts first, most frequent first, then the rest;
                      with neither option the ranking is the plain fill order
@@ -72,6 +77,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))   # for model_file, gguf_reader, tokenizer
 import model_sections as S  # noqa: E402
+import flash_gguf  # noqa: E402
 from pack_audio import add_audio, prepare_audio  # noqa: E402
 from model_file import TENSOR_ALIGN, ModelFile, ModelWriter, Stream  # noqa: E402
 
@@ -135,12 +141,13 @@ def export_tokenizer(first_gguf: Path, out_dir: Path) -> list[Path]:
     return sorted(p for p in (out_dir / "tokenizer").iterdir() if p.is_file())
 
 
-def source_tensors(model: S.SourceModel):
+def source_tensors(model: S.SourceModel, ple=None):
     """(kv, [(name, shard path, absolute offset, size, TensorInfo)]) over every shard, expert tensors excluded."""
     kv, tensors = {}, []
     for p, g in zip(model.paths, model.files):
         for k, v in g.metadata.items():
             kv.setdefault(k, json_safe(v))
+    flash_gguf.prepare(model, kv, ple)
     for name, (g, t, p) in model.where.items():
         if S.is_expert(name):
             continue
@@ -188,13 +195,18 @@ def source_paths(given) -> list[Path]:
 
 
 def convert(a) -> None:
+    dry_run = getattr(a, "dry_run", False)
+    no_mtp = getattr(a, "no_mtp", False)
     out = Path(a.out)
     partial = Path(str(out) + ".partial")
-    if out.exists() and not a.force:
+    if not dry_run and out.exists() and not a.force:
         die(f"{out} exists (use --force to overwrite)")
     base = None
     if a.sections_from:
-        base = ModelFile(a.sections_from) if Path(a.sections_from).is_file() else die(f"missing input: {a.sections_from}")
+        try:
+            base = ModelFile(a.sections_from)
+        except (OSError, ValueError, struct.error) as e:
+            die(f"--sections-from needs a readable v1 pack: {e}")
         if a.mtp_source or a.mtp_dense or a.draft_vocab or a.profile or a.profile_from or a.hc8 or a.mmproj or a.no_vision:
             die("--sections-from supplies the drafter, profile, hc8 and vision sections; do not combine it with "
                 "--mtp-source, --mtp-dense, --draft-vocab, --profile, --profile-from, --hc8, --mmproj or --no-vision")
@@ -206,8 +218,6 @@ def convert(a) -> None:
     for p in side:
         if not p.is_file():
             die(f"missing input: {p}")
-    if a.draft_vocab and not a.mtp_source:
-        die("--draft-vocab needs --mtp-source")
     if a.mtp_dense and not a.mtp_source:
         die("--mtp-dense needs --mtp-source")
     if a.profile and a.profile_from:
@@ -219,12 +229,25 @@ def convert(a) -> None:
         model = S.SourceModel(source_paths(a.gguf))
         if model.audio and getattr(a, "audio", None):
             die("the GGUF already contains audio; omit --audio")
-        kv, tensors = source_tensors(model)
+        kv, tensors = source_tensors(model, getattr(a, "ple", None))
         if getattr(a, "audio", None) and kv.get("general.architecture") != "qwen4exp":
             die("--audio needs a Qwen Flash Next GGUF")
         dense = S.Dense(model, a.compat_bf16)
         experts = S.Experts(model)
+        flash_gguf.check_body(kv, experts)
         mtp = S.Mtp(a.mtp_source, a.mtp_dense) if a.mtp_source else None
+        if model.draft is not None:
+            if a.mtp_source or base is not None or no_mtp:
+                reason = "--mtp-source" if a.mtp_source else "--sections-from" if base is not None else "--no-mtp"
+                print(f"note: {reason} overrides embedded MTP", flush=True)
+            else:
+                from embedded_mtp import EmbeddedMtp
+                mtp = EmbeddedMtp(model.draft, model.draft_layer)
+                print(f"embedded MTP: blk.{model.draft_layer} -> v1 drafter (Q2_0 experts)", flush=True)
+        if (mtp or (base and "mtp/dense" in base.sections)) and kv.get("qwen4exp.expert_used_count", 10) != 10:
+            die("v1 MTP requires qwen4exp.expert_used_count=10")
+        if a.draft_vocab and mtp is None:
+            die("--draft-vocab needs --mtp-source or an embedded MTP block")
         n_vocab = len(kv.get("tokenizer.ggml.tokens") or []) or None
         draft_vocab = S.draft_vocab_bytes(a.draft_vocab, n_vocab) if a.draft_vocab else None
         if base is not None:
@@ -243,7 +266,7 @@ def convert(a) -> None:
             profile_blob = S.build_profile(S.rank_pairs(freq, experts.n_layers, experts.n_expert),
                                            experts.n_layers, experts.n_expert)
         prof = S.profile_info(profile_blob, experts.n_layers, experts.n_expert)
-    except S.ConvertError as e:
+    except (S.ConvertError, OSError, ValueError, struct.error) as e:
         err = str(e)
     if err is not None:
         # Drop every view of the source files so they are unmapped (and deletable) before the process exits.
@@ -251,23 +274,40 @@ def convert(a) -> None:
         gc.collect()
         die(err)
 
+    import pack_vision
     vision_extra = []
     if not a.no_vision and base is None:
         fn = load_vision_helper()
         if fn is None:
             print("note: pack_vision.py (vision_sections) not found; only vision/mmproj is written")
         else:
-            vision_extra = list(fn(str(mmproj), [str(p) for p in model.paths]))
+            try:
+                vision_extra = list(fn(str(mmproj), [str(p) for p in model.paths]))
+                if dry_run:
+                    pack_vision.prepare_mmproj(mmproj, None)
+            except (ValueError, OSError, struct.error) as e:
+                die(str(e))
 
+    if dry_run:
+        table = model.where.get("per_layer_token_embd.weight")
+        ple = table[1].type_name if table else "none"
+        draft = "copied" if base and "mtp/dense" in base.sections else "yes" if mtp else "none"
+        print(f"headers OK: {experts.n_layers} layers, {experts.n_expert} experts, PLE {ple}, MTP {draft}, "
+              f"vision {'copied' if base else mmproj.name if mmproj else 'none'}; no pack written")
+        return
     if out.parent and not out.parent.exists():
         die(f"{out.parent} does not exist")
-    if partial.exists():
-        partial.unlink()
+    for src in model.paths + side + ([Path(a.sections_from)] if base else []):
+        if src.resolve() in (out.resolve(), partial.resolve()):
+            die(f"refusing to overwrite input: {src}")
+    if partial.exists() or partial.is_symlink():
+        die(f"{partial} already exists; move it aside or choose a different --out")
     w = ModelWriter(str(partial))
     job = Job(w)
     ok = False
     try:
         with tempfile.TemporaryDirectory() as tmp:
+            vision = pack_vision.prepare_mmproj(mmproj, Path(tmp)) if mmproj else None
             print("writing sections:", flush=True)
             for p in export_tokenizer(model.paths[0], Path(tmp)):
                 job.file(f"tokenizer/{p.name}", p)
@@ -289,7 +329,6 @@ def convert(a) -> None:
                             die(f"section {name}: the copys SHA-256 differs from {a.sections_from}s")
                         copied.append(name)
                 if "vision/text_vocab" in base.sections:
-                    import pack_vision
                     for p in model.paths:
                         data = pack_vision.vocab_only_gguf(str(p))
                         if data is not None:
@@ -309,7 +348,7 @@ def convert(a) -> None:
                 job.file("hc8", a.hc8)
             written = {e[0] for e in w.entries}
             if not a.no_vision and base is None:
-                job.file("vision/mmproj", mmproj)
+                job.file("vision/mmproj", vision)
                 for name, data, src, off, size in vision_extra:
                     if name in written or name == "vision/mmproj":
                         print(f"note: vision section {name} already written, skipped")
@@ -338,9 +377,13 @@ def convert(a) -> None:
                                                   "expert_format": "q2_0", "draft_vocab": draft_vocab is not None,
                                                   "dense": ({"tuning": "self_distilled", "sha256": mtp.tuned_sha256}
                                                             if mtp.tuned else {"tuning": None})},
-                "vision": base_meta.get("vision") if base is not None else None if a.no_vision else {"mmproj": "vision/mmproj", "mmproj_bytes": mmproj.stat().st_size,
+                "vision": base_meta.get("vision") if base is not None else None if a.no_vision else {"mmproj": "vision/mmproj", "mmproj_bytes": vision.stat().st_size,
                                                     "extra": [v[0] for v in vision_extra]},
             }
+            if vision != mmproj:
+                meta["vision"]["converted_from"] = "F16"
+            if model.draft is not None and mtp and not a.mtp_source:
+                meta["mtp"]["gguf_block"] = model.draft_layer
             if base is not None:
                 meta["sections_from"] = {"path": Path(a.sections_from).name, "size": Path(a.sections_from).stat().st_size,
                                          "fingerprint_sha256_first_last_64mib_and_size": fingerprint(Path(a.sections_from)),
@@ -349,7 +392,7 @@ def convert(a) -> None:
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
         ok = True
-    except S.ConvertError as e:
+    except (S.ConvertError, ValueError, OSError, struct.error) as e:
         err = str(e)
     finally:
         if not ok:
@@ -589,18 +632,22 @@ def requant_dense(a) -> None:
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__.split("Other layouts:")[0].rstrip(),
+                                 epilog="For external drafters, profiles and checkpoint examples see docs/model-file.md.",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sections-from", metavar="PACK.basalt",
-                    help="with --checkpoint: the drafter, vision projector and expert profile (and hc8 if it has them) come from "
-                         "this .basalt; everything else from the checkpoint")
+                    help="copy draft, vision, profile and hc8 from this v1 pack instead of using the GGUF's draft or --mmproj")
     ap.add_argument("--gguf", action="append", metavar="FILE",
                     help="the model's GGUF: shard 1 of a split model (the others are found beside it), or repeat per shard")
-    ap.add_argument("--mmproj", help="vision projector GGUF (required unless --no-vision)")
+    ap.add_argument("--ple", type=Path, metavar="TABLE.gguf", help="separate Flash Next n-gram table from the same posttrain")
+    ap.add_argument("--dry-run", action="store_true", help="check GGUF headers and layout without writing a pack")
+    ap.add_argument("--no-mtp", action="store_true", help="omit the GGUF's embedded drafter")
+    ap.add_argument("--mmproj", help="vision projector GGUF (prefer BF16; F16 is converted)")
     ap.add_argument("--audio", type=Path, metavar="DIR_OR_GGUF", help="include a native audio projector from patch_audio.py")
     ap.add_argument("--out", required=True, help="the .basalt file to write")
     ap.add_argument("--mtp-source", metavar="DIR", help="the drafter's BF16 tensors written by tools/convert/mtp_fetch.py fetch")
     ap.add_argument("--mtp-dense", metavar="FILE", help="a tuned (self-distilled) mtp/dense section to embed (needs --mtp-source)")
-    ap.add_argument("--draft-vocab", metavar="FILE", help="int32 token ids the draft head may propose (needs --mtp-source)")
+    ap.add_argument("--draft-vocab", metavar="FILE", help="int32 token ids the draft head may propose")
     ap.add_argument("--profile", metavar="FILE", help="an expert profile to store as it is (--expert-profile-save's file)")
     ap.add_argument("--profile-from", nargs="+", metavar="TRACE",
                     help="routing traces from `basalt generate --dump-routing`: the ranking is built from them")
@@ -619,6 +666,12 @@ def main():
     ap.add_argument("--workers", type=int, default=16, help="with --checkpoint: converter processes")
     ap.add_argument("--force", action="store_true", help="overwrite --out")
     a = ap.parse_args()
+    if (a.ple or a.no_mtp or a.dry_run) and (not a.gguf or a.checkpoint or a.requant_dense_q6k):
+        ap.error("--ple, --no-mtp and --dry-run are for --gguf conversion only")
+    if a.no_mtp and (a.mtp_source or a.sections_from or a.mtp_dense or a.draft_vocab):
+        ap.error("--no-mtp conflicts with explicit drafter inputs and --sections-from")
+    if a.mmproj and a.no_vision:
+        ap.error("give --mmproj or --no-vision, not both")
     prepare_audio(ap, a)
     if a.requant_dense_q6k:
         if a.sections_from or a.gguf or a.dense_q8_0:
@@ -639,8 +692,7 @@ def main():
         ap.error("--dense-q8-0 needs --checkpoint and --sections-from")
     if not a.gguf:
         ap.error("--gguf is required")
-    a.name = a.name or ("Qwen3.8-Flash-Next " + Path(a.gguf[0]).name.split("Next-")[-1].split("-0000")[0] if a.sections_from
-                        else "Qwen3.8-Flash-Next IQ3_XXS")
+    a.name = a.name or Path(a.gguf[0]).stem.split("-00001-of-")[0]
     if not a.no_vision and not a.mmproj and not a.sections_from:
         ap.error("--mmproj is required unless --no-vision")
     warn_unofficial()

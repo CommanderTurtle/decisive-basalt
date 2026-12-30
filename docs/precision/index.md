@@ -58,7 +58,12 @@ hyper-connection streams, 48 layers (36 GDN, 12 QSA), 512 experts, top-10, head_
 | MTP hc matrices | The same int8 copies | core/mtp/load.cpp:273-287 |
 | MTP draft length | The cumulative-acceptance threshold that ends a draft is the base value times a factor of 1.0 to 1.5, set once from the mean CPU-served expert bytes per expert slot of the pack's final tiers (1.0 at about 1.1 MB, 1.5 at 3.5 MB or more); it is a function of the pack and its placement, never of timing. Accepted tokens still come from verify alone, but the window width differs between packs and builds, and verify kernels are not batch-invariant across widths, so a changed width can change a token-for-token output wherever two candidates sit within rounding of each other | draft_cum.hpp; mtp.cpp; generate.cpp |
 
-The drafter only proposes tokens; verify decides every token, so the drafter's precision affects speed, not output.
+For [embedded GGUF drafts](../model-file.md#flash-next-split-gguf-with-embedded-mtp), the converter
+separates the embedding and hidden projections within each row. GGUF norms already include the
+checkpoint offset. It preserves native Q8_0 projection blocks and Q2_0 expert blocks and requantizes
+other draft formats to the layout above. The verifier decides which proposals to accept, so a
+different drafter can change acceptance rates and speed. For vision, F16 projector matrices are
+rounded to nearest-even BF16 once and F16 patch embeddings are widened to F32.
 
 ### Activations at each matmul
 

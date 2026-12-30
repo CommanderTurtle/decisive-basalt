@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -68,6 +69,9 @@ class TinyConversion(unittest.TestCase):
         self.hc8 = rng.bytes(123)
         (t / "hc8.bin").write_bytes(self.hc8)
         self.mmproj = rng.bytes(4321)
+        projector = patch("pack_vision.prepare_mmproj", side_effect=lambda path, _: path)
+        projector.start()
+        self.addCleanup(projector.stop)
         (t / "mmproj.gguf").write_bytes(self.mmproj)
         self.vision = None
         self._orig = (convert.load_vision_helper, convert.export_tokenizer)
@@ -338,7 +342,8 @@ class ConvertTest(TinyConversion):
     def test_help(self):
         r = subprocess.run([sys.executable, str(Path(convert.__file__)), "--help"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0)
-        for flag in ("--gguf", "--mtp-source", "--mtp-dense", "--mmproj", "--profile-from", "--profile ", "--hc8", "--draft-vocab"):
+        for flag in ("--gguf", "--mtp-source", "--mtp-dense", "--mmproj", "--profile-from", "--profile ", "--hc8",
+                     "--draft-vocab", "--dry-run", "--no-mtp", "--ple"):
             self.assertIn(flag, r.stdout)
 
     def test_checkpoint_path_takes_mtp_dense_only(self):
