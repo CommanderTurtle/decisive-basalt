@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from serve.engine import modelfile
+from serve.frontend import ChatTemplate
 from serve.server import engine_args, gpus_in_play
 from model_file import ModelFile, ModelWriter  # noqa: E402
 
@@ -83,6 +84,19 @@ class Derivation(Tmp):
                          ["--model", path, "--conversation-cache-disk-mib", "32768", "--conversation-cache-dir", conv])
         self.assertEqual(args("--conversation-cache-disk-mib", "5", "--conversation-cache-dir", "/x"),
                          ["--model", path, "--conversation-cache-disk-mib", "5", "--conversation-cache-dir", "/x"])
+
+    def test_packed_generation_block_preserves_assistant_history(self):
+        source = (b"{% for m in messages %}{% if m.role == 'assistant' %}"
+                  b"  {%- generation %}{{ loop.index }}:{{ m.content }}{% endgeneration -%}  "
+                  b"{% else %}{{ m.content }}|{% endif %}{% endfor %}"
+                  b"{% if add_generation_prompt %}>>{% endif %}")
+        with mock.patch.dict(TOKENIZER, {"chat_template.jinja": source}):
+            path = self.build()
+        tok = Path(modelfile.model_config(path, str(self.engine_bin))["tokenizer"])
+        template = ChatTemplate(tok / "chat_template.jinja")
+        messages = [{"role": "user", "content": "question"}, {"role": "assistant", "content": "answer"}]
+        self.assertEqual(template.render(messages), "question|2:answer>>")
+        self.assertEqual(template.render(messages, add_generation_prompt=False), "question|2:answer")
 
     def test_tokenizer_extracted_once_and_reused(self):
         path = self.build()
