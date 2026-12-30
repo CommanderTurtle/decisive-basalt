@@ -5,7 +5,7 @@ import json
 from dataclasses import replace
 
 from serve import audio_input
-from serve.decision import assets, spotlight
+from serve.decision import assets, speech, spotlight
 from serve.decision.transport import decode
 from serve.engine.errors import ClientGone, ServerPaused
 from serve.handler_chat import json_bytes
@@ -110,11 +110,15 @@ def upload_routes(router, shared):
                 self._take_turn(control=control)
                 return self.svc.jev
 
-            return self._json(200, spotlight.run(self.svc.jev, req, self._client_cancel(), take_turn))
+            return self._json(200, spotlight.run(self.svc.jev, req, self._client_cancel(), take_turn,
+                                                  check_audio=self._check_audio))
 
         def _decision(self, path, limit):
+            audio_assets = self.headers.get("X-Basalt-Audio-Assets", "").strip().lower() == "true"
             if path == "/v1/systemone" and assets.enabled(self.headers):
                 limit = assets.BODY_MAX
+            elif audio_assets and self._has_audio():
+                limit = audio_input.body_limit(self.headers)
             body = decode(self._body(limit), self.headers.get_all("Content-Encoding", []), min(limit, shared.max_payload))
             if path == "/v1/systemone":
                 req, files = assets.request(body, self.headers)
@@ -123,6 +127,8 @@ def upload_routes(router, shared):
             del body
             if not isinstance(req, dict):
                 raise ValueError("send a JSON object")
+            if audio_assets and not speech.has_audio(req):
+                raise ValueError("X-Basalt-Audio-Assets requires audio assets")
             requested = req.get("model")
             if path == "/v1/systemone" and requested == "jev-latest" and not router.multi:
                 requested = None
@@ -136,6 +142,7 @@ def upload_routes(router, shared):
                 return
             self._json(200, self.svc.jev.run(req, self._client_cancel(), path == "/v1/systemone",
                                             files=files, image_access=self._image_access(),
-                                            take_turn=lambda control: self._take_turn(control=control)))
+                                            take_turn=lambda control: self._take_turn(control=control),
+                                            check_audio=self._check_audio))
 
     return UploadRoutes

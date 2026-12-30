@@ -3,6 +3,8 @@
 Give the server an ordered list of items and a question phrased as the start of an answer.
 Read one score per item. Typical items are lines from a tool, paths in a repository, or
 blocks from earlier turns. Your client chooses the token budget and which items to keep.
+An audio-capable model also accepts a spoken intent or item. To search within a recording,
+[rank its timed segments](../audio.md#speech-assets-for-jev-and-spotlight) and keep their indices.
 
 [Quick start](#quick-start) · [OMP](#oh-my-pi) · [Request](#request) · [Probes](#probes)
 · [Response](#response) · [Examples](#examples) · [Readout](#readout)
