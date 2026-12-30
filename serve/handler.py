@@ -15,7 +15,7 @@ from serve.api import responses as responses_api
 from serve.api.responses import error_body as responses_error_body
 from serve import ROOT, audio_input
 from serve.api.anthropic import anthropic_collect, anthropic_events
-from serve.engine.errors import EngineDied, EngineError, EngineStarting, EngineStuck, GpuBusy, ModelBusy
+from serve.engine.errors import ClientGone, EngineDied, EngineError, EngineStarting, EngineStuck, GpuBusy, ModelBusy
 from serve.api.grammar import REQUEST_KEY as GRAMMAR_KEY
 from serve.api.logit_bias import REQUEST_KEY as BIAS_KEY, checked as checked_bias
 from serve.config import checked_sampling
@@ -378,13 +378,40 @@ def make_handler(svc: Service):
                     if audio is None:
                         return self._json(404, {"error": {"message": "audio input is disabled"}})
                     limit = audio_input.body_limit(self.headers)
-                    model, data, fmt = audio_input.upload(self._body(limit), self.headers)
+                    model, data, fmt, stream = audio_input.upload(self._body(limit), self.headers)
                     if model not in svc.served_names():
                         return self._unknown_model(path, model)
-                    text = audio.transcribe(data)
-                    if fmt == "json":
-                        return self._json(200, {"text": text})
-                    body = text.encode()
+                    cancel = threading.Event()
+                    self._watch_client(cancel)
+                    started = False
+
+                    def check():
+                        if cancel.is_set():
+                            raise ClientGone()
+
+                    def send(event):
+                        nonlocal started
+                        if not started:
+                            self._sse(cache="no-store")
+                            started = True
+                        self.wfile.write(b"data: " + json.dumps(event).encode() + b"\n\n")
+                        self.wfile.flush()
+
+                    try:
+                        result = audio_input.transcription(audio, data, check, verbose=fmt == "verbose_json",
+                                                           emit=send if stream else None)
+                    except ClientGone:
+                        return
+                    except audio_input.AudioError as e:
+                        if not started:
+                            raise
+                        self.wfile.write(b"event: error\n")
+                        return send({"type": "error", "error": {"message": str(e)}})
+                    if stream:
+                        return
+                    if fmt != "text":
+                        return self._json(200, result)
+                    body = result["text"].encode()
                     self.send_response(200)
                     self.send_header("Content-Type", "text/plain; charset=utf-8")
                     self.send_header("Cache-Control", "no-store")
@@ -611,10 +638,10 @@ def make_handler(svc: Service):
             lines, last = svc.logs.since(after or 0, limit)
             self._json(200, {"lines": lines, "last": last})
 
-        def _sse(self):
+        def _sse(self, *, cache="no-cache"):
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
-            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Cache-Control", cache)
             self.send_header("X-Accel-Buffering", "no")   # proxies pass each event at once
             self._cors()
             self.end_headers()

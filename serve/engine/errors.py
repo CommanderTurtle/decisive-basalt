@@ -38,3 +38,7 @@ class EngineStuck(RuntimeError):
 
 class GpuBusy(RuntimeError):
     """The model is unloaded and free VRAM is below min_free_vram_mib, so the engine is not started."""
+
+
+class ClientGone(Exception):
+    """The client disconnected before processing completed."""
