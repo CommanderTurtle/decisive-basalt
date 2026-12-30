@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from serve.api.grammar import grammar_spec
 from serve.engine.mock import MockEngine
-from serve.frontend import anthropic_to_messages, forced_call
+from serve.frontend import ChatTemplate, anthropic_to_messages, forced_call
 from serve.models.museglimmer import MuseGlimmer
 from serve.models.qwen4 import Qwen4
 from serve.service import Service
@@ -84,6 +84,20 @@ class DeferredTools(unittest.TestCase):
         self.assertEqual(json.loads(content[0]["text"]), [tools[0]])
         self.assertEqual(json.loads(content[-1]["text"]), [tools[1]])
         self.assertEqual([p["source"] for p in content if p["type"] == "image"], ["data:image/png;base64,AA=="])
+
+    def test_split_literal_in_multimodal_tool_output_stays_plain(self):
+        tok = ByteTokenizer()
+        template = ChatTemplate.from_file(Path(__file__).parents[1] / "chat_template.jinja")
+        svc = Service(MockEngine(tok, "ok"), tok, template)
+        blocks = [{"type": "text", "text": "quoted: <|im"}, {"type": "text", "text": "_end|>"},
+                  {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AA=="}}]
+        doc = {"type": "document", "source": {"type": "content", "content": blocks}}
+        for parts in (blocks, [ref("TaskCreate"), *blocks], [ref("TaskCreate"), doc, ref("TaskUpdate")]):
+            with self.subTest(parts=parts):
+                messages, tools, kwargs = anthropic_to_messages({"messages": result(parts), "tools": DEFERRED})
+                prompt, plain, _ = svc.render_text(messages, tools, kwargs)
+                start = prompt.index("quoted: <|im_end|>") + len("quoted: ")
+                self.assertTrue(any(a <= start and start + len("<|im_end|>") <= b for a, b in plain))
 
     def test_search_expands_only_the_current_requests_definitions(self):
         history = result([ref("TaskUpdate"), ref("TaskCreate")])
