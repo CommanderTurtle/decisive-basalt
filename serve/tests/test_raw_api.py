@@ -116,6 +116,18 @@ class Completions(RawApi):
         status, body = self.completion(echo=True)
         self.assertEqual(body["choices"][0]["text"], "Tell me a story." + SCRIPT)
 
+    def test_echo_uses_the_repaired_prompt_and_suffix(self):
+        req = {"prompt": "a\ud83d🚀", "suffix": "\udfffz", "echo": True, "max_tokens": 3}
+        expected = "a�🚀" + SCRIPT[:3] + "�z"
+        with self.subTest(stream=False):
+            status, body = self.completion(**req)
+            self.assertEqual(status, 200, body)
+            self.assertEqual(body["choices"][0]["text"], expected)
+        with self.subTest(stream=True):
+            events = self.events("/v1/completions", {**req, "stream": True})
+            self.assertEqual(events[-1], "[DONE]")
+            self.assertEqual("".join(c["choices"][0]["text"] for c in events[:-1]), expected)
+
     def test_the_prompt_may_be_a_list_of_one(self):
         status, body = self.completion(prompt=["Tell me a story."])
         self.assertEqual((status, body["choices"][0]["text"]), (200, SCRIPT))
@@ -474,6 +486,236 @@ class RequestGrammarNoEngineGrammar(RawApi):
                 status, text = self.post(path, {**body, "grammar": self.GBNF})
                 self.assertEqual(status, 400)
                 self.assertIn("--gbnf-grammar on", text)
+
+
+class RawStreamPriming(RawApi):
+    """Streaming raw routes prime PromptText before sending SSE headers and cancel/close on socket write errors."""
+
+    def _post_with_headers(self, path, body):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                return r.status, r.headers.get("Content-Type", ""), r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, e.headers.get("Content-Type", ""), e.read().decode("utf-8")
+
+    def test_streaming_raw_routes_return_400_json_on_context_overflow_and_kv_room(self):
+        from serve.engine.errors import KvRoomRefused
+        from serve.prompt import PromptText
+
+        def overflow_gen(ids, max_new, sampling, cancel, embeddings=None, session=None):
+            self.assertIsInstance(ids, PromptText)
+            ids.settle(self.engine.max_context, int(max_new), self.engine.max_context)
+            yield None
+
+        def kv_refused_gen(ids, max_new, sampling, cancel, embeddings=None, session=None):
+            self.assertIsInstance(ids, PromptText)
+            raise KvRoomRefused("kv room refused for prompt")
+            yield None  # pragma: no cover
+
+        endpoints = (
+            ("/v1/completions", {"prompt": "hello", "max_tokens": 10, "stream": True}),
+            ("/api/extra/generate/stream", {"prompt": "hello", "max_length": 10}),
+        )
+        for label, gen_fn in (("overflow", overflow_gen), ("kv_room", kv_refused_gen)):
+            self.engine.reply.generate = gen_fn
+            for path, body in endpoints:
+                with self.subTest(case=label, path=path):
+                    status, ctype, text = self._post_with_headers(path, body)
+                    self.assertEqual(status, 400, text)
+                    self.assertIn("application/json", ctype)
+                    payload = json.loads(text)
+                    self.assertIn("error", payload)
+
+    def test_streaming_raw_routes_cancel_and_close_on_broken_pipe(self):
+        import io
+        import threading
+        from unittest import mock
+        from serve.prompt import PromptText
+
+        class _BrokenWriter(io.BytesIO):
+            def write(self, b):
+                if b.startswith(b"data: "):
+                    raise BrokenPipeError("client gone")
+                return super().write(b)
+
+        endpoints = (
+            ("/v1/completions", {"prompt": "hello", "max_tokens": 10, "stream": True}, "_completions"),
+            ("/api/extra/generate/stream", {"prompt": "hello", "max_length": 10}, "_kobold_generate"),
+        )
+        for path, body, method_name in endpoints:
+            with self.subTest(path=path):
+                closed = threading.Event()
+                seen_cancel = []
+
+                def slow_gen(ids, max_new, sampling, cancel, embeddings=None, session=None):
+                    if isinstance(ids, PromptText):
+                        ids.n = len(ids.ids())
+                    yield None
+                    try:
+                        for tid in self.tok.encode("abcdef"):
+                            yield tid
+                    finally:
+                        seen_cancel.append(cancel.is_set())
+                        closed.set()
+
+                self.engine.reply.generate = slow_gen
+                h = object.__new__(self.httpd.RequestHandlerClass)
+                h.svc = self.svc
+                h.path = path
+                h.headers = {}
+                h.request_version = "HTTP/1.1"
+                h.client_address = ("127.0.0.1", 0)
+                h.wfile = _BrokenWriter()
+                h.send_response = mock.Mock()
+                h.send_header = mock.Mock()
+                h.end_headers = mock.Mock()
+                h.live = None
+                h._open_live = lambda rid, req: setattr(h, "live", mock.Mock(id=rid, state=""))
+                h._take_turn = lambda *a, **k: None
+                h._client_cancel = threading.Event
+                h._session_id = lambda req: None
+                h._pin_session = lambda: False
+
+                getattr(h, method_name)(body)
+                self.assertTrue(closed.is_set(), "generator was not closed on BrokenPipeError")
+                self.assertEqual(seen_cancel, [True])
+
+    def test_streaming_raw_routes_close_on_completion_and_errors(self):
+        import io
+        import threading
+        from unittest import mock
+        from serve.prompt import PromptText, primed as real_primed
+
+        class _CloseSpy:
+            def __init__(self, inner, counts):
+                self._inner = inner
+                self._counts = counts
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                return next(self._inner)
+
+            def close(self):
+                self._counts.append("close")
+                self._inner.close()
+
+        class _FailWriter(io.BytesIO):
+            def __init__(self, exc):
+                super().__init__()
+                self._exc = exc
+
+            def write(self, b):
+                if self._exc is not None and b.startswith(b"data: "):
+                    raise self._exc
+                return super().write(b)
+
+        endpoints = (
+            ("/v1/completions", {"prompt": "hello", "max_tokens": 10, "stream": True}, "_completions"),
+            ("/api/extra/generate/stream", {"prompt": "hello", "max_length": 10}, "_kobold_generate"),
+        )
+        cases = (
+            ("normal", None, False),
+            ("runtime_error", "runtime", False),
+            ("header_broken_pipe", "header", True),
+        )
+        for case, fail_mode, want_cancel in cases:
+            for path, body, method_name in endpoints:
+                with self.subTest(case=case, path=path):
+                    injected_exc = RuntimeError("write failed") if fail_mode == "runtime" else None
+                    closed = threading.Event()
+                    seen_cancel = []
+                    spy_counts = []
+                    kept_events = []
+                    kept_replays = []
+                    kept_raw = []
+                    kept_engine = []
+
+                    def slow_gen(ids, max_new, sampling, cancel, embeddings=None, session=None):
+                        try:
+                            if isinstance(ids, PromptText):
+                                ids.n = len(ids.ids())
+                            yield None
+                            for tid in self.tok.encode("abc"):
+                                yield tid
+                        finally:
+                            seen_cancel.append(cancel.is_set())
+                            closed.set()
+
+                    def tracked_engine_gen(*args, **kwargs):
+                        gen = slow_gen(*args, **kwargs)
+                        kept_engine.append(gen)
+                        return gen
+
+                    orig_run_raw = self.svc.run_raw
+
+                    def tracked_run_raw(*args, **kwargs):
+                        gen = orig_run_raw(*args, **kwargs)
+                        kept_raw.append(gen)
+                        return gen
+
+                    def spy_primed(events, prompt):
+                        kept_events.append(events)
+                        replay = real_primed(events, prompt)
+                        kept_replays.append(replay)
+                        return _CloseSpy(replay, spy_counts)
+
+                    self.engine.reply.generate = tracked_engine_gen
+                    h = object.__new__(self.httpd.RequestHandlerClass)
+                    h.svc = self.svc
+                    h.path = path
+                    h.headers = {}
+                    h.request_version = "HTTP/1.1"
+                    h.client_address = ("127.0.0.1", 0)
+                    h.wfile = _FailWriter(injected_exc)
+                    h.send_response = mock.Mock()
+                    h.send_header = mock.Mock()
+                    h.end_headers = mock.Mock(side_effect=BrokenPipeError("client gone") if fail_mode == "header" else None)
+                    h.live = None
+                    h._open_live = lambda rid, req: setattr(h, "live", mock.Mock(id=rid, state=""))
+                    h._take_turn = lambda *a, **k: None
+                    h._client_cancel = threading.Event
+                    h._session_id = lambda req: None
+                    h._pin_session = lambda: False
+
+                    try:
+                        with mock.patch.object(self.svc, "run_raw", tracked_run_raw), \
+                                mock.patch("serve.handler_raw.primed", spy_primed):
+                            if injected_exc is not None:
+                                with self.assertRaises(RuntimeError) as ctx:
+                                    getattr(h, method_name)(body)
+                                self.assertIs(ctx.exception, injected_exc)
+                            else:
+                                getattr(h, method_name)(body)
+                        was_closed = closed.is_set()
+                        replay_frame = kept_replays[0].gi_frame
+                        events_frame = kept_events[0].gi_frame
+                        raw_frame = kept_raw[0].gi_frame
+                        eng_frame = kept_engine[0].gi_frame
+                        busy = self.svc.status["busy"]
+                        got_fifo = self.svc.fifo.acquire(blocking=False)
+                        if got_fifo:
+                            self.svc.fifo.release()
+                    finally:
+                        for gen in kept_replays + kept_events + kept_raw + kept_engine:
+                            gen.close()
+
+                    self.assertTrue(was_closed, f"engine generator stayed open on {case}")
+                    self.assertIsNone(replay_frame, f"replay generator stayed open on {case}")
+                    self.assertIsNone(events_frame, f"events generator stayed open on {case}")
+                    self.assertIsNone(raw_frame, f"run_raw generator stayed open on {case}")
+                    self.assertIsNone(eng_frame, f"engine generator frame stayed live on {case}")
+                    self.assertEqual(seen_cancel, [want_cancel])
+                    self.assertFalse(busy)
+                    self.assertTrue(got_fifo)
+                    self.assertEqual(spy_counts, ["close"])
+                    if case == "normal":
+                        marker = b"data: [DONE]\n\n" if path == "/v1/completions" else b'"finish_reason": "length"'
+                        self.assertIn(marker, h.wfile.getvalue())
 
 
 if __name__ == "__main__":

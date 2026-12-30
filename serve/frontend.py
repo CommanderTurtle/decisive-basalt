@@ -12,6 +12,7 @@ import json
 import re
 import threading
 from collections import OrderedDict
+from itertools import groupby
 from pathlib import Path
 
 import jinja2
@@ -24,8 +25,8 @@ from serve.output_parser import CodeTracker, JsonPrefix, OutputParser, ends_in_a
 from serve.tool_calls import (CALL_END, CALL_START, FUNC_END, FUNC_START, PARAM_END, PARAM_START,  # noqa: F401
                               THINK_END, THINK_QUOTE_WINDOW, Event, ToolCall, _APOSTROPHE, _DQUOTE, _QUOTE_OPENERS,
                               _QUOTED_OPEN, _closes_again, _decode_param, _deref, _full_close_end, _hold_prefixes,
-                              _is_string_choice_union, _param_end_info, _string_object_union, _tail, _text_kinds, _tool_properties,
-                              _union_variants, call_end, forced_call, hold_back, param_end, parse_tool_call,
+                              _is_string_choice_union, _param_end_info, _starts_json_object, _string_object_union, _tail, _text_kinds,
+                              _tool_properties, _union_variants, call_end, forced_call, hold_back, param_end, parse_tool_call,
                               tool_choice_of)
 
 
@@ -109,12 +110,14 @@ def _text_of(content) -> str:
 
 IMAGE_PARTS = ("image_url", "input_image", "image")
 VIDEO_PARTS = ("video_url", "input_video", "video")
-VIDEO_OPTIONS = ("fps", "max_frames")         # a video part's own sampling, as vLLM takes them
+VIDEO_SAMPLING = ("fps", "max_frames")
+VIDEO_OPTIONS = (*VIDEO_SAMPLING, "timestamp_offset")
 
 # client spellings of a thinking level -> minimal, low, medium, high, max or none; a dialect says what its template takes
 # for each (minimal is thinking off for a template with no such level: Service.thinking_kwargs)
 EFFORT = {"none": None, "off": None, "minimal": "minimal", "disabled": None, "false": None, "no_think": None,
-          "low": "low", "medium": "medium", "high": "high", "xhigh": "max", "max": "max", "maximum": "max"}
+          "low": "low", "medium": "medium", "high": "high", "xhigh": "max", "max": "max", "maximum": "max",
+          "extreme": "max"}
 EFFORT_TIERS = ("max", "xhigh", "high", "medium", "low", "minimal")   # the tiers a client names, highest first
 
 
@@ -209,7 +212,7 @@ def _video_source(part: dict) -> str:
 
 
 def _video_item(part: dict) -> dict:
-    """The template's video item: its source and the sampling the part asks for (on the part or in video_url)."""
+    """The template's video item: its source, sampling and time offset (on the part or in the URL object)."""
     item = {"type": "video", "source": _video_source(part)}
     holders = [part] + [part[k] for k in ("video_url", "input_video") if isinstance(part.get(k), dict)]
     for key in VIDEO_OPTIONS:
@@ -243,7 +246,10 @@ def _parts_of(content):
             text = part.get("text")
             if text is not None and not isinstance(text, str):
                 raise ValueError("content text must be a string")
-            items.append({"type": "text", "text": text or ""})
+            if items and items[-1]["type"] == "text":
+                items[-1]["text"] += text or ""
+            else:
+                items.append({"type": "text", "text": text or ""})
     return items
 
 
@@ -652,7 +658,7 @@ def _tool_list(value, wrapper: str | None) -> list[dict]:
         if isinstance(schema, dict) and schema.get("properties") is not None and not isinstance(schema["properties"], dict):
             raise ValueError(f'tools[{i}] ({fn["name"]}): "{key}.properties" must be an object, '
                              f'not {type(schema["properties"]).__name__}')
-    return stable_tool_order(tools, lambda t: (t.get(wrapper, t) if wrapper and t.get("type") == wrapper else t)["name"])
+    return tools
 
 
 def _order_chat_tool_results(messages: list[dict]) -> None:
@@ -706,10 +712,12 @@ def openai_to_messages(req: dict, late_system: bool = False) -> tuple[list[dict]
         out = {"role": role, "content": _parts_of(m.get("content"))}
         if role == "tool":
             out["_call_id"] = m.get("tool_call_id")
-        rc = m.get("reasoning_content")
+        # an earlier turn's thinking: clients and gateways send it under either name
+        name = "reasoning" if m.get("reasoning_content") is None else "reasoning_content"
+        rc = m.get(name)
         if rc is not None:
             if not isinstance(rc, str):
-                raise ValueError("reasoning_content must be a string")
+                raise ValueError(f"{name} must be a string")
             if rc:
                 out["reasoning_content"] = rc
         if m.get("tool_calls"):
@@ -732,8 +740,13 @@ def openai_to_messages(req: dict, late_system: bool = False) -> tuple[list[dict]
             out["tool_calls"] = calls
         messages.append(out)
     _order_chat_tool_results(messages)
-    tools = [t.get("function", t) if t.get("type") == "function" else t
-             for t in _tool_list(req.get("tools"), "function")] or None
+    functions = []
+    for t in _tool_list(req.get("tools"), "function"):
+        fn = t.get("function", t) if t.get("type") == "function" else t
+        if fn is not t and t.get("strict") is True and "strict" not in fn:
+            fn = {**fn, "strict": True}
+        functions.append(fn)
+    tools = stable_tool_order(functions, lambda t: t["name"]) or None
     # Thinking, strongest first: off from any field (enable_thinking false, an effort of none, reasoning_budget 0,
     # a "reasoning": {"enabled": false}), then chat_template_kwargs.reasoning_effort, "reasoning_effort" or
     # Responses-style "reasoning": {"effort": ...}, and last the level a reasoning_budget implies
@@ -760,6 +773,10 @@ def openai_to_messages(req: dict, late_system: bool = False) -> tuple[list[dict]
     if kwargs.get("enable_thinking") is False:
         kwargs = {"enable_thinking": False}
     kwargs.update(preserve_kwargs(template_kw.get("preserve_reasoning")))
+    if "terse" in template_kw:                       # Qwen4: the Sharp terse block (opt-in)
+        if not isinstance(template_kw["terse"], bool):
+            raise ValueError(f"chat_template_kwargs.terse: expected true or false, not {template_kw['terse']!r}")
+        kwargs["terse"] = template_kw["terse"]
     return place_late_system(messages, late_system), tools, kwargs
 
 
@@ -790,10 +807,62 @@ def pin_billing_stamp(system: str) -> str:
     return "".join(s)
 
 
+MAX_TOOL_REFERENCE_BYTES = 64 << 20   # all definitions expanded from tool references in one request
+
+
+class ToolsWithDeferred(list):
+    """The grammar and reply parser take every tool. Only the eager ones go in the template's tool list."""
+
+    def __init__(self, eager, deferred):
+        super().__init__(eager)
+        self.extend(deferred)
+        self.eager = eager or None
+        self._by_name = {t["name"]: t for t in deferred}
+        self._remaining = MAX_TOOL_REFERENCE_BYTES
+
+    def result(self, content):
+        """Replace adjacent tool references with the definitions the search found, in result order."""
+        if isinstance(content, dict):
+            content = [content]
+        if not isinstance(content, list):
+            return _parts_of(content)
+        out = []
+        for refs, group in groupby(content, lambda p: isinstance(p, dict) and p.get("type") == "tool_reference"):
+            if not refs:
+                out.extend(group)
+                continue
+            found = []
+            for part in group:
+                name = part.get("tool_name")
+                if not isinstance(name, str) or name not in self._by_name:
+                    continue
+                # A short request can name the same large schema many times. Bound it before joining the result.
+                text = json.dumps(self._by_name[name], ensure_ascii=False)
+                self._remaining -= len(text.encode("utf-8")) + 2   # brackets or separator
+                if self._remaining < 0:
+                    raise ValueError("tool_reference blocks expand to too much text")
+                found.append(text)
+            if found:
+                out.append({"type": "text", "text": "[" + ", ".join(found) + "]"})
+        return _parts_of(out)
+
+
 def anthropic_to_messages(req: dict, think_unasked: bool = True,
                           late_system: bool = False) -> tuple[list[dict], list[dict] | None, dict]:
     """Anthropic Messages -> (template messages, tools, kwargs). `think_unasked`: a request that asks nothing about
     thinking gets the template default; False renders it without thinking. `late_system`: as in openai_to_messages."""
+    eager, deferred = [], []
+    for t in _tool_list(req.get("tools"), None):
+        target = deferred if t.get("defer_loading") is True else eager
+        tool = {"name": t["name"], "description": t.get("description") or "",
+                "parameters": t.get("input_schema") or {}}
+        if t.get("strict") is True:
+            tool["strict"] = True
+        target.append(tool)
+    # A search can add many tools at once. Only the names in the prompt prefix decide its stable order.
+    eager = stable_tool_order(eager, lambda t: t["name"])
+    tools = ToolsWithDeferred(eager, deferred) if deferred else eager or None
+    tool_result = tools.result if deferred else _parts_of
     messages = []
     system = req.get("system")
     if system:
@@ -829,8 +898,20 @@ def anthropic_to_messages(req: dict, think_unasked: bool = True,
                 calls.append({"function": {"name": block.get("name"), "arguments": block.get("input") or {}},
                               "_call_id": block.get("id")})
             elif kind == "tool_result":
-                messages.append({"role": "tool", "content": _parts_of(block.get("content")),
-                                 "_call_id": block.get("tool_use_id")})
+                failed = block.get("is_error", False)
+                if not isinstance(failed, bool):
+                    raise ValueError("tool_result is_error must be a boolean")
+                result = tool_result(block.get("content"))
+                if failed:
+                    # The templates see the result content, not the Messages API flag.
+                    marker = "[tool error]\n" if result else "[tool error]"
+                    if isinstance(result, list):
+                        result.insert(0, {"type": "text", "text": marker})
+                    elif isinstance(result, TextParts):
+                        result = TextParts([marker, *result.parts])
+                    else:
+                        result = marker + result
+                messages.append({"role": "tool", "content": result, "_call_id": block.get("tool_use_id")})
         if parts or calls or reasoning:
             out = {"role": role, "content": _parts_of(parts)}
             if reasoning:
@@ -838,8 +919,6 @@ def anthropic_to_messages(req: dict, think_unasked: bool = True,
             if calls:
                 out["tool_calls"] = [_checked_tool_call(c, "tool_use block") for c in calls]
             messages.append(out)
-    tools = [{"name": t["name"], "description": t.get("description") or "", "parameters": t.get("input_schema") or {}}
-             for t in _tool_list(req.get("tools"), None)] or None
     kwargs = {}
     # "thinking": {"type": "disabled" | "enabled", "budget_tokens"} and "output_config": {"effort"}
     thinking = req.get("thinking")

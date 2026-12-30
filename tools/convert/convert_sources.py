@@ -4,7 +4,6 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
-import os
 import re
 import struct
 import sys
@@ -75,6 +74,10 @@ def from_checkpoint(a) -> None:
     q6k = not a.dense_q8_0
     try:
         ck = C.Checkpoint(a.checkpoint)
+        if a.no_checkpoint_mtp:
+            # The dense int8 copy also picks up draft projections directly from the checkpoint.
+            ck.t = {n: t for n, t in ck.t.items() if not n.startswith("mtp.")}
+            ck.order = [n for n in ck.order if n in ck.t]
         is_dense = ck.text.get("model_type") in Q4.DENSE_TYPES      # the dense architecture: a gated MLP, no routed experts
         if is_dense and base is not None:
             die("a dense qwen4 checkpoint takes no BASE: it has no drafter or vision sections to copy")
@@ -127,8 +130,10 @@ def from_checkpoint(a) -> None:
     draft_vocab = qwen4_draft_vocab(len(kv["tokenizer.ggml.tokens"])) if ck_mtp is not None else None
     if vision:
         import checkpoint_qwen35 as Q35
-        if not (ck.dir / "preprocessor_config.json").is_file():
-            die(f"{ck.dir} has a vision tower and no preprocessor_config.json (its image mean and std); --no-vision leaves the tower out")
+        try:
+            Q35.image_processor(ck)
+        except S.ConvertError as e:
+            die(f"{e}; --no-vision leaves the tower out")
     partial, w = S.stage_pack(out)
     job = Job(w)
     ok = False
@@ -283,6 +288,9 @@ def from_checkpoint(a) -> None:
                     "path": src.name, "size": src.stat().st_size,
                     "fingerprint_sha256_first_last_64mib_and_size": fingerprint(src),
                     "copied": [n for n in base.names() if n.startswith(("mtp/", "vision/"))]}}
+            copied_audio = job.audio(a, base)
+            if base is not None:
+                meta["checkpoint"]["sections_from"]["copied"].extend(copied_audio)
             job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
         ok = True
@@ -360,7 +368,6 @@ def from_exl3(a) -> None:
     import checkpoint as C
     import exl3_checkpoint as E
     out, src = Path(a.out), Path(a.sections_from)
-    partial = Path(str(out) + ".partial")
     if out.exists() and not a.force:
         die(f"{out} exists (use --force to overwrite)")
     if src is not None and not src.is_file():
@@ -411,16 +418,15 @@ def from_exl3(a) -> None:
     ngram = None
     if (ck.dir / E.NGRAM_FILE).is_file() and not a.ngram_from_base:
         try:
-            ngram = E.NgramTable(ck.dir / E.NGRAM_FILE, kv, int(base_tensors[E.NGRAM_NAME]["shape"][1]))
+            shape = base_tensors[E.NGRAM_NAME]["shape"]
+            ngram = E.NgramTable(ck.dir / E.NGRAM_FILE, kv, int(shape[1]), int(shape[0]))
         except S.ConvertError as e:
             die(str(e))
     print(E.ngram_source(ngram, ck.dir, src.name, base_tensors[E.NGRAM_NAME]["type"], a.ngram_from_base), flush=True)
     mtp_lost = mtp_lost_matrices(base, base_meta)
     if mtp_lost:
         print(mtp_lost_note(src.name), flush=True)
-    if partial.exists():
-        partial.unlink()
-    w = ModelWriter(str(partial))
+    partial, w = S.stage_pack(out)
     job = Job(w)
     replaced = ("experts", "experts.layout", "meta", "dense", "dense.index", "gguf", "hc8") + EXL3_DROPPED_SECTIONS
     if mtp_lost:
@@ -514,7 +520,7 @@ def from_exl3(a) -> None:
             except OSError:
                 pass
             partial.unlink(missing_ok=True)
-    os.replace(partial, out)
+    S.publish_pack(partial, out, a.force)
     print(f"done: {len(job.rows)} sections, {out.stat().st_size / (1 << 30):.3f} GiB, {time.time() - job.t0:.1f} s -> {out}")
 
 

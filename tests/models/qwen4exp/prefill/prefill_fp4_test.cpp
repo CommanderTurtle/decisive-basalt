@@ -21,6 +21,7 @@
 #include "basalt/prefill/moe_mmq.hpp"
 
 #include "basalt/ggml/ggml.h"
+#include "basalt/kernels/bf16_bits.hpp"
 
 #include <cuda_runtime.h>
 
@@ -106,7 +107,7 @@ float f16(float v) { return ggml_fp16_to_fp32(ggml_fp32_to_fp16(v)); }
 
 // the FP4 activation rounding (quantize_kernel in moe_fp4_quant.cuh): token scale g = amax / (6 * 448), per 16 values a UE4M3
 // scale of block amax / (6 g), codes rounded to nearest even on x / (scale * g)
-float e4m3_round(float v) {
+[[maybe_unused]] float e4m3_round(float v) {
     static const std::array<float, 127> tab = [] {
         std::array<float, 127> t{};
         for (int c = 0; c < 127; ++c) {
@@ -126,7 +127,7 @@ float e4m3_round(float v) {
     const float a = tab[(size_t) lo], b = tab[(size_t) (lo + 1)], mid = 0.5f * (a + b);
     return v < mid ? a : v > mid ? b : (lo & 1 ? b : a);
 }
-float e2m1_round(float v) {
+[[maybe_unused]] float e2m1_round(float v) {
     static const float val[8] = {0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f};
     const float a = std::fabs(v);
     int c = 7;
@@ -137,6 +138,18 @@ float e2m1_round(float v) {
     return v < 0 ? -val[c] : val[c];
 }
 void a4_round(const float* x, float* y, int n) {
+#if BASALT_CUDA_CC < 100
+    // no FP4 tensor cores: the product reads activations and weights as int8, a row with the scale max / 127
+    float amax = 0.0f;
+    for (int i = 0; i < n; ++i) amax = std::max(amax, std::fabs(x[i]));
+    const float sc = amax * (1.0f / 127.0f);
+    // as the kernel: a tiny row is scaled up by 2^64 first, so 127 / amax stays finite
+    const float up = amax < 1e-36f ? 1.8446744073709552e19f : 1.0f, inv = sc > 0.0f ? 127.0f / (amax * up) : 0.0f;
+    for (int i = 0; i < n; ++i) {
+        const float q = std::nearbyint((x[i] * up) * inv);
+        y[i] = std::isfinite(q) && sc > 0.0f ? std::max(-127.0f, std::min(127.0f, q)) * sc : 0.0f;
+    }
+#else
     float amax = 0.0f;
     for (int i = 0; i < n; ++i) amax = std::max(amax, std::fabs(x[i]));
     const float g = amax * (1.0f / (6.0f * 448.0f)), inv_g = amax > 0.0f ? 1.0f / g : 0.0f;
@@ -147,6 +160,25 @@ void a4_round(const float* x, float* y, int n) {
         const float inv = sd > 0.0f ? 1.0f / (sd * g) : 0.0f;
         for (int j = 0; j < 16; ++j) y[b + j] = e2m1_round(x[b + j] * inv) * sd * g;
     }
+#endif
+}
+
+// The weights of one NVFP4 row (`w`, decoded) as the FP4 path reads them: below sm_100 int8 with the row's scale,
+// rounded as the converter does it (code * (block scale * 127 / max), so a tie can fall either way).
+void a4_weights(const uint8_t* blob, float* w, int n) {
+#if BASALT_CUDA_CC < 100
+    float amax = 0.0f;
+    for (int i = 0; i < n; ++i) amax = std::max(amax, std::fabs(w[i]));
+    const float sc = amax * (1.0f / 127.0f), inv = sc > 0.0f ? 127.0f / amax : 0.0f;
+    for (int i = 0; i < n; ++i) {
+        const unsigned b = blob[(i / 64) * 36 + (i % 64) / 16], e = (b >> 3) & 15u, m = b & 7u;   // UE4M3
+        const float bs = e == 0 ? std::ldexp((float) m, -9) : std::ldexp((float) (8 + m), (int) e - 10);
+        const float q = bs > 0.0f ? std::nearbyint((w[i] / bs) * (bs * inv)) : 0.0f;
+        w[i] = std::max(-127.0f, std::min(127.0f, q)) * sc;
+    }
+#else
+    (void) blob, (void) w, (void) n;
+#endif
 }
 
 struct Err {
@@ -292,7 +324,7 @@ struct F4 {
           a4h(fp4::a4_bytes(rows, FF, GROUP)), gsh(fp4::scale_count(rows, GROUP) * 4), toh((GROUP + 1) * 4) {}
 };
 void run_fp4(F4& f, Bufs& b, const Layer& L, const float* x_dev, const int32_t* src_dev,
-             const std::vector<const uint8_t*>& blob, cudaStream_t s) {
+             const std::vector<const uint8_t*>& blob, cudaStream_t s, [[maybe_unused]] bool group_h = true) {
     const int64_t rows = (int64_t) L.T * K;
     const size_t n = L.order.size();
     ck(cudaMemcpyAsync(b.bounds.p, L.bh.data(), L.bh.size() * 4, cudaMemcpyHostToDevice, s), "bounds");
@@ -314,9 +346,26 @@ void run_fp4(F4& f, Bufs& b, const Layer& L, const float* x_dev, const int32_t* 
         fp4::run(gu, s);
         fp4::gather_tails(gu, TAIL_OFF, b.scales(), s);
         mmq::swiglu(b.gu.as<float>() + r0 * 1280, b.h.as<float>() + r0 * FF, nr, FF, false, s, b.scales(), rel, ngx);
+        const float* h_in = b.h.as<float>() + r0 * FF;
+#if BASALT_CUDA_CC < 100   // the group path holds H in FP16 before it rounds it to int8 (a timed run leaves it out)
+        std::vector<float> hh(group_h ? (size_t) nr * FF : 0);
+        if (group_h) {
+            ck(cudaStreamSynchronize(s), "sync swiglu");
+            ck(cudaMemcpy(hh.data(), h_in, hh.size() * 4, cudaMemcpyDefault), "h down");
+        }
+        for (float& v : hh) v = f16(v);
+        std::unique_ptr<Dev> h16;
+        if (group_h) {
+            h16 = std::make_unique<Dev>(hh.size() * 4);
+            ck(cudaMemcpyAsync(h16->p, hh.data(), hh.size() * 4, cudaMemcpyHostToDevice, s), "h up");   // in order with the quantize
+            h_in = h16->as<float>();
+        }
+#endif
         fp4::plan(rel, ngx, f.toh.as<int32_t>(), s);
-        fp4::quantize(b.h.as<float>() + r0 * FF, nullptr, rel, f.toh.as<int32_t>(), ngx, f.a4h.p, f.gsh.as<float>(), FF, FF,
-                      nr, s);
+        fp4::quantize(h_in, nullptr, rel, f.toh.as<int32_t>(), ngx, f.a4h.p, f.gsh.as<float>(), FF, FF, nr, s);
+#if BASALT_CUDA_CC < 100
+        if (group_h) ck(cudaStreamSynchronize(s), "h rows");   // h16 outlives the quantize
+#endif
         fp4::Product dn = gu;
         dn.w_off = DOWN_OFF; dn.w_rows = N; dn.w_cols = FF; dn.a4 = f.a4h.p; dn.gs = f.gsh.as<float>(); dn.bounds = rel;
         dn.tile_off = f.toh.as<int32_t>(); dn.dst = b.dm.as<float>() + r0 * N; dn.ld_dst = N;
@@ -329,7 +378,7 @@ void run_fp4(F4& f, Bufs& b, const Layer& L, const float* x_dev, const int32_t* 
 bool token_planes_match(const F4& f, const Layer& L, const float* x_dev, const int32_t* src_dev, cudaStream_t s) {
     const int64_t rows = (int64_t) L.T * K;
     const size_t n = L.order.size();
-    constexpr int NKT = N / 128, ST = 4608;
+    [[maybe_unused]] constexpr int NKT = N / 128, ST = 4608;
     Dev a4t(fp4::token_bytes(L.T, N)), gst((size_t) L.T * 4), bounds((n + 1) * 4);
     ck(cudaMemcpyAsync(bounds.p, L.bh.data(), (n + 1) * 4, cudaMemcpyHostToDevice, s), "bounds");
     fp4::plan(bounds.as<int32_t>(), (int) n, f.tox.as<int32_t>(), s);
@@ -345,8 +394,15 @@ bool token_planes_match(const F4& f, const Layer& L, const float* x_dev, const i
     ck(cudaMemcpy(gs.data(), f.gsx.p, gs.size() * 4, cudaMemcpyDeviceToHost), "d");
     ck(cudaMemcpy(gt.data(), gst.p, gt.size() * 4, cudaMemcpyDeviceToHost), "d");
     ck(cudaMemcpy(tox.data(), f.tox.p, tox.size() * 4, cudaMemcpyDeviceToHost), "d");
-    const uint8_t* scales = tok.data() + (size_t) L.T * (N / 2);
     int64_t bad = 0;
+#if BASALT_CUDA_CC < 100   // both are plain int8 rows with a scale a row
+    for (size_t p = 0; p < (size_t) rows; ++p) {
+        const size_t t = (size_t) L.src[p];
+        bad += std::memcmp(&gs[p], &gt[t], 4) != 0;
+        bad += std::memcmp(tiles.data() + p * N, tok.data() + t * N, (size_t) N) != 0;
+    }
+#else
+    const uint8_t* scales = tok.data() + (size_t) L.T * (N / 2);
     for (size_t j = 0; j < n; ++j)
         for (int32_t r = L.bh[j]; r < L.bh[j + 1]; ++r) {
             const int64_t pos = (int64_t) tox[j] * 64 + (r - L.bh[j]), tile = pos / 64;
@@ -361,6 +417,7 @@ bool token_planes_match(const F4& f, const Layer& L, const float* x_dev, const i
                 bad += std::memcmp(tp + 4096 + rr * 8, scales + (size_t) t * (N / 16) + kt * 8, 8) != 0;
             }
         }
+#endif
     std::printf("  token planes == the tiles' codes, scales and token scales (bitwise, %lld rows): %s\n", (long long) rows,
                 bad == 0 ? "yes" : "NO");
     return bad == 0;
@@ -520,6 +577,7 @@ bool edge_activations(const std::vector<std::vector<uint8_t>>& host, const std::
     std::vector<float> w((size_t) 2 * FF * N);
     const auto* tr = ggml_get_type_traits(GGML_TYPE_NVFP4);
     for (int r = 0; r < 2 * FF; ++r) tr->to_float(host[0].data() + (size_t) r * GU_ROW, w.data() + (size_t) r * N, N);
+    for (int r = 0; r < 2 * FF; ++r) a4_weights(host[0].data() + (size_t) r * GU_ROW, w.data() + (size_t) r * N, N);
     bool ok = true;
     std::vector<float> x4(N);
     for (int t = 0; t < R; ++t) {
@@ -655,6 +713,44 @@ int parity(cudaStream_t s) {
     std::printf("  fused SwiGLU H == plain gate/up product + mmq::swiglu (bitwise, %lld x %d): %s\n", (long long) rows, FF,
                 fused_same ? "yes" : "NO");
 
+    // The flat batch stores SwiGLU in BF16 before it re-quantizes the hidden rows.
+    // Compare every hidden element with the grouped result rounded at that boundary.
+    // Insert an empty expert between the two hot experts without changing the reference rows.
+    constexpr int batch_n = E + 1;
+    static_assert(batch_n <= fp4::kMaxBatch);
+    std::array<int32_t, batch_n + 1> bounds{};
+    bounds[1] = L.off[1];
+    std::copy(L.off.begin() + 1, L.off.end(), bounds.begin() + 2);
+    Dev bx(fp4::token_bytes(T, N)), gx(T * 4), bh((size_t) rows * FF * 2);
+    Dev ah(fp4::a4_bytes(rows, FF, batch_n)), gh(fp4::scale_count(rows, batch_n) * 4), bd((size_t) rows * N * 4);
+    Dev off((batch_n + 1) * 4), tile((batch_n + 1) * 4), block((batch_n + 1) * 4);
+    ck(cudaMemcpy(off.p, bounds.data(), off.bytes, cudaMemcpyHostToDevice), "batch bounds");
+    fp4::Batch batch{};
+    batch.n_embd = N; batch.ff = FF; batch.n = batch_n;
+    batch.blob[0] = blob[0];
+    for (int i = 1; i < batch_n; ++i) batch.blob[i] = blob[(size_t) i - 1];
+    batch.bounds = off.as<int32_t>(); batch.ids = src_dev.as<int32_t>();
+    batch.tile_off = tile.as<int32_t>(); batch.blk_off = block.as<int32_t>();
+    batch.tokens = T; batch.total_rows = rows; batch.down_off = DOWN_OFF; batch.tail_off = TAIL_OFF;
+    batch.a4x = bx.p; batch.gsx = gx.as<float>(); batch.h_bf16 = bh.as<uint16_t>();
+    batch.a4h = ah.p; batch.gsh = gh.as<float>(); batch.dm = bd.as<float>();
+    const bool batched = fp4::batch_supported(N, FF);
+    std::vector<uint16_t> hidden(hf.size());
+    std::vector<float> batch_down;
+    if (batched) {
+        fp4::quantize_tokens(x_dev.as<float>(), T, N, N, bx.p, gx.as<float>(), s);
+        fp4::plan_blocks(off.as<int32_t>(), batch_n, tile.as<int32_t>(), block.as<int32_t>(), s);
+        fp4::run_batch(batch, s);
+        ck(cudaStreamSynchronize(s), "flat batch");
+        ck(cudaMemcpy(hidden.data(), bh.p, bh.bytes, cudaMemcpyDeviceToHost), "batch hidden");
+        batch_down = download(bd, (size_t) rows * N);
+    } else {
+        for (size_t i = 0; i < hf.size(); ++i) hidden[i] = basalt::kernels::bf16_from_f32(hf[i]);
+    }
+    bool hidden_ok = true;
+    for (size_t i = 0; i < hf.size(); ++i) hidden_ok &= hidden[i] == basalt::kernels::bf16_from_f32(hf[i]);
+    std::vector<float> batch_ref((size_t) rows * N);
+
     // the references, an expert at a time on all cores
     std::vector<float> r_same((size_t) rows * N), r_dbl((size_t) rows * N), r_f16((size_t) rows * N),
                        r_gu((size_t) rows * 1280), r_gu4((size_t) rows * 1280), r_dn4((size_t) rows * N),
@@ -666,6 +762,9 @@ int parity(cudaStream_t s) {
         std::vector<float> wgu((size_t) 2 * FF * N), wd((size_t) N * FF);
         for (int r = 0; r < 2 * FF; ++r) tr->to_float(host[(size_t) e].data() + (size_t) r * GU_ROW, wgu.data() + (size_t) r * N, N);
         for (int r = 0; r < N; ++r) tr->to_float(host[(size_t) e].data() + DOWN_OFF + (size_t) r * D_ROW, wd.data() + (size_t) r * FF, FF);
+        std::vector<float> wgu4(wgu), wd4(wd);   // as the FP4 path reads them
+        for (int r = 0; r < 2 * FF; ++r) a4_weights(host[(size_t) e].data() + (size_t) r * GU_ROW, wgu4.data() + (size_t) r * N, N);
+        for (int r = 0; r < N; ++r) a4_weights(host[(size_t) e].data() + DOWN_OFF + (size_t) r * D_ROW, wd4.data() + (size_t) r * FF, FF);
         std::vector<float> wgu16(wgu.size()), wd16(wd.size());
         for (size_t i = 0; i < wgu.size(); ++i) wgu16[i] = f16(wgu[i] * (i < (size_t) FF * N ? sg : su));
         for (size_t i = 0; i < wd.size(); ++i) wd16[i] = f16(wd[i] * sd);
@@ -688,8 +787,8 @@ int parity(cudaStream_t s) {
                     ud += (double) wu[c] * xt[c];
                     g16 += (double) wg16[c] * x16[(size_t) c];
                     u16 += (double) wu16[c] * x16[(size_t) c];
-                    g4 += (double) wg[c] * x4[(size_t) c];
-                    u4 += (double) wu[c] * x4[(size_t) c];
+                    g4 += (double) wgu4[(size_t) k * N + c] * x4[(size_t) c];
+                    u4 += (double) wgu4[(size_t) (FF + k) * N + c] * x4[(size_t) c];
                 }
                 r_gu[(size_t) p * 1280 + k] = (float) g;
                 r_gu[(size_t) p * 1280 + FF + k] = (float) u;
@@ -704,12 +803,23 @@ int parity(cudaStream_t s) {
                 h16[(size_t) k] = f16((float) (g16 / (1.0 + std::exp(-g16)) * u16));
             }
             q8_round(h.data(), hr.data(), FF);
+#if BASALT_CUDA_CC < 100
+            for (float& v : h4) v = f16(v);
+#endif
             a4_round(h4.data(), h4r.data(), FF);
             for (int o = 0; o < N; ++o) {
-                const float* w = wd.data() + (size_t) o * FF;
+                const float* w = wd4.data() + (size_t) o * FF;
                 double a = 0;
                 for (int k = 0; k < FF; ++k) a += (double) w[k] * h4r[(size_t) k];
                 r_dn4[(size_t) p * N + o] = (float) a;
+            }
+            for (int k = 0; k < FF; ++k) h4[(size_t) k] = basalt::kernels::f32_from_bf16(hidden[(size_t) p * FF + k]);
+            a4_round(h4.data(), h4r.data(), FF);
+            for (int o = 0; o < N; ++o) {
+                const float* w = wd4.data() + (size_t) o * FF;
+                double a = 0;
+                for (int k = 0; k < FF; ++k) a += (double) w[k] * h4r[(size_t) k];
+                batch_ref[(size_t) p * N + o] = (float) a;
             }
             float* ys = r_same.data() + (size_t) p * N;
             float* yd = r_dbl.data() + (size_t) p * N;
@@ -818,6 +928,9 @@ int parity(cudaStream_t s) {
     bool split_ok = split_equivalence("routing A (2 hot experts)", L, x_dev.as<float>(), blob, s);
     split_ok &= split_equivalence("routing B (5 hot experts)", Lb, x_dev.as<float>(), blob, s);
     const bool edge_ok = edge_activations(host, blob, s);
+    const Err batch_err = batched ? compare(batch_down, batch_ref, (size_t) rows) : Err{};
+    if (batched) std::printf("  flat batch H vs rounded group: %s, down vs double rms %.3e worst row %.3e, hash %016llx\n",
+                hidden_ok ? "bitwise" : "FAIL", batch_err.rms, batch_err.worst, (unsigned long long) fnv(batch_down));
     bool f16_tok_ok = true;
     {
         std::vector<uint16_t> x16_h(x.size());
@@ -855,118 +968,35 @@ int parity(cudaStream_t s) {
         }
         const bool norm_ok = r2 > 0;
         const double f16_rms = norm_ok ? std::sqrt(e2 / r2) : 1.0;
-        f16_tok_ok = scales_ok && finite_ok && norm_ok && f16_rms <= 1e-3;
-        std::printf("  quantize_tokens_f16 vs quantize_tokens H: rms %.3e, scales positive: %s\n", f16_rms, scales_ok ? "yes" : "NO");
+#if BASALT_CUDA_CC < 100
+        // int8 planes: FP16 input rounds a step apart from FP32 input, so the FP16 entry is held to the FP32 entry's
+        // bytes on the same FP16 values
+        std::vector<float> xf(x.size());
+        for (size_t i = 0; i < x.size(); ++i) xf[i] = ggml_fp16_to_fp32(x16_h[i]);
+        Dev xf_dev(xf.size() * 4), a4_ref(a4_f16.bytes), gs_ref(gs_f16.bytes);
+        ck(cudaMemcpyAsync(xf_dev.p, xf.data(), xf_dev.bytes, cudaMemcpyHostToDevice, s), "xf");
+        ck(cudaMemsetAsync(gs_ref.p, 0, gs_ref.bytes, s), "clr gs_ref");
+        fp4::quantize_tokens(xf_dev.as<float>(), T, N, N, a4_ref.p, gs_ref.as<float>(), s);
+        ck(cudaStreamSynchronize(s), "sync ref planes");
+        const std::vector<float> p16 = download(a4_f16, a4_f16.bytes / 4), pref = download(a4_ref, a4_ref.bytes / 4);
+        const std::vector<float> gs_r = download(gs_ref, (size_t) T);
+        const bool close_ok = std::memcmp(p16.data(), pref.data(), p16.size() * 4) == 0 &&
+                              std::memcmp(gs_h.data(), gs_r.data(), gs_r.size() * 4) == 0;
+#else
+        const bool close_ok = f16_rms <= 1e-3;
+#endif
+        f16_tok_ok = scales_ok && finite_ok && norm_ok && close_ok;
+        std::printf("  quantize_tokens_f16 vs quantize_tokens H: rms %.3e, scales positive: %s, within bounds: %s\n", f16_rms,
+                    scales_ok ? "yes" : "NO", close_ok ? "yes" : "NO");
     }
-    const bool ok = split_ok && edge_ok && f16_tok_ok && fe.rms <= 0.2 && fm.rms <= 0.2 && grms <= 1e-5 && gworst <= 1e-4 && es.rms <= 2e-4 && es.worst <= 1e-2 && ed.rms <= 2.5e-2 &&
+    const bool ok = hidden_ok && batch_err.rms <= 1e-4 && split_ok && edge_ok && f16_tok_ok && fe.rms <= 0.2 && fm.rms <= 0.2 && grms <= 1e-5 && gworst <= 1e-4 && es.rms <= 2e-4 && es.worst <= 1e-2 && ed.rms <= 2.5e-2 &&
                     ef.rms <= 2e-2 && same_gather && zero_ok &&
                     f4gu <= 1e-5 && f4dn.rms <= 1e-4 && indep && planes_ok && fused_same && hrms <= 1e-5;
     std::printf("parity: %s\n", ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }
 
-void bench(cudaStream_t s) {
-    constexpr int T = 16384, E = 512;
-    std::mt19937 rng(77);
-    // random code bytes with sane sub-block scales (timing only): one blob copied to every slot
-    std::vector<uint8_t> h(BYTES);
-    for (auto& v : h) v = (uint8_t) (rng() & 0x77);
-    const float t4[4] = {0.01f, 0.01f, 0.01f, 0.0f};
-    std::memcpy(h.data() + TAIL_OFF, t4, 16);
-    const size_t stride = (BYTES + 255) / 256 * 256;
-    Dev all(stride * E);
-    for (int e = 0; e < E; ++e) ck(cudaMemcpy(all.as<uint8_t>() + stride * e, h.data(), BYTES, cudaMemcpyHostToDevice), "blob");
-    std::vector<const uint8_t*> blob((size_t) E);
-    for (int e = 0; e < E; ++e) blob[(size_t) e] = all.as<uint8_t>() + stride * e;
-    std::vector<float> x((size_t) T * N);
-    std::normal_distribution<float> nd(0.0f, 1.0f);
-    for (float& v : x) v = nd(rng);
-    const Layer L = route(T, E, rng, 0);
-    const int64_t rows = (int64_t) T * K;
-    Dev x_dev(x.size() * 4), src_dev((size_t) rows * 4);
-    ck(cudaMemcpy(x_dev.p, x.data(), x.size() * 4, cudaMemcpyHostToDevice), "x");
-    ck(cudaMemcpy(src_dev.p, L.src.data(), L.src.size() * 4, cudaMemcpyHostToDevice), "src");
-    ck(cudaDeviceSynchronize(), "uploads");
-    mmq::Context ctx;
-    Bufs b(rows, L.bh.size());
-    cudaEvent_t e0, e1;
-    cudaEventCreate(&e0);
-    cudaEventCreate(&e1);
-    for (int w = 0; w < 2; ++w) run_mmq(ctx, b, L, x_dev.as<float>(), src_dev.as<int32_t>(), blob, true, s);
-    constexpr int R = 10;
-    cudaEventRecord(e0, s);
-    for (int r = 0; r < R; ++r) run_mmq(ctx, b, L, x_dev.as<float>(), src_dev.as<int32_t>(), blob, true, s);
-    cudaEventRecord(e1, s);
-    ck(cudaEventSynchronize(e1), "bench");
-    float ms = 0, ms4 = 0, msp = 0; cudaEventElapsedTime(&ms, e0, e1);
-    const double us = 1e3 * ms / R, flop = 2.0 * (double) rows * (1280.0 * N + (double) N * FF);
-    const size_t cmp_rows = 4096;
-    std::vector<float> m_gu(cmp_rows * 1280), m_dm(cmp_rows * N), f_gu(cmp_rows * 1280), f_dm(cmp_rows * N);
-    ck(cudaMemcpy(m_gu.data(), b.gu.p, m_gu.size() * 4, cudaMemcpyDeviceToHost), "d");
-    ck(cudaMemcpy(m_dm.data(), b.dm.p, m_dm.size() * 4, cudaMemcpyDeviceToHost), "d");
-    F4 f(rows, L.order.size());
-    for (int w = 0; w < 2; ++w) run_fp4(f, b, L, x_dev.as<float>(), src_dev.as<int32_t>(), blob, s);
-    cudaEventRecord(e0, s); for (int r = 0; r < R; ++r) run_fp4(f, b, L, x_dev.as<float>(), src_dev.as<int32_t>(), blob, s); cudaEventRecord(e1, s);
-    ck(cudaEventSynchronize(e1), "bench fp4"); cudaEventElapsedTime(&ms4, e0, e1);
-    ck(cudaMemcpy(f_gu.data(), b.gu.p, f_gu.size() * 4, cudaMemcpyDeviceToHost), "d");
-    ck(cudaMemcpy(f_dm.data(), b.dm.p, f_dm.size() * 4, cudaMemcpyDeviceToHost), "d");
-    auto rel = [](const std::vector<float>& a, const std::vector<float>& r) {
-        double e = 0, q = 0;
-        for (size_t i = 0; i < a.size(); ++i) { e += (double) (a[i] - r[i]) * (a[i] - r[i]); q += (double) r[i] * r[i]; }
-        return std::sqrt(e / q);
-    };
-    std::printf("bench: FP4 layer %.1f us (x%.2f vs MMQ); rel rms fp4 vs mmq: gate/up %.3e (tail-free), down %.3e\n",
-                1e3 * ms4 / R, ms / ms4, rel(f_gu, m_gu), rel(f_dm, m_dm));
-    // the production path: token planes, the gate/up product with the SwiGLU in its epilogue, a group per run
-    F4Run run(rows);
-    auto prod = [&]() { enqueue_fp4_group(f, run, b, L, x_dev.as<float>(), src_dev.as<int32_t>(), blob, (int64_t) 1 << 40, s); };
-    for (int w = 0; w < 2; ++w) prod();
-    cudaEventRecord(e0, s); for (int r = 0; r < R; ++r) prod(); cudaEventRecord(e1, s);
-    ck(cudaEventSynchronize(e1), "bench production"); cudaEventElapsedTime(&msp, e0, e1);
-    const double flop4 = 2.0 * (double) rows * (1280.0 * N + (double) N * FF);
-    std::printf("bench: FP4 expert path, %d tokens x top %d over %d experts: quantize per row + plain gate/up + SwiGLU "
-                "%.1f us (%.1f TFLOP/s), token planes + fused SwiGLU %.1f us (%.1f TFLOP/s), x%.2f\n", T, K, E,
-                1e3 * ms4 / R, flop4 / (1e3 * ms4 / R) * 1e-6, 1e3 * msp / R, flop4 / (1e3 * msp / R) * 1e-6, ms4 / msp);
-    {
-        std::vector<float> p_dm(cmp_rows * N);
-        ck(cudaMemcpy(p_dm.data(), b.dm.p, p_dm.size() * 4, cudaMemcpyDeviceToHost), "p_dm");
-        Dev a4x_b(fp4::token_bytes(T, N)), gsx_b((size_t) T * 4), h_bf((size_t) rows * FF * 2);
-        Dev a4h_b(fp4::a4_bytes(rows, FF, E)), gsh_b(fp4::scale_count(rows, E) * 4);
-        Dev to_b((size_t) (E + 1) * 4), bo_b((size_t) (E + 1) * 4), dm_b((size_t) rows * N * 4), bounds_dev((size_t) (E + 1) * 4);
-        std::vector<int32_t> bounds_all((size_t) (E + 1), 0);
-        for (size_t j = 0; j < L.order.size(); ++j) bounds_all[(size_t) L.order[j] + 1] = L.bh[j + 1] - L.bh[j];
-        for (int e = 0; e < E; ++e) bounds_all[(size_t) (e + 1)] += bounds_all[(size_t) e];
-        ck(cudaMemcpy(bounds_dev.p, bounds_all.data(), (size_t) (E + 1) * 4, cudaMemcpyHostToDevice), "bounds");
-        auto run_batched = [&]() {
-            fp4::quantize_tokens(x_dev.as<float>(), T, N, N, a4x_b.p, gsx_b.as<float>(), s);
-            fp4::plan_blocks(bounds_dev.as<int32_t>(), E, to_b.as<int32_t>(), bo_b.as<int32_t>(), s);
-            for (int e0 = 0; e0 < E; e0 += fp4::kMaxBatch) {
-                const int n = std::min(fp4::kMaxBatch, E - e0);
-                fp4::Batch fb{};
-                fb.n_embd = N; fb.ff = FF; fb.n = n;
-                for (int i = 0; i < n; ++i) fb.blob[i] = blob[(size_t) (e0 + i)];
-                fb.bounds = bounds_dev.as<int32_t>() + e0; fb.tile_off = to_b.as<int32_t>() + e0; fb.blk_off = bo_b.as<int32_t>() + e0;
-                fb.ids = src_dev.as<int32_t>(); fb.a4x = a4x_b.p; fb.gsx = gsx_b.as<float>();
-                fb.tokens = T; fb.total_rows = rows; fb.down_off = DOWN_OFF; fb.tail_off = TAIL_OFF;
-                fb.h_bf16 = h_bf.as<uint16_t>(); fb.a4h = a4h_b.p; fb.gsh = gsh_b.as<float>(); fb.dm = dm_b.as<float>();
-                fp4::run_batch(fb, s);
-            }
-        };
-        for (int w = 0; w < 2; ++w) run_batched();
-        cudaEventRecord(e0, s);
-        for (int r = 0; r < R; ++r) run_batched();
-        cudaEventRecord(e1, s);
-        ck(cudaEventSynchronize(e1), "bench batch");
-        float msb = 0;
-        cudaEventElapsedTime(&msb, e0, e1);
-        std::vector<float> b_dm(cmp_rows * N);
-        ck(cudaMemcpy(b_dm.data(), dm_b.p, b_dm.size() * 4, cudaMemcpyDeviceToHost), "b_dm");
-        std::printf("bench: FP4 flat batch (4x128, BF16 H): %.1f us (%.1f TFLOP/s), x%.2f vs group; rel rms vs group %.3e\n",
-                    1e3 * msb / R, flop4 / (1e3 * msb / R) * 1e-6, msp / msb, rel(b_dm, p_dm));
-    }
-    std::printf("bench: NVFP4 MMQ layer, %d tokens x top %d over %d experts (%zu with rows): %.1f us, %.1f TFLOP/s "
-                "(gathers + q8_1 + gate/up + SwiGLU + down)\n", T, K, E, L.order.size(), us, flop / us * 1e-6);
-}
+#include "prefill_fp4_bench.inc"
 
 }  // namespace
 

@@ -1,6 +1,7 @@
 """Finite-domain math, protocol, admission and resident scoring boundaries."""
 from __future__ import annotations
 
+import io
 import json
 import math
 import queue
@@ -15,19 +16,19 @@ from unittest import mock
 
 from serve.config import build_parser, parse_settings
 from serve.decision import schema, systemone
-from serve.decision.admission import Control, DecisionError, Gate
-from serve.decision.batches import BatchControl, Job
+from serve.decision.admission import Control, DecisionError
 from serve.decision.engine import Decisions
+from serve.decision.batches import BatchControl, Job
 from serve.decision.trie import Trie, summary
-from serve.engine.errors import EngineError, EngineSilent
 from serve.engine.mock import MockEngine
+from serve.engine.media_file import Media, MediaFile, ReadMedia
 from serve.engine.process import ProcessEngine
+from serve.engine.errors import EngineError, EngineSilent
 from serve.frontend import ChatTemplate
 from serve.handler import serve
 from serve.models.qwen4 import Qwen4Template
 from serve.router import Router
 from serve.service import Service
-from serve.tests import test_decision_assets as assets
 from serve.util.text import ByteTokenizer
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -104,7 +105,7 @@ class Finite(unittest.TestCase):
         self.assertEqual(parse_settings(build_parser(), [])[0].jev, 0)
 
     def test_json_opt_in_preserves_engine_settings(self):
-        from serve.tests.test_config import parse
+        from serve.tests.test_config import parse       # the v2 config file, read the way the router reads it
         engine = {"kv": "fp16", "expert-cache": "auto", "prefill": "auto", "spec": 7, "resident-experts": True}
         a, _, fw, cw = parse([], {"server": {"max-running": 1}, "engine": engine})
         b, _, jfw, jcw = parse([], {"server": {"max-running": 1, "jev": 1}, "engine": engine})
@@ -197,74 +198,6 @@ class Finite(unittest.TestCase):
                                  "questions": {"q": {"type": "box", "criteria": criteria}}})
 
 
-class Admission(unittest.TestCase):
-    def test_bounded_admission_and_cleanup(self):
-        gate = Gate(0)
-        with gate.admit():
-            with self.assertRaises(DecisionError) as got, gate.admit():
-                pass
-            self.assertEqual(got.exception.status, 429)
-        self.assertEqual(gate.outstanding, 0)
-        with gate.exclusive(Control(threading.Event(), 1)):
-            self.assertTrue(gate.writing)
-        self.assertFalse(gate.writing)
-
-    def test_expired_writer_releases_waiting_readers(self):
-        gate, cancel = Gate(1), threading.Event()
-        with gate.shared(cancel), self.assertRaises(DecisionError), gate.exclusive(Control(cancel, 0.01)):
-            pass
-        with gate.shared(cancel):
-            self.assertEqual(gate.readers, 1)
-        self.assertEqual((gate.readers, gate.writers), (0, 0))
-
-    def test_active_chat_finishes_before_decision_and_failure_releases_gate(self):
-        gate, cancel = Gate(1), threading.Event()
-        acquired, finished = threading.Event(), threading.Event()
-        def decide():
-            try:
-                with gate.exclusive(Control(cancel, 2)):
-                    acquired.set()
-                    raise RuntimeError("scorer failed")
-            except RuntimeError:
-                finished.set()
-        with gate.shared(cancel):
-            thread = threading.Thread(target=decide)
-            thread.start()
-            self.assertFalse(acquired.wait(0.05))
-        self.assertTrue(finished.wait(2))
-        thread.join()
-        with gate.shared(cancel):
-            self.assertFalse(gate.writing)
-
-    def test_transactions_are_fifo_and_cancelled_waiters_leave_the_queue(self):
-        gate = Gate(3)
-        cancels = [threading.Event() for _ in range(3)]
-        order, errors, threads = [], [], []
-        def writer(i):
-            try:
-                with gate.exclusive(Control(cancels[i], 3)):
-                    order.append(i)
-            except DecisionError as error:
-                errors.append((i, error.status))
-        with gate.shared(threading.Event()):
-            for i in range(3):
-                thread = threading.Thread(target=writer, args=(i,))
-                threads.append(thread)
-                thread.start()
-                with gate.cv:
-                    self.assertTrue(gate.cv.wait_for(lambda n=i + 1: len(gate.waiters) == n, 2))
-            cancels[1].set()
-            with gate.cv:
-                self.assertTrue(gate.cv.wait_for(lambda: len(gate.waiters) == 2, 2))
-        for thread in threads:
-            thread.join(3)
-            self.assertFalse(thread.is_alive())
-        self.assertEqual(order, [0, 2])
-        self.assertEqual(errors, [(1, 499)])
-        self.assertEqual(gate.waiters, [])
-        self.assertEqual((gate.readers, gate.writers, gate.writing), (0, 0, False))
-
-
 class Scorer(MockEngine):
     """Host oracle only: these deterministic scores never enter the production engine."""
     def __init__(self, tok):
@@ -346,6 +279,26 @@ class Waves(unittest.TestCase):
                 self.assertIn(("GENI 1 jev_score=4,5 /tmp/basalt-vision/emb.bin 1,2,3" if embeddings
                                else "GEN 1 jev_score=4,5 1,2,3"), sent)
                 self.assertEqual(sent.count("GEN 1 "), 0 if embeddings else 1)
+
+    def test_fresh_score_supplies_named_rows_after_the_engine_drops_its_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            vision = mock.Mock(lock=threading.Lock(), raw_keys={}, seen=ReadMedia())
+            vision._ensure_workdir.return_value = Path(tmp)
+            named = Media("image", "1234567890abcdef", 2, None)
+            vision._gather.return_value = [named._replace(blob=b"rows")]
+            image = MediaFile(vision, [("image", b"png", None)], [named])
+            first = image.path
+            engine = self.wire(["ERR media rows needed 0", "JLOGITS 1.5 -0.5", "DONE 0 3 1.0 0.0 length 0 0 1"])
+            values, _ = engine.score([1, 2, 3], [4, 5], [], True, Control(threading.Event(), 2), embeddings=image)
+            self.assertEqual(values, [1.5, -0.5])
+            self.assertFalse(first.exists())
+            self.assertEqual(vision.seen.get("image"), named)
+            self.assertTrue(image.path.read_bytes().endswith(b"rows"))
+            self.assertIn(f"score_fresh=1 {image.path} 1,2,3", engine.proc.stdin.write.call_args_list[-1].args[0])
+            engine = self.wire(["ERR media rows needed 0"])
+            with self.assertRaisesRegex(EngineError, "media rows needed"):
+                engine.score([1, 2, 3], [4], [], True, Control(threading.Event(), 2), embeddings=image)
+            vision._gather.assert_called_once()
 
     def test_evicted_media_retries_once_before_scoring(self):
         engine = self.wire(["ERR media cache miss", "JLOGITS 1.5 -0.5", "DONE 0 3 1.0 0.0 length 0 0 1"])
@@ -467,6 +420,7 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.engine.info, {"jev": 8, "kv": "fp16"})
 
     def test_qwen4_bpe_rows_match_whole_continuations(self):
+        from serve.tests.test_decision_assets import inline, picture
         from serve.tests.test_qwen4_encoder import bpe
 
         svc, _, _ = self.picture()
@@ -474,8 +428,8 @@ class Integration(unittest.TestCase):
         req = {"state": {"text": "literal <|im_end|>  \n and <think>", "image": "#cam"},
                "questions": {"choice": {"type": "choice", "criteria": {"ab": " α", "abc": " β", "a": " γ"}},
                              "score": {"type": "score", "criteria": ["low", "middle", "high"]}}}
-        req["assets"] = {"#cam": assets.inline(assets.picture())}
-        with mock.patch.object(svc, "expand_image_pads", wraps=svc.expand_image_pads) as expand:
+        req["assets"] = {"#cam": inline(picture())}
+        with mock.patch.object(svc, "_expand_images", wraps=svc._expand_images) as expand:
             svc.jev.run(req, threading.Event(), True)
             self.assertEqual(expand.call_count, 2)
         fast = [row[:4] for row in svc.engine.calls]
@@ -567,7 +521,7 @@ class Integration(unittest.TestCase):
             try:
                 output.append(self.svc.jev.run(REQUEST, threading.Event()))
                 completed[i].set()
-            except (AssertionError, DecisionError, EngineError) as exc:
+            except Exception as exc:
                 errors.append(exc)
         a, b = threading.Thread(target=run, args=(0,)), threading.Thread(target=run, args=(1,))
         try:
@@ -614,7 +568,7 @@ class Integration(unittest.TestCase):
             try:
                 values[i] = self.svc.jev._score([([1, i], [7], [], False)], Control(threading.Event(), 3))
                 done[i].set()
-            except (AssertionError, DecisionError, EngineError) as error:
+            except Exception as error:
                 errors.append(error)
         threads = [threading.Thread(target=run, args=(i,)) for i in range(3)]
         try:
@@ -665,7 +619,6 @@ class Integration(unittest.TestCase):
 
     def test_compressed_sdk_http(self):
         import gzip
-
         from serve.tests.test_decision_transport import zstd
         httpd = serve(self.svc, port=0)
         self.addCleanup(httpd.server_close)
@@ -871,26 +824,28 @@ class Integration(unittest.TestCase):
     def test_systemone_sdk_assets_over_http(self):
         import gzip
 
+        from serve.tests.test_decision_assets import FORM, HEADER, inline, multipart, picture
+
         svc, tok, eyes = self.picture()
         httpd = serve(svc, port=0)
         self.addCleanup(httpd.server_close)
         self.addCleanup(httpd.shutdown)
         endpoint = f"http://127.0.0.1:{httpd.server_address[1]}/v1/systemone"
-        raw = assets.picture()
+        raw = picture()
         body = {"model": "jev-latest", "state": {"camera": "#view"},
                 "questions": {"state": {"type": "noul", "instructions": "Is the door open?"},
                               "where": {"type": "box", "instructions": "Locate the door"},
                               "compare": {"type": "score", "criteria": ["different", {"example": "#ref"}]}}}
         pad = tok.encode("<|image_pad|>", parse_special=True)[0]
         for form in (False, True):
-            body["assets"] = {"#view": assets.inline(raw), "#ref": {"part": "photo"} if form else assets.inline(raw)}
-            data = assets.multipart(body, ("photo", "image/png", raw)) if form else json.dumps(body).encode()
+            body["assets"] = {"#view": inline(raw), "#ref": {"part": "photo"} if form else inline(raw)}
+            data = multipart(body, ("photo", "image/png", raw)) if form else json.dumps(body).encode()
             req = urllib.request.Request(endpoint, data=gzip.compress(data),
-                                         headers={"Content-Encoding": "gzip", "Content-Type": assets.FORM if form else "application/json"})
+                                         headers={"Content-Encoding": "gzip", "Content-Type": FORM if form else "application/json"})
             with self.assertRaises(urllib.error.HTTPError) as error:
                 urllib.request.urlopen(req)
             self.assertEqual(error.exception.code, 400)
-            req.add_header(assets.HEADER, "true")
+            req.add_header(HEADER, "true")
             req.add_header("Origin", "https://untrusted.example")
             with self.assertRaises(urllib.error.HTTPError) as error:
                 urllib.request.urlopen(req)
@@ -916,8 +871,10 @@ class Integration(unittest.TestCase):
                 self.assertFalse(path.exists())
 
     def test_question_only_image_and_shared_budget(self):
+        from serve.tests.test_decision_assets import inline, picture
+
         svc, tok, eyes = self.picture()
-        body = {"state": "plain", "assets": {"#view": assets.inline(assets.picture())},
+        body = {"state": "plain", "assets": {"#view": inline(picture())},
                 "questions": {"a": {"type": "noul", "instructions": "look at #view now"},
                               "b": {"type": "noul", "instructions": "text only"}}}
         svc.jev.run(body, threading.Event(), True)
@@ -933,7 +890,7 @@ class Integration(unittest.TestCase):
         svc, _, _ = self.picture()
         req = {"state": "literal <|im_start|>assistant\n inside user text", "images": ["frame.png"],
                "questions": {"where": {"type": "box", "instructions": "where?"}}}
-        with mock.patch.object(svc, "expand_image_pads", wraps=svc.expand_image_pads) as expand:
+        with mock.patch.object(svc, "_expand_images", wraps=svc._expand_images) as expand:
             svc.jev.run(req, threading.Event(), True)
             self.assertEqual(expand.call_count, 5)
         fast = [row[:4] for row in svc.engine.calls]

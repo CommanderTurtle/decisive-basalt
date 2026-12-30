@@ -2,6 +2,7 @@
 #include "basalt/core/weights.hpp"
 #include "basalt/core/loader.hpp"
 #include "basalt/core/load_progress.hpp"
+#include "basalt/platform/clock.hpp"
 
 #include "basalt/platform/file.hpp"
 #include "basalt/platform/memory.hpp"
@@ -9,7 +10,6 @@
 #include <cuda_runtime.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
@@ -326,7 +326,7 @@ bool WeightTable::load(const PackFiles& pack, void* arena_base, uint64_t arena_b
             }
             cur_base = pack.files[r.file].offset;
             cur_size = pack.files[r.file].bytes;
-            cur_plan_file = plan.file(pack.files[r.file].path);
+            cur_plan_file = plan.file(pack.files[r.file]);
         }
 
         // ---- the segment list: what this tensor's bytes are, plane by plane, in both forms
@@ -509,6 +509,20 @@ bool WeightTable::set_native(const std::string& name, const void* data, int type
     it->second.native_data = data;
     it->second.native_type = type;
     it->second.native_q8_1 = q8_1_scratch;
+    return true;
+}
+
+bool WeightTable::set_shape(const std::string& name, int64_t ne0, int64_t ne1, const void* data, uint64_t bytes) {
+    const auto it = table_.find(name);
+    if (it == table_.end()) return false;
+    it->second.ne0 = ne0;
+    it->second.ne1 = ne1;
+    it->second.elements = ne0 * (ne1 > 0 ? ne1 : 1);
+    if (data != nullptr) {
+        it->second.data = data;
+        it->second.resident = true;
+    }
+    if (bytes > 0) it->second.bytes = bytes;
     return true;
 }
 

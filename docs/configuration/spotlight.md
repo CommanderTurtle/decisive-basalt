@@ -220,7 +220,8 @@ is discarded. The server releases the exclusive engine lease between windows.
   reserve at least a quarter of that window for items. The service partitions the token
   stream evenly, carrying split item spans across windows. Windows share the state and
   probe; the context available to a given token begins at the start of its window.
-- Use a single full model stage and in-memory KV. Choose a depth supported by the pack.
+- Use a single full model stage and in-memory KV. For two cards, use independent
+  replicas (`--gpu-mode pool`) instead of tensor parallelism. Choose a depth supported by the pack.
   Start with the default KV configuration.
 - `--jev-max-pending` and `--jev-timeout` bound concurrent requests and serving time.
   A disconnect or deadline triggers cancellation; OMP can set a shorter client timeout.

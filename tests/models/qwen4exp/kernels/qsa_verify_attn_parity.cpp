@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
     const int MAXC = 8192, NS = 32, P = (int) s.page_size, PAGES = MAXC / P, NKV = 2, HD = 256, NH = (int) s.n_head;
     const int MAXR = k::kQsaSegMaxRows;
     const size_t ROWS = (size_t) PAGES * NKV * P, Q8ROW = (size_t) NH * HD / 32 * 36;
-    const int cap = (int) k::qsa_selection_width(k::kTopkMaxCells, s);
+    const int cap = (int) k::qsa_selection_capacity(s);
     const size_t sf = k::qsa_decode_attn_scratch_floats(cap, s);
     std::mt19937 rng(11);
     std::normal_distribution<float> nd(0.f, 1.f);
@@ -132,6 +132,7 @@ int main(int argc, char** argv) {
     const std::vector<Win> wins = {
         {"solo, prefix", {1}, 1500, false},          {"solo, prefix", {7}, 1700, false},
         {"solo, across the width", {6}, 2046, false}, {"solo, sparse", {5}, 4100, false},
+        {"solo, prefix", {8}, 1700, false},          {"solo, sparse", {9}, 4100, false},
         {"segments, prefix", {1, 4, 2, 3, 1, 4, 4, 1}, 1800, true},
         {"segments, mixed", {4, 1, 3, 2, 4, 4, 1, 2, 3, 4}, 2040, true},
         {"segments, sparse", {2, 4, 1, 3, 4, 2}, 5000, true},

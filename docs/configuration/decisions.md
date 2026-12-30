@@ -89,8 +89,10 @@ eight rows of target scratch, without changing chat speculation length.
 
 Compatible rows fork from their longest shared prefix. Each suffix consumes its own token rows, advancing across
 as many bounded windows as needed. Resident unrotated FP16 and INT8 KV support these waves. Other KV layouts and
-layer-split stages use exact solo scoring, including streamed `k8v4` with `--kv-resident`. A wave that exceeds
-workspace is split into smaller waves, down to solo scoring when necessary. Peer expert tiers remain available.
+layer-split stages use exact solo scoring. A wave that exceeds workspace is split into smaller waves,
+down to solo scoring when necessary. Peer expert tiers remain available.
+For two independent scoring replicas, use `--gpu-mode pool`. Qwen4's two-card
+`--gpu-mode tensor` shares a single chat model and exposes neither decision nor Spotlight scoring.
 
 Short waves share read-only GDN recurrence and copy only writable QSA KV/indexer state and PLE history. Continuing
 waves also copy FP32 recurrence per lane, so each sequence can commit intermediate windows independently. For
@@ -102,7 +104,7 @@ precision and context capacity remain unchanged; limited free memory can reduce 
 
 After 60 seconds without decision work, the native event loop releases Jev's branch buffers, graphs and prefix
 checkpoints, reclaiming unused pooled checkpoint blocks too. Its excess elastic KV backing returns to the ordinary engine baseline; fixed session allocations
-remain part of the loaded model. Chat work, model sleep and an idle `POST /v1/trim` release this temporary state immediately. Parked
+remain part of the loaded model. Chat work and model sleep release this temporary state immediately. Parked
 conversations and other chat slots keep their caches. Cleanup waits on a deadline, with no Jev polling thread.
 
 The host submits independent tree nodes together; greedy paths proceed in dependent waves. Requests already

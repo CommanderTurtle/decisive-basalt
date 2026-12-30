@@ -18,16 +18,24 @@
 //   window      (two cards) 48 rings through the peer kernel: the peer rows vs native_expert_grouped on the peer
 //   peers       two further peers: the route's kinds, every ring and doorbell (one launch, split, glue) vs a CPU
 //               reference, and the combine reading their rows as it reads the first peer's
-// All bitwise. The mixed i-quant / Q5_1 pairs and the 2048 x 512 K-quant, i-quant and NVFP4 cases also check group width, the row a
+// All bitwise. The mixed i-quant / Q5_1 pairs, and NVFP4 at 2048 x 512, also check group width, the row a
 // token lands in, and a dequantized CPU reference (max absolute and relative error).
 // --bench adds: the VRAM share's grouped call (us, GB/s of expert bytes), and per ring on CUDA0 the route + wait
 // with and without peer entries, alone and behind the VRAM call (what CUDA0 waits for the peer).
 #include "dec_moe_parity.hpp"
 
+#include <sstream>
+
 using namespace dec_moe_parity_test;
 
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
+    if (argc >= 2 && std::strcmp(argv[1], "--a3b-exl3") == 0) {   // the peer's EXL3/STQ product (one or two cards)
+        bool exl_bench = false;
+        for (int i = 2; i < argc; ++i) exl_bench = exl_bench || std::strcmp(argv[i], "--bench") == 0;
+        dec_moe_parity_test::exl3_peer_checks(exl_bench);
+        return dec_moe_parity_test::g_fail ? 1 : 0;
+    }
     if (argc < 2) {
         std::fprintf(stderr, "usage: dec_moe_parity <shard1.gguf> [layer,layer,...] [--bench | --stress N [--stress-dup] [--stress-torn] "
                      "[--stress-seed N] [--stress-warm PCT]]\n       dec_moe_parity --nvfp4 [--bench | --stress N]\n       dec_moe_parity --a3b [--bench]\n"
@@ -56,9 +64,9 @@ int main(int argc, char** argv) {
         while (std::getline(ss, t, ',')) layers.push_back(std::atoi(t.c_str()));
     }
     const bool a3b_kq = std::strcmp(argv[1], "--a3b-kq") == 0;
+    const bool a3b_mx8 = std::strcmp(argv[1], "--a3b-mxfp8") == 0;
     const bool a3b_gsq = std::strcmp(argv[1], "--a3b-gsq") == 0;
     if (formats_only && (!(a3b_kq || a3b_gsq) || argc != 3)) return 2;
-    const bool a3b_mx8 = std::strcmp(argv[1], "--a3b-mxfp8") == 0;
     const bool a3b = a3b_kq || a3b_gsq || a3b_mx8 || std::strcmp(argv[1], "--a3b") == 0;
     const bool nvfp4 = (a3b && !a3b_kq && !a3b_gsq && !a3b_mx8) || std::strcmp(argv[1], "--nvfp4") == 0;
     const bool kq = a3b_kq || a3b_gsq || std::strcmp(argv[1], "--kq") == 0;
@@ -71,21 +79,22 @@ int main(int argc, char** argv) {
     std::vector<int> auto_layers;
     if (nvfp4) { fmt[0] = {40, 40}; auto_layers.push_back(0); layers.clear(); }
     if (a3b_mx8) { fmt[0] = {46, 46}; auto_layers.push_back(0); layers.clear(); }
-    if (a3b_gsq) {   // representative GSQ-RCO i-quant down pairs at Qwen4-35B-A3B geometry
-        fmt[0] = {18, 18}; fmt[1] = {16, 17}; fmt[2] = {21, 21}; fmt[3] = {22, 22}; fmt[4] = {19, 16};
-        fmt[5] = {29, 21}; fmt[6] = {17, 21};
-        // UD-IQ3_XXS layers 0-23, 24-31 and 32-39. One gap disables the tail for the entire model.
-        fmt[7] = {GGML_TYPE_IQ3_XXS, GGML_TYPE_IQ3_S};
-        fmt[8] = {GGML_TYPE_IQ4_XS, GGML_TYPE_Q4_K};
-        fmt[9] = {GGML_TYPE_IQ3_S, GGML_TYPE_IQ4_XS};
+    if (a3b_gsq) {   // every i-quant down pair of the GSQ-RCO GGUFs at Qwen4-35B-A3B geometry
+        fmt[0] = {21, 21}; fmt[1] = {22, 21}; fmt[2] = {16, 21}; fmt[3] = {17, 21}; fmt[4] = {18, 21}; fmt[5] = {29, 21};
+        fmt[6] = {22, 22}; fmt[7] = {17, 22}; fmt[8] = {21, 22}; fmt[9] = {16, 22}; fmt[10] = {29, 22}; fmt[11] = {19, 22};
+        fmt[12] = {22, 18}; fmt[13] = {17, 18}; fmt[14] = {18, 18}; fmt[15] = {21, 18};
+        fmt[16] = {16, 17}; fmt[17] = {17, 17}; fmt[18] = {21, 17}; fmt[19] = {29, 17}; fmt[20] = {29, 16}; fmt[21] = {19, 16};
     } else if (a3b_kq) {   // K-quant and mixed IQ pairs at Qwen4-35B-A3B geometry
         fmt[0] = {12, 13}; fmt[1] = {23, 13}; fmt[2] = {12, 14}; fmt[3] = {13, 14}; fmt[4] = {14, 14}; fmt[5] = {8, 8};
-        fmt[6] = {23, 12}; fmt[7] = {12, 12}; fmt[8] = {14, 12}; fmt[9] = {13, 12}; fmt[10] = {13, 13};
-        fmt[11] = {20, 12}; fmt[12] = {20, 13}; fmt[13] = {21, 12}; fmt[14] = {21, 13}; fmt[15] = {22, 12}; fmt[16] = {22, 13};
-        for (int i = 0; i < (int) fmt.size() && fmt[i].first >= 0; ++i) {
+        fmt[6] = {23, 12}; fmt[7] = {12, 12}; fmt[8] = {14, 12}; fmt[9] = {13, 12}; fmt[10] = {8, 13}; fmt[11] = {13, 13};
+        fmt[12] = {20, 12}; fmt[13] = {20, 13}; fmt[14] = {21, 12}; fmt[15] = {21, 13}; fmt[16] = {22, 12}; fmt[17] = {22, 13};
+        fmt[18] = {18, 23};   // IQ3_XXS gate/up with IQ4_XS down (GGUF packs that mix the two)
+        fmt[19] = {10, 23}; fmt[20] = {11, 23}; fmt[21] = {12, 23}; fmt[22] = {23, 23}; fmt[23] = {11, 12};   // the GSQ-RCO Q4_K_S mixes
+        fmt[24] = {21, 23};
+        for (int i = 0; i < 25; ++i) {
             const auto [gt, dt] = fmt[i];
-            // Q4_K and Q5_K down require whole 256-value blocks on every path.
-            if (dt != GGML_TYPE_Q4_K && dt != GGML_TYPE_Q5_K) continue;
+            // Q4_K, Q5_K and IQ4_XS down require whole 256-value blocks on every path.
+            if (dt != GGML_TYPE_Q4_K && dt != GGML_TYPE_Q5_K && dt != GGML_TYPE_IQ4_XS) continue;
             if (K::dec_moe_formats_ok(gt, dt, 2560, 640, -1, true) ||
                 K::dec_moe_formats_ok(gt, dt, 2560, 640, -1, false) ||
                 K::dec_moe_glue_ok(K::native_expert_layout(gt, dt, 2560, 640))) {
@@ -119,7 +128,7 @@ int main(int argc, char** argv) {
             const auto [gt, dt] = fmt[l];
             for (bool peer : {false, true}) {
                 if (K::dec_moe_formats_ok(gt, dt, H, FF, -1, peer)) continue;
-                std::fprintf(stderr, "missing decode pair %d/%d (peer=%d)\n", gt, dt, (int) peer);
+                std::printf("missing decode pair %d/%d (peer=%d)\n", gt, dt, (int) peer);
                 ++g_fail;
             }
         }
@@ -158,8 +167,9 @@ int main(int argc, char** argv) {
         std::printf("layer %d: gate/up type %d, down type %d, %lld wide, %lld-wide experts, %.2f MB per expert, formats %s\n",
                     l, gt, dt, (long long) H, (long long) FF, L.bytes / 1e6,
                     peer_ok ? "covered" : tail_ok ? "covered on CUDA0 (no peer kernel)" : "NOT COVERED");
-        const bool a3b_k_down = a3b_kq && (dt == GGML_TYPE_Q4_K || dt == GGML_TYPE_Q5_K);
-        if (!tail_ok || ((!a3b || a3b_k_down) && !peer_ok)) { ++g_fail; continue; }
+        // the pairs the peer's kernel must take too, checked against a CPU reference
+        const bool ref_down = a3b_gsq || (a3b_kq && (dt == GGML_TYPE_Q4_K || dt == GGML_TYPE_Q5_K || dt == GGML_TYPE_IQ4_XS));
+        if (!tail_ok || ((!a3b || ref_down) && !peer_ok)) { ++g_fail; continue; }
         // NX distinct experts' blobs; expert id e uses blob e % NX
         constexpr int NX = 48;
         std::vector<uint8_t> blobs = nvfp4 ? nvfp4_blobs(L, NX, rng) : a3b_mx8 ? mxfp8_blobs(L, NX, rng)
@@ -196,7 +206,7 @@ int main(int argc, char** argv) {
         ck(cudaSetDevice(0), "dev0");
 
         // ---- peer math: groups of 1..8 entries, scattered destinations
-        if (!peer_ok) std::printf("  peer math, fused VRAM, two-card window: skipped (their kernels take experts up to 640 wide, in 32-value steps)\n");
+        if (!peer_ok) std::printf("  peer math, two-card window: skipped (their kernels take experts up to 640 wide, in 32-value steps)\n");
         for (int d = 0; peer_ok && d < (two ? 2 : 1); ++d) {
             ck(cudaSetDevice(d), "dev");
             Groups G;
@@ -227,6 +237,15 @@ int main(int argc, char** argv) {
             ck(cudaStreamSynchronize(s), "peer math");
             const auto a = down(dv[d].out, (size_t) K::kDmCap * H), b = down(dv[d].out2, (size_t) K::kDmCap * H);
             report(d ? "peer math (device 1)" : "peer math (device 0)", l, ndiff_rows(a, b, rows), rows.size() * H);
+            if (nvfp4 && a3b) {
+                // Same experts and destinations, with the small window's gate/up dispatch. Group sizes span 1..8.
+                ck(cudaMemsetAsync(dv[d].out, 0xff, (size_t) K::kDmCap * H * 4, s), "memset");
+                K::native_expert_grouped(L, G.d_ptr, G.d_start, G.d_n, G.d_dst, G.d_tok, 64, 64, dv[d].xq,
+                                         dv[d].scr, dv[d].out, s);
+                ck(cudaStreamSynchronize(s), "paired gate/up");
+                const auto paired = down(dv[d].out, (size_t) K::kDmCap * H);
+                report("gate/up pairs vs wide window", l, ndiff_rows(a, paired, rows), rows.size() * H);
+            }
             {   // groups past the rows a tile holds (the persistent kernel runs them in tiles), up to a group of 64
                 Groups W;
                 const int wsizes[] = {13, 16, 25, 32, 40, 64};
@@ -254,9 +273,10 @@ int main(int argc, char** argv) {
                 report(d ? "peer math, wide groups (device 1)" : "peer math, wide groups (device 0)", l,
                        ndiff_rows(wa, wb, wrows), wrows.size() * H);
             }
-            const bool iq_ref = kq && dt == GGML_TYPE_Q5_1 &&
-                                (gt == GGML_TYPE_IQ2_S || gt == GGML_TYPE_IQ3_XXS || gt == GGML_TYPE_IQ3_S);
-            if (d == 0 && (iq_ref || a3b_kq || a3b_gsq || (nvfp4 && a3b))) {
+            const bool iq_ref = kq && ((dt == GGML_TYPE_Q5_1 &&
+                                        (gt == GGML_TYPE_IQ2_S || gt == GGML_TYPE_IQ3_XXS || gt == GGML_TYPE_IQ3_S)) ||
+                                       (a3b_kq && dt == GGML_TYPE_Q4_K));
+            if (d == 0 && (iq_ref || ref_down || (nvfp4 && a3b))) {
                 const auto xq = down(static_cast<const uint8_t*>(dv[d].xq), (size_t) MT * H / 32 * 36);
                 check_iq_q5_reference(L, blobs, xq, G, b, l, dv[d].blob);
 
@@ -279,7 +299,7 @@ int main(int argc, char** argv) {
                 ck(cudaStreamSynchronize(s), "singleton peer math");
                 const auto singleton = down(dv[d].out2, (size_t) K::kDmCap * H);
                 report("peer math (alone vs group)", l, ndiff_rows(b, singleton, rows), rows.size() * H);
-                if ((nvfp4 && a3b) || a3b_k_down) {
+                if (ref_down || (nvfp4 && a3b)) {
                     // the same entries, written to other rows: a token's row does not follow its place in the window
                     std::vector<int32_t> shifted((size_t) e);
                     for (int i = 0; i < e; ++i) shifted[(size_t) i] = (G.dst[(size_t) i] + 17) % (int) K::kDmCap;
@@ -322,8 +342,6 @@ int main(int argc, char** argv) {
         float* d_parts = dmal<float>((size_t) K::kDmCap * H);
         float* d_hit = dmal<float>((size_t) K::kDmCap * H);
         unsigned int* d_ctr = dmal<unsigned int>(4);
-        void* d_vscr = dmal<uint8_t>(K::dec_moe_vram_scratch_bytes((int) FF));
-        unsigned int* d_vsync = dmal<unsigned int>(K::kDmCap + 1);
         constexpr int RINGS = 48;
         K::DmRing* h_rings = hmap<K::DmRing>(RINGS);
         float* h_x = hmap<float>((size_t) RINGS * MT * H);
@@ -337,7 +355,7 @@ int main(int argc, char** argv) {
         LayerCase c{.bench = bench, .a3b = a3b, .s0 = s0, .s1 = s1, .rng = rng, .nd = nd, .l = l, .L = L,
                     .peer_ok = peer_ok, .blobs = blobs, .x = x, .dv = dv, .d_res0 = d_res0, .d_res1 = d_res1, .res0 = res0, .res1 = res1,
                     .d_plan = d_plan, .d_xq2 = d_xq2, .d_ids = d_ids, .d_w = d_w, .d_sh = d_sh, .d_bo = d_bo, .d_bo2 = d_bo2, .d_parts = d_parts,
-                    .d_hit = d_hit, .d_ctr = d_ctr, .d_vscr = d_vscr, .d_vsync = d_vsync, .h_rings = h_rings, .h_x = h_x, .h_xq = h_xq, .h_words = h_words,
+                    .d_hit = d_hit, .d_ctr = d_ctr, .h_rings = h_rings, .h_x = h_x, .h_xq = h_xq, .h_words = h_words,
                     .h_cpu = h_cpu, .h_peer = h_peer, .h_ymiss = h_ymiss, .xq_stride = xq_stride};
         for (int T : Ts) {
             window_checks(c, T);

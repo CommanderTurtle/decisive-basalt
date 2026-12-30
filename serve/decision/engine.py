@@ -82,7 +82,8 @@ class Decisions:
                     result = self.evaluate((parsed[0], fields, *parsed[2:6]), control, started, system_one,
                                            picture, layout, remaining)
                 finally:
-                    self.svc.drop_embeddings(picture and picture.embeddings)
+                    if picture:
+                        self.svc.drop_embeddings(picture.embeddings)
                 if not system_one:
                     return result
                 remaining -= result["usage"]["scored_rows"]
@@ -127,7 +128,7 @@ class Decisions:
             # Complete continuations are encoded together: BPE may cross the JSON value boundary.
             tokens = self.svc.tok.encode(rendered + tail, parse_special=True, plain=plain, cuts=cuts)
             if counts and not prefix:
-                tokens = self.svc.expand_image_pads(tokens, counts)
+                tokens = self.svc._expand_images(tokens, counts)
             schema.require(bool(tokens) and len(prefix) + len(tokens) + 9 <= self.svc.engine.max_context,
                            "decision prompt exceeds the context; requests are never truncated")
             return tokens

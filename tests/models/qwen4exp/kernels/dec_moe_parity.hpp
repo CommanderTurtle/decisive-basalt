@@ -3,17 +3,18 @@
 #include "basalt/artifact/gguf_reader.hpp"
 #include "basalt/ggml/ggml.h"
 #include "basalt/models/qwen4exp/kernels/dec_moe.hpp"
+#include "dec_moe_peer_math.hpp"
 #include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
 #include "basalt/kernels/elementwise.hpp"
 #include "basalt/kernels/iq_kernels.hpp"
 #include "basalt/models/qwen4exp/kernels/native_moe.hpp"
 #include "basalt/models/qwen4exp/kernels/s2_expert_grouped.hpp"
+#include "basalt/platform/clock.hpp"
 
 #include <cuda_runtime.h>
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -21,7 +22,6 @@
 #include <functional>
 #include <memory>
 #include <random>
-#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -141,6 +141,13 @@ inline void kq_fix_scales(uint8_t* p, size_t bytes, int type, std::mt19937& rng)
     }
     std::uniform_int_distribution<int> ex(2, 5), man(0, 1023);
     for (size_t o = 0; o + bs <= bytes; o += bs) {
+        if (type == 10 || type == 11) {   // Q2_K: {d, dmin} at offset 80; Q3_K: d at offset 108
+            for (int j = 0; j < (type == 10 ? 2 : 1); ++j) {
+                const uint16_t h = (uint16_t) ((ex(rng) << 10) | man(rng));
+                std::memcpy(p + o + (type == 10 ? 80 : 108) + 2 * j, &h, 2);
+            }
+            continue;
+        }
         if (type == 14) {   // Q6_K: the fp16 scale ends the block
             const uint16_t h = (uint16_t) ((ex(rng) << 10) | man(rng));
             std::memcpy(p + o + 208, &h, 2);
@@ -228,8 +235,6 @@ struct LayerCase {
     float*& d_parts;
     float*& d_hit;
     unsigned int*& d_ctr;
-    void*& d_vscr;
-    unsigned int*& d_vsync;
     K::DmRing*& h_rings;
     float*& h_x;
     uint8_t*& h_xq;
@@ -242,5 +247,7 @@ struct LayerCase {
 
 void window_checks(LayerCase& c, int T);
 void two_card_checks(LayerCase& c);
+// --a3b-exl3: the peer's EXL3/STQ product at the real geometries against native_expert_grouped and a CPU double reference
+void exl3_peer_checks(bool bench);
 
 }  // namespace dec_moe_parity_test

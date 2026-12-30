@@ -2,6 +2,7 @@
 // test can give them any machine. What the machine is asked lives in doctor_run.cpp.
 #include "doctor.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -65,11 +66,10 @@ Finding check_gpus(const std::vector<DoctorCard>& cards, bool known, int build_c
                  (c.name.empty() ? std::string("(unnamed)") : c.name) + " (" +
                  (cc_known ? cc_text(c.cc_major, c.cc_minor) : std::string("compute capability unknown")) + ")";
     }
-    if (build_cc == 89 && !usable) {
-        const std::string reason = cards.empty() ? "no GPU is visible (CUDA_VISIBLE_DEVICES may hide them)"
-                                                 : "no compatible GPU is visible (found " + found + ")";
-        return {true, reason + ": this build needs an Ada Lovelace GPU of compute capability " + need};
-    }
+    if (build_cc == 89 && !usable)
+        return {true, (cards.empty() ? std::string("no GPU is visible (CUDA_VISIBLE_DEVICES may hide them)")
+                                     : "no compatible GPU is visible (found " + found + ")") +
+                          ": this build needs an Ada Lovelace GPU of compute capability " + need};
     if (cards.empty())
         return {true, "no GPU is visible (CUDA_VISIBLE_DEVICES may hide them): Basalt needs a Blackwell GPU of compute "
                       "capability " + need};
@@ -89,12 +89,33 @@ Finding check_ram(unsigned long long total_mib, unsigned long long available_mib
     return {false, have};
 }
 
+Finding check_commit(unsigned long long available_mib, unsigned long long vram_mib) {
+    const unsigned long long floor_mib = std::max(kCommitWarnMib, vram_mib + vram_mib / 4);
+    const std::string have = "commit charge: " + std::to_string(available_mib / 1024) + " GiB free";
+    if (available_mib < floor_mib)
+        return {false,
+                have + " (RAM plus page file; GPU memory counts too): make the page file larger or close other programs "
+                       "if pinned allocations fall back",
+                true, "commit"};
+    return {false, have, false, "commit"};
+}
+
 Finding check_wsl(const std::string& os_name) {
     if (os_name != "WSL2") return {};
     return {false,
             "WSL2 limits CUDA page-locked host memory far below guest RAM: lower --conversation-cache-mib / "
             "--checkpoint-pool-mib or use --vision cpu if pinned allocations fail",
             true, "wsl"};
+}
+
+Finding check_video(const std::string& version, const std::string& path, const std::string& why) {
+    if (!version.empty())
+        return {false, "video input: " + version + (path.empty() ? "" : " from " + path), false, "video"};
+    const std::string reason = why.empty() ? "FFmpeg's libraries did not load" : why;
+    return {false,
+            "video input is off (" + reason + "): install FFmpeg 6, 7, 8 or 9 to read video "
+            "(docs/platforms.md#ffmpeg-for-video); images and text work without it",
+            true, "video"};
 }
 
 std::string machine_json(const MachineReport& r) {
