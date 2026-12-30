@@ -14,6 +14,10 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(BUILD_TESTING "Build the tests and parity programs" OFF)
+option(BASALT_COMPACT "Enable the independent basalt-compact build target" OFF)
+if(BASALT_COMPACT)
+  include(cmake/compact.cmake)
+endif()
 # Covers the project's own C++ and CUDA sources only; off by default so a newer compiler's new warning cannot break a user build.
 option(WERROR "Treat compiler warnings as errors" OFF)
 if(BUILD_TESTING)

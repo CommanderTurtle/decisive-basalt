@@ -1,5 +1,7 @@
 # Speech input for Flash Next
 
+For Qwen4-35B-A3B, NemoChonk and Muse Glimmer, use the [compact target](compact.md) and its own converter.
+
 A single `.basalt` holds the language weights, optional vision projector and `audio/mmproj`.
 Start it with `bin/basalt serve MODEL.basalt`. The server discovers speech per model. The first
 recording verifies the audio section and maps it read-only. Refresh the server dependencies
