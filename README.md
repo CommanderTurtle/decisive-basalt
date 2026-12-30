@@ -10,6 +10,8 @@ git clone --branch feat/parallel-decision https://github.com/CommanderTurtle/dec
 git clone --branch 876e47e-feat/parallel-decision https://github.com/CommanderTurtle/decisive-basalt
 ```
 
+The default build stays on Flash Next v1. The [optional compact build](docs/compact.md) adds a separate Blackwell binary for newer packs.
+
 #### `sm89` — Nvidia Lovelace, following [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada)
 ```bash
 git clone --branch sm_89-feat/parallel-decision https://github.com/CommanderTurtle/decisive-basalt

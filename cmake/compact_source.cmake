@@ -1,6 +1,6 @@
 # Run from the outer build directory. Only the local, pinned commit supplies source and server code.
 cmake_minimum_required(VERSION 3.24)
-set(_pin "1b1198d6ede7b8271f482e1c57686cc616532c15")
+set(_pin "1e89e58cab678362e6fd577364a8a324525ebb7f")
 set(_root "${CMAKE_CURRENT_BINARY_DIR}/compact")
 set(_top CMakeLists.txt LICENSE THIRD_PARTY_LICENSES pyproject.toml uv.lock .github/workflows/release.yml)
 set(_trees cmake include src serve data tools)
@@ -67,7 +67,7 @@ execute_process(
   OUTPUT_FILE "${_archive}" RESULT_VARIABLE _rc)
 if(NOT _rc EQUAL 0)
   file(REMOVE "${_archive}")
-  message(FATAL_ERROR "basalt-compact: cannot archive ${_pin}; this checkout needs the pinned Git objects locally")
+  message(FATAL_ERROR "basalt-compact: cannot archive ${_pin}. To fetch the snapshot, run git fetch --no-tags origin ${_pin} in the source checkout and retry.")
 endif()
 file(ARCHIVE_EXTRACT INPUT "${_archive}" DESTINATION "${_stage}")
 file(REMOVE "${_archive}")

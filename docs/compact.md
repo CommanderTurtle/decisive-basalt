@@ -7,9 +7,10 @@ Run one server at a time on the default port.
 
 ## Build
 
-Use a full Git clone with the history of `feat/parallel-decision` available locally. In a
-single-branch clone, fetch that branch first. CMake takes the exact commit named in
-`cmake/compact_source.cmake` from the local Git database. The compact build needs CUDA 13 or newer.
+Stay on `876e47e-feat/parallel-decision`. CMake reads the exact commit in
+`cmake/compact_source.cmake` from the local Git database. In a single-branch or shallow clone,
+run the `git fetch` command printed by CMake if the snapshot is missing. This leaves the
+v1 checkout in place. The compact build needs CUDA 13 or newer.
 
 ```sh
 cmake -S . -B build-compact -DBASALT_COMPACT=ON
