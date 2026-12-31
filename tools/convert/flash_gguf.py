@@ -59,15 +59,20 @@ def _table(model, kv, path):
     if TABLE not in model.where:
         raise ConvertError("missing per_layer_token_embd.weight; give --ple TABLE.gguf from the same posttrain")
     g, t, p = model.where[TABLE]
+    check_table(t, p, kv, g.metadata)
+    for key in PLE:
+        if key in g.metadata:
+            kv.setdefault(key, g.metadata[key])
+
+
+def check_table(t, p, *metadata):
     if t.type_name not in ("Q8_0", "Q5_0", "IQ4_NL"):
         raise ConvertError(f"{p.name}: v1 needs a Q8_0, Q5_0 or IQ4_NL PLE table")
     if len(t.shape) != 2 or t.shape[0] != PLE_DIM or t.shape[1] < sum(VOCAB):
         raise ConvertError(f"{p.name}: expected PLE width {PLE_DIM} and at least {sum(VOCAB)} rows, got {t.shape}")
     for key, value in PLE.items():
-        if any(key in md and md[key] != value for md in (kv, g.metadata)):
+        if any(key in md and md[key] != value for md in metadata):
             raise ConvertError(f"{key} does not match v1's Flash Next PLE lookup")
-        if key in g.metadata:
-            kv.setdefault(key, g.metadata[key])
 
 
 def _draft(model, kv):

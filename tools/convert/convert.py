@@ -631,6 +631,55 @@ def requant_dense(a) -> None:
           f" max BF16-to-Q8_0 distance {plan.worst:.3f} steps -> {out}")
 
 
+def splice_ple(a) -> None:
+    from ple_donor import TABLE, pack_meta, read_donor
+
+    out = Path(a.out)
+    if out.exists() and not a.force and not a.dry_run:
+        die(f"{out} exists (use --force to overwrite)")
+    base = ModelFile(str(a.splice))
+    meta = pack_meta(base)
+    ple = read_donor(a.ple, base, meta, out)
+    if a.dry_run:
+        return
+    tensors = meta["tensors"]
+    order = sorted(tensors, key=lambda n: tensors[n]["offset"])
+    conv = meta.setdefault("conversions", {}).setdefault("tensors", [])
+    conv[:] = [c for c in conv if c.get("name") != TABLE]
+    conv.append({"name": TABLE, **ple.conversion})
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        stage = Path(tmp) / "pack"
+        w = ModelWriter(str(stage))
+        job = Job(w)
+        try:
+            for sec in base.names():
+                if sec == "meta":
+                    continue
+                off, size = base.section(sec)
+                if sec != "gguf":
+                    job.file(sec, a.splice, off, size)
+                    if w.entries[-1][3] != base.sections[sec][2]:
+                        die(f"section {sec}: the copy's SHA-256 differs from {a.splice}'s")
+                    continue
+                start = time.time()
+                parts = [Stream(ple.nbytes, ple.chunks()) if n == TABLE
+                         else (base.path, off + tensors[n]["offset"], tensors[n]["bytes"]) for n in order]
+                offsets = w.add_parts("gguf", parts, TENSOR_ALIGN)
+                for n, offset in zip(order, offsets):
+                    tensors[n]["offset"] = offset
+                tensors[TABLE].update(type=ple.tensor.type_name, type_id=ple.tensor.type_id, bytes=ple.nbytes)
+                job._report("gguf", w.entries[-1][2], time.time() - start)
+            job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            w.close()
+        finally:
+            w.f.close()
+        if a.force:
+            os.replace(stage, out)
+        else:
+            os.link(stage, out)
+    print(f"done: {len(job.rows)} sections, {out.stat().st_size} bytes -> {out}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("Other layouts:")[0].rstrip(),
                                  epilog="For external drafters, profiles and checkpoint examples see docs/model-file.md.",
@@ -639,7 +688,10 @@ def main():
                     help="copy draft, vision, profile and hc8 from this v1 pack instead of using the GGUF's draft or --mmproj")
     ap.add_argument("--gguf", action="append", metavar="FILE",
                     help="the model's GGUF: shard 1 of a split model (the others are found beside it), or repeat per shard")
-    ap.add_argument("--ple", type=Path, metavar="TABLE.gguf", help="separate Flash Next n-gram table from the same posttrain")
+    ap.add_argument("--splice", type=Path, metavar="PACK.basalt",
+                    help="with --ple and --out: replace only a v1 Flash Next n-gram table")
+    ap.add_argument("--ple", type=Path, metavar="TABLE.gguf|DONOR.basalt",
+                    help="separate Flash Next table from the same posttrain; --splice also accepts a pack donor")
     ap.add_argument("--dry-run", action="store_true", help="check GGUF headers and layout without writing a pack")
     ap.add_argument("--no-mtp", action="store_true", help="omit the GGUF's embedded drafter")
     ap.add_argument("--mmproj", help="vision projector GGUF (prefer BF16; F16 is converted)")
@@ -666,6 +718,15 @@ def main():
     ap.add_argument("--workers", type=int, default=16, help="with --checkpoint: converter processes")
     ap.add_argument("--force", action="store_true", help="overwrite --out")
     a = ap.parse_args()
+    if a.splice is not None:
+        allowed = {"splice", "ple", "out", "force", "dry_run"}
+        if not a.ple or any(v != ap.get_default(k) for k, v in vars(a).items() if k not in allowed):
+            ap.error("--splice takes --ple TABLE.gguf|DONOR.basalt --out NEW [--dry-run] [--force]")
+        try:
+            splice_ple(a)
+        except (S.ConvertError, OSError, ValueError, KeyError, TypeError, AttributeError, struct.error) as e:
+            die(str(e))
+        return
     if (a.ple or a.no_mtp or a.dry_run) and (not a.gguf or a.checkpoint or a.requant_dense_q6k):
         ap.error("--ple, --no-mtp and --dry-run are for --gguf conversion only")
     if a.no_mtp and (a.mtp_source or a.sections_from or a.mtp_dense or a.draft_vocab):

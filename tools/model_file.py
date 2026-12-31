@@ -143,15 +143,17 @@ class ModelWriter:
 
 
 class ModelFile:
-    def __init__(self, path: str):
+    def __init__(self, path: str, *, versions: tuple[int, ...] = (VERSION,)):
         self.path = path
         with open(path, "rb") as f:
             head = f.read(HEADER_BYTES)
-        magic, version, n, file_bytes, _ = HEADER.unpack_from(head, 0)
+        magic, version, n, file_bytes, reserved = HEADER.unpack_from(head, 0)
         if magic != MAGIC:
             raise ValueError(f"{path}: not a .basalt model file")
-        if version != VERSION:
+        if version not in versions or version not in (1, 2):
             raise ValueError(f"{path}: model file version {version}, this build reads {VERSION}")
+        if version == 2 and reserved[:2] != b"\0\0":
+            raise ValueError(f"{path}: expected a single-file donor")
         if os.path.getsize(path) < file_bytes:
             raise ValueError(f"{path}: truncated ({os.path.getsize(path)} of {file_bytes} bytes)")
         self.sections: dict[str, tuple[int, int, bytes]] = {}

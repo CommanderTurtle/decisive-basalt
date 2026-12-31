@@ -94,6 +94,42 @@ class FlashConversion(TinyConversion):
             self.assertEqual(raw(f"blk.0.hc_{kind}_inject.weight"), np.arange(1280, 1296, dtype="<f4").tobytes())
         self.assertEqual(raw("blk.0.ssm_alpha.weight"), np.arange(4, 8, dtype="<f4").tobytes())
 
+    @patch.dict("gguf_writer.TYPE_IDS", IQ4_NL=20)
+    def test_splice_stored_ple(self):
+        self.write_table(fmt="IQ4_NL")
+        self.run_pack()
+        base = self.model()
+        self.write_table()
+        out = self.t / "q8.basalt"
+
+        def run(donor, target, *extra):
+            with patch.object(sys, "argv", ["convert.py", "--splice", base.path, "--ple", str(donor),
+                                             "--out", str(target), *extra]):
+                convert.main()
+
+        run(self.table, out, "--dry-run")
+        self.assertFalse(out.exists())
+        run(self.table, out)
+        for version in (1, 2):
+            with out.open("r+b") as f:
+                f.seek(8)
+                f.write(version.to_bytes(4, "little"))
+            target = self.t / f"copied-{version}.basalt"
+            run(out, target)
+            m = convert.ModelFile(str(target))
+            self.assertTrue(all(m.verify(s) for s in m.names()))
+            for sec in set(base.names()) - {"gguf", "meta"}:
+                self.assertEqual(m.read(sec), base.read(sec))
+            t = json.loads(m.read("meta"))["tensors"][flash.TABLE]
+            self.assertEqual((t["type"], t["type_id"]), ("Q8_0", 8))
+            self.assertEqual(m.read("gguf")[t["offset"]:t["offset"] + t["bytes"]], self.rows)
+        self.write_table(meta={"qwen4exp.ple.ngram_size": 4})
+        with self.assertRaisesRegex(SystemExit, "ngram_size"):
+            run(self.table, self.t / "bad.basalt")
+        with self.assertRaisesRegex(SystemExit, "differ"):
+            run(out, base.path, "--force")
+        self.assertTrue(all(base.verify(s) for s in base.names()))
+
     def test_dry_run_never_maps_or_writes(self):
         with patch.object(S.SourceModel, "bytes", side_effect=AssertionError):
             self.run_pack(dry_run=True)

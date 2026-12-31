@@ -1,6 +1,6 @@
 # Run from the outer build directory. Only the local, pinned commit supplies source and server code.
 cmake_minimum_required(VERSION 3.24)
-set(_pin "bb4eb46e5720612379567355c40122a01b0a80a0")
+set(_pin "5d10dbc25bb167187b8786083f076172d6c6bb70")
 set(_root "${CMAKE_CURRENT_BINARY_DIR}/compact")
 set(_top CMakeLists.txt LICENSE THIRD_PARTY_LICENSES pyproject.toml uv.lock .github/workflows/release.yml)
 set(_trees cmake include src serve data tools)

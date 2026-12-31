@@ -24,6 +24,15 @@ Muse Glimmer, add `"-DBASALT_MODELS=qwen4exp;mistral5;museglimmer"` to the first
 Choose just one with e.g. `-DBASALT_MODELS=mistral5`. Use a fresh build directory when the
 pinned revision changes. Keep packs and configuration outside the generated source tree.
 
+## Replace a Qwen n-gram table
+
+From the generated `build-compact/compact` directory, use the same [PLE splice](model-file.md#replace-the-flash-next-n-gram-table)
+commands for a modern Qwen4 MoE or Flash Next base. For a split pack, give part 1. For example:
+
+```sh
+.venv/bin/python tools/convert/convert.py --splice BASE.basalt --ple DONOR.basalt --out NEW.basalt --dry-run
+```
+
 ## Add speech
 
 From `build-compact/compact`, reuse a projector built from one of the [matched pairs](audio.md#build-a-model).

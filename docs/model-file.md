@@ -52,6 +52,20 @@ python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPRO
 For Flash Next [speech input](audio.md), add `--audio AUDIO.gguf` alongside the vision projector.
 The resulting file includes `audio/mmproj`; the server detects it automatically.
 
+## Replace the Flash Next n-gram table
+
+Use the same trained table at the desired precision, either in a GGUF or inside a single-file v1 or v2 pack.
+Check the types, dimensions and byte difference with `--dry-run`; omit it to write a new v1 pack:
+
+```sh
+python3 tools/convert/convert.py --splice BASE.basalt --ple TABLE.gguf --out NEW.basalt --dry-run
+python3 tools/convert/convert.py --splice BASE.basalt --ple DONOR.basalt --out NEW.basalt
+```
+
+Both donor types work with either command. The converter copies the encoded rows and keeps all other weights
+byte for byte. Allow space for the full new file. Matching lookup settings alone cannot establish the same
+posttrain. For Qwen4-35B or a modern base pack, use the [compact converter](compact.md#replace-a-qwen-n-gram-table).
+
 ## Packs
 
 A pack you convert yourself from a GGUF, without the official files' expert profile, hc8 copies and tuned drafter, will be significantly slower than the official `.basalt` files. How precision is handled and how quality is measured: [precision](precision/index.md).
