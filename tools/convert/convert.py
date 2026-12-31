@@ -618,6 +618,9 @@ def main():
         ap.error("--engram requires a Hy4.1-flash GSQ-RCO --gguf")
     prepare_audio(ap, a)
     _PART_CUT = (a.out, int(a.max_part_gb * 1e9)) if a.out and not (a.into or a.dry_run or a.verify) else None
+    if a.ple is not None:
+        splice_ple(a)
+        return
     if a.mtp:
         if not a.splice or not a.checkpoint or not a.out or a.one_copy or a.ple_q or a.head_i8 or a.hc_fp8 or a.drafter \
                 or a.dense_i8 or a.into or a.undo_dir or a.roll_back or a.dspark or a.dfly or a.gguf or a.sections_from:
