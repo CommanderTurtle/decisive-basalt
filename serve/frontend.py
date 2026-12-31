@@ -123,14 +123,25 @@ def _parts_of(content):
     """Message content for the template: a string without images, else its list of text and image items."""
     if not _has_image(content):
         return _text_of(content)
-    items = []
+    items, pending = [], []
+
+    def flush():
+        if pending:
+            items.append({"type": "text", "text": "".join(pending)})
+            pending.clear()
+
     for part in content:
         if not isinstance(part, dict):
             continue
         if part.get("type") in IMAGE_PARTS:
+            flush()
             items.append({"type": "image", "source": _image_source(part)})
         elif part.get("type") in ("text", "input_text", None) and "text" in part:
-            items.append({"type": "text", "text": part.get("text", "")})
+            text = part.get("text")
+            if text is not None and not isinstance(text, str):
+                raise ValueError("content text must be a string")
+            pending.append(text or "")
+    flush()
     return items
 
 

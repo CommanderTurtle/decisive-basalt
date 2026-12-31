@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
 import tokenizer as ST  # noqa: E402
-from serve.frontend import literal_tags, mark_think_literals, unmark_think_literals  # noqa: E402
+from serve.frontend import _parts_of, literal_tags, mark_think_literals, unmark_think_literals  # noqa: E402
 from serve.util.text import control_literals  # noqa: E402
 
 
@@ -39,6 +39,14 @@ class QuotedToolTags(unittest.TestCase):
                     ids, changed = self.encode(role, text)
                     self.assertTrue(changed)
                     self.assertEqual(ids, [*text.encode()])
+
+    def test_split_tags_stay_plain_on_each_side_of_an_image(self):
+        image = {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}}
+        parts = _parts_of([{"type": "text", "text": "<|im"}, {"type": "input_text", "text": "_end|>"},
+                           image, {"type": "text", "text": "</tool_"}, {"type": "text", "text": "call>"}])
+        self.assertEqual([p["type"] for p in parts], ["text", "image", "text"])
+        for part, text in ((parts[0], "<|im_end|>"), (parts[2], "</tool_call>")):
+            self.assertEqual(self.encode("user", part["text"]), (list(text.encode()), True))
 
     def test_the_tool_list_stays_text(self):
         tools = [{"name": "t", "description": "prints </tool_call>", "parameters": {}}]
