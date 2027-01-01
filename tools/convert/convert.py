@@ -639,14 +639,24 @@ def splice_ple(a) -> None:
         die(f"{out} exists (use --force to overwrite)")
     base = ModelFile(str(a.splice))
     meta = pack_meta(base)
+    conversions = meta.setdefault("conversions", {})
+    if not isinstance(conversions, dict):
+        die(f"{a.splice}: meta.conversions must be an object")
+    convs = conversions.setdefault("tensors", [])
+    if not isinstance(convs, list) or any(not isinstance(c, dict) for c in convs):
+        die(f"{a.splice}: meta.conversions.tensors must be a list of objects")
+    rec = [i for i, c in enumerate(convs) if c.get("name") == TABLE]
+    if len(rec) > 1:
+        die(f"{a.splice}: meta.conversions has {len(rec)} records of {TABLE}")
     ple = read_donor(a.ple, base, meta, out)
     if a.dry_run:
         return
     tensors = meta["tensors"]
     order = sorted(tensors, key=lambda n: tensors[n]["offset"])
-    conv = meta.setdefault("conversions", {}).setdefault("tensors", [])
-    conv[:] = [c for c in conv if c.get("name") != TABLE]
-    conv.append({"name": TABLE, **ple.conversion})
+    if rec:
+        convs[rec[0]] = {"name": TABLE, **ple.conversion}
+    else:
+        convs.append({"name": TABLE, **ple.conversion})
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage = Path(tmp) / "pack"
         w = ModelWriter(str(stage))

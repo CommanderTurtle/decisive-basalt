@@ -130,6 +130,23 @@ class FlashConversion(TinyConversion):
             run(out, base.path, "--force")
         self.assertTrue(all(base.verify(s) for s in base.names()))
 
+    def test_splice_conversion_records(self):
+        self.run_pack()
+        original = self.model()
+        meta = json.loads(original.read("meta"))
+        base, out = self.t / "base.basalt", self.t / "new.basalt"
+        args = ["convert.py", "--splice", str(base), "--ple", original.path, "--out", str(out)]
+        for records in (None, {"tensors": None}, {"tensors": [None]}, {"tensors": [{"name": flash.TABLE}] * 2}):
+            with self.subTest(records=records):
+                writer = convert.ModelWriter(str(base))
+                writer.add_bytes("gguf", original.read("gguf"))
+                writer.add_bytes("meta", json.dumps(dict(meta, conversions=records)).encode())
+                writer.close()
+                for flags in (["--dry-run"], []):
+                    with patch.object(sys, "argv", args + flags), self.assertRaisesRegex(SystemExit, r"meta\.conversions"):
+                        convert.main()
+                    self.assertFalse(out.exists())
+
     def test_dry_run_never_maps_or_writes(self):
         with patch.object(S.SourceModel, "bytes", side_effect=AssertionError):
             self.run_pack(dry_run=True)
