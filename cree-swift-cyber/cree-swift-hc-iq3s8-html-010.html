@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pelican Riding a Bicycle</title>
+<style>
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#bfe6f5; }
+  svg { width:min(92vw, 820px); height:auto; border-radius:14px; box-shadow:0 8px 24px rgba(0,0,0,.15); }
+  .wheel { transform-box: fill-box; transform-origin: center; animation: spin 1s linear infinite; }
+  .crank { transform-box: fill-box; transform-origin: center; animation: spin 1s linear infinite; }
+  .cloud { animation: drift 14s linear infinite; }
+  .cloud.slow { animation-duration: 22s; animation-delay: -8s; }
+  .road-dash { animation: dash .5s linear infinite; }
+  .rider { animation: bob 1s ease-in-out infinite; }
+  .wing { transform-box: fill-box; transform-origin: top left; animation: flap 1s ease-in-out infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes drift { from { transform: translateX(960px); } to { transform: translateX(-160px); } }
+  @keyframes dash { to { stroke-dashoffset: 60; } }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes flap { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-14deg); } }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 800 500" role="img" aria-label="A pelican riding a bicycle">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#aee3f7"/><stop offset="1" stop-color="#eaf8fe"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#sky)"/>
+  <circle cx="690" cy="80" r="42" fill="#ffd75e"/>
+  <g class="cloud" fill="#ffffff" opacity=".9">
+    <ellipse cx="120" cy="90" rx="55" ry="20"/><ellipse cx="160" cy="78" rx="40" ry="16"/>
+  </g>
+  <g class="cloud slow" fill="#ffffff" opacity=".8">
+    <ellipse cx="420" cy="140" rx="60" ry="18"/><ellipse cx="470" cy="128" rx="38" ry="14"/>
+  </g>
+  <rect y="438" width="800" height="62" fill="#9ed08a"/>
+  <line class="road-dash" x1="0" y1="452" x2="800" y2="452" stroke="#f4f7f2" stroke-width="6" stroke-dasharray="30 30"/>
+  <g stroke="#3b4a5a" stroke-width="7" fill="none">
+    <circle cx="270" cy="380" r="58"/>
+    <circle cx="540" cy="380" r="58"/>
+    <path d="M270 380 L400 380 L470 288 L540 380"/>
+    <path d="M400 380 L360 288 L470 288"/>
+    <path d="M470 288 L500 268"/>
+  </g>
+  <g class="wheel" stroke="#7c8b9c" stroke-width="4">
+    <line x1="270" y1="328" x2="270" y2="432"/><line x1="218" y1="380" x2="322" y2="380"/>
+    <line x1="233" y1="343" x2="307" y2="417"/><line x1="307" y1="343" x2="233" y2="417"/>
+  </g>
+  <g class="wheel" stroke="#7c8b9c" stroke-width="4">
+    <line x1="540" y1="328" x2="540" y2="432"/><line x1="488" y1="380" x2="592" y2="380"/>
+    <line x1="503" y1="343" x2="577" y2="417"/><line x1="577" y1="343" x2="503" y2="417"/>
+  </g>
+  <g>
+    <line x1="400" y1="380" x2="400" y2="424" stroke="#3b4a5a" stroke-width="6">
+      <animateTransform attributeName="transform" type="rotate" from="0 400 380" to="360 400 380" dur="1s" repeatCount="indefinite"/>
+    </line>
+    <rect x="384" y="376" width="32" height="8" rx="3" fill="#3b4a5a"/>
+  </g>
+  </g>
+  <g class="rider">
+    <line x1="368" y1="306" x2="400" y2="424" stroke="#f2a541" stroke-width="9" stroke-linecap="round">
+      <animate attributeName="x2" values="400;356;400;444;400" dur="1s" repeatCount="indefinite"/>
+      <animate attributeName="y2" values="424;380;336;380;424" dur="1s" repeatCount="indefinite"/>
+    </line>
+    <ellipse cx="350" cy="278" rx="62" ry="42" fill="#fdfdfd" stroke="#3b4a5a" stroke-width="5"/>
+    <path class="wing" d="M330 268 Q380 238 400 273 Q370 293 335 283 Z" fill="#e8eef2" stroke="#3b4a5a" stroke-width="4"/>
+    <circle cx="408" cy="218" r="26" fill="#fdfdfd" stroke="#3b4a5a" stroke-width="5"/>
+    <path d="M428 214 L500 232 L430 240 Z" fill="#f2a541" stroke="#3b4a5a" stroke-width="4"/>
+    <path d="M430 228 Q480 250 432 240" fill="#f7c46f" stroke="#3b4a5a" stroke-width="3"/>
+    <circle cx="416" cy="210" r="4" fill="#3b4a5a"/>
+  </g>
+</svg>
+</body>
+</html>

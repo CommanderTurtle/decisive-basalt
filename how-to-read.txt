@@ -1,0 +1,10 @@
+`000`
+
+first bit = nudge to improve
+(without specific help)
+
+second bit = breaking bug fix
+(or elephant in the room mentioned minimally)
+
+third bit = looped. attempted again
+(worst, had to spawn new session or simply have loop guard)

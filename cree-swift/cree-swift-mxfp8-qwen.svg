@@ -1,0 +1,215 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-labelledby="ttl dsc">
+  <title id="ttl">Qwen wearing Beats headphones</title>
+  <desc id="dsc">Animated SVG: the purple Qwen hexagonal mark wears red Beats headphones while colorful music notes and sound waves radiate outward.</desc>
+
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="78%">
+      <stop offset="0%" stop-color="#2c1a55"/>
+      <stop offset="55%" stop-color="#170f30"/>
+      <stop offset="100%" stop-color="#0a0716"/>
+    </radialGradient>
+
+    <linearGradient id="qwen" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#a78bfa"/>
+      <stop offset="45%" stop-color="#7c5cf0"/>
+      <stop offset="100%" stop-color="#c026d3"/>
+    </linearGradient>
+
+    <linearGradient id="qwenLite" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e9d5ff"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+
+    <linearGradient id="beats" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ff6b61"/>
+      <stop offset="100%" stop-color="#c81e1e"/>
+    </linearGradient>
+
+    <linearGradient id="cupG" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#41414d"/>
+      <stop offset="100%" stop-color="#141419"/>
+    </linearGradient>
+
+    <linearGradient id="eqG" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#f472b6"/>
+    </linearGradient>
+
+    <radialGradient id="glowG" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#7c3aed" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
+
+    <filter id="drop" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+
+    <!-- music note shapes -->
+    <g id="n8">
+      <ellipse cx="-8" cy="16" rx="11" ry="8" transform="rotate(-22 -8 16)"/>
+      <rect x="1.5" y="-26" width="4.5" height="43" rx="2"/>
+      <path d="M6 -26 C21 -21 26 -8 21 5 C20 -6 15 -14 6 -16 Z"/>
+    </g>
+    <g id="n4">
+      <ellipse cx="-7" cy="16" rx="11" ry="8" transform="rotate(-22 -7 16)"/>
+      <rect x="2.5" y="-24" width="4.5" height="41" rx="2"/>
+    </g>
+    <g id="n2">
+      <ellipse cx="-16" cy="18" rx="10.5" ry="7.5" transform="rotate(-22 -16 18)"/>
+      <ellipse cx="14" cy="12" rx="10.5" ry="7.5" transform="rotate(-22 14 12)"/>
+      <rect x="-7" y="-18" width="4.2" height="37" rx="2"/>
+      <rect x="23" y="-24" width="4.2" height="37" rx="2"/>
+      <path d="M-7 -18 L27.2 -24 L27.2 -13 L-7 -7 Z"/>
+    </g>
+  </defs>
+
+  <style><![CDATA[
+    #char{animation:bob 4.2s ease-in-out infinite;transform-origin:400px 400px}
+    @keyframes bob{0%,100%{transform:translateY(0px) rotate(-2deg)}50%{transform:translateY(-18px) rotate(2deg)}}
+
+    #glow{animation:pulse 4.2s ease-in-out infinite;transform-origin:400px 400px}
+    @keyframes pulse{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:.8;transform:scale(1.07)}}
+
+    .note{transform-box:fill-box;transform-origin:center;opacity:0;animation:flyUL 4s ease-out infinite}
+    .fUL{animation-name:flyUL}
+    .fUR{animation-name:flyUR}
+    .fU{animation-name:flyU}
+    .fL{animation-name:flyL}
+    .fR{animation-name:flyR}
+
+    @keyframes flyUL{0%{transform:translate(0px,0px) scale(.25) rotate(0deg);opacity:0}12%{opacity:1}72%{opacity:1}100%{transform:translate(-180px,-220px) scale(1.15) rotate(-22deg);opacity:0}}
+    @keyframes flyUR{0%{transform:translate(0px,0px) scale(.25) rotate(0deg);opacity:0}12%{opacity:1}72%{opacity:1}100%{transform:translate(180px,-220px) scale(1.15) rotate(22deg);opacity:0}}
+    @keyframes flyU{0%{transform:translate(0px,0px) scale(.25) rotate(0deg);opacity:0}12%{opacity:1}72%{opacity:1}100%{transform:translate(0px,-250px) scale(1.1) rotate(8deg);opacity:0}}
+    @keyframes flyL{0%{transform:translate(0px,0px) scale(.25) rotate(0deg);opacity:0}12%{opacity:1}72%{opacity:1}100%{transform:translate(-230px,-30px) scale(1.05) rotate(-14deg);opacity:0}}
+    @keyframes flyR{0%{transform:translate(0px,0px) scale(.25) rotate(0deg);opacity:0}12%{opacity:1}72%{opacity:1}100%{transform:translate(230px,-30px) scale(1.05) rotate(14deg);opacity:0}}
+
+    .cP{fill:#ddd6fe}.cK{fill:#67e8f9}.cR{fill:#fb7185}.cY{fill:#fcd34d}.cG{fill:#86efac}
+
+    .eq{transform-box:fill-box;transform-origin:center bottom;animation:eq 1.1s ease-in-out infinite}
+    @keyframes eq{0%,100%{transform:scaleY(.28)}50%{transform:scaleY(1.25)}}
+
+    .tw{animation:tw 2.6s ease-in-out infinite}
+    @keyframes tw{0%,100%{opacity:.15}50%{opacity:.75}}
+  ]]></style>
+
+  <rect width="800" height="800" fill="url(#bg)"/>
+
+  <!-- ambient expanding rings -->
+  <g fill="none" stroke="#a855f7" stroke-width="2">
+    <circle cx="400" cy="400" r="160" opacity="0">
+      <animate attributeName="r" values="150;430" dur="5.5s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;0.22;0" dur="5.5s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="400" cy="400" r="160" opacity="0">
+      <animate attributeName="r" values="150;430" dur="5.5s" begin="2.75s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;0.22;0" dur="5.5s" begin="2.75s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <circle id="glow" cx="400" cy="400" r="280" fill="url(#glowG)"/>
+
+  <!-- sparkles -->
+  <g fill="#c4b5fd">
+    <circle class="tw" cx="120" cy="150" r="3"/>
+    <circle class="tw" cx="690" cy="120" r="2.5" style="animation-delay:.7s"/>
+    <circle class="tw" cx="90" cy="560" r="2.5" style="animation-delay:1.3s"/>
+    <circle class="tw" cx="720" cy="520" r="3" style="animation-delay:1.9s"/>
+    <circle class="tw" cx="640" cy="680" r="2" style="animation-delay:.4s"/>
+    <circle class="tw" cx="170" cy="700" r="2.5" style="animation-delay:2.2s"/>
+  </g>
+
+  <!-- sound waves from the ear cups -->
+  <g fill="none" stroke="#ff6b61" stroke-width="4">
+    <circle cx="268" cy="400" r="40" opacity="0">
+      <animate attributeName="r" values="42;150" dur="2.6s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;.5;0" dur="2.6s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="268" cy="400" r="40" opacity="0">
+      <animate attributeName="r" values="42;150" dur="2.6s" begin="1.3s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;.5;0" dur="2.6s" begin="1.3s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="532" cy="400" r="40" opacity="0">
+      <animate attributeName="r" values="42;150" dur="2.6s" begin="0.65s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;.5;0" dur="2.6s" begin="0.65s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="532" cy="400" r="40" opacity="0">
+      <animate attributeName="r" values="42;150" dur="2.6s" begin="1.95s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;.5;0" dur="2.6s" begin="1.95s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <!-- CHARACTER -->
+  <g id="char">
+    <g filter="url(#drop)">
+      <!-- Qwen hexagonal ribbon with signature notch -->
+      <path d="M535 400 L467.5 283 L332.5 283 L265 400 L332.5 517 L467.5 517 Z"
+            fill="none" stroke="url(#qwen)" stroke-width="36" stroke-linejoin="round"
+            stroke-dasharray="35 65 710.6"/>
+      <!-- edge highlight -->
+      <path d="M332.5 283 L265 400" fill="none" stroke="#e9d5ff" stroke-width="9" stroke-linecap="round" opacity=".3"/>
+      <!-- Q tail -->
+      <path d="M432 452 L548 572" fill="none" stroke="url(#qwen)" stroke-width="36" stroke-linecap="round"/>
+      <!-- inner ribbon ring -->
+      <path d="M474.25 400 L437.1 335.65 L362.9 335.65 L325.75 400 L362.9 464.35 L437.1 464.35 Z"
+            fill="none" stroke="url(#qwenLite)" stroke-width="12" stroke-linejoin="round" opacity=".7"/>
+      <!-- center diamond -->
+      <path d="M400 374 L424 400 L400 426 L376 400 Z" fill="url(#qwenLite)" opacity=".9"/>
+    </g>
+
+    <!-- BEATS HEADPHONES -->
+    <g>
+      <path d="M268 366 C268 192 532 192 532 366" fill="none" stroke="url(#beats)" stroke-width="26" stroke-linecap="round"/>
+      <path d="M268 366 C268 206 532 206 532 366" fill="none" stroke="#7f1d1d" stroke-width="7" stroke-linecap="round" opacity=".45"/>
+
+      <rect x="252" y="342" width="32" height="26" rx="10" fill="url(#beats)"/>
+      <rect x="516" y="342" width="32" height="26" rx="10" fill="url(#beats)"/>
+
+      <!-- left cup -->
+      <g>
+        <rect x="234" y="348" width="68" height="104" rx="30" fill="url(#cupG)" stroke="url(#beats)" stroke-width="7"/>
+        <circle cx="268" cy="400" r="24" fill="url(#beats)"/>
+        <text x="268" y="411" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="bold" fill="#ffffff">b</text>
+        <circle class="tw" cx="268" cy="440" r="4" fill="#ff6b61"/>
+      </g>
+
+      <!-- right cup -->
+      <g>
+        <rect x="498" y="348" width="68" height="104" rx="30" fill="url(#cupG)" stroke="url(#beats)" stroke-width="7"/>
+        <circle cx="532" cy="400" r="24" fill="url(#beats)"/>
+        <text x="532" y="411" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="bold" fill="#ffffff">b</text>
+        <circle class="tw" cx="532" cy="440" r="4" fill="#ff6b61" style="animation-delay:1.1s"/>
+      </g>
+    </g>
+
+    <!-- MUSIC NOTES emitting outward -->
+    <g>
+      <use href="#n8" class="note fUL cP" x="238" y="352" style="animation-delay:0s"/>
+      <use href="#n4" class="note fL  cK" x="212" y="418" style="animation-delay:1.2s"/>
+      <use href="#n2" class="note fUL cR" x="246" y="318" style="animation-delay:2.4s"/>
+      <use href="#n8" class="note fL  cY" x="222" y="458" style="animation-delay:3.1s"/>
+
+      <use href="#n8" class="note fUR cG" x="558" y="352" style="animation-delay:0.6s"/>
+      <use href="#n4" class="note fR  cP" x="584" y="418" style="animation-delay:1.8s"/>
+      <use href="#n2" class="note fUR cK" x="550" y="318" style="animation-delay:2.9s"/>
+      <use href="#n8" class="note fR  cR" x="574" y="458" style="animation-delay:3.6s"/>
+
+      <use href="#n4" class="note fU  cY" x="400" y="238" style="animation-delay:1.5s"/>
+      <use href="#n8" class="note fUL cG" x="336" y="248" style="animation-delay:4.2s"/>
+      <use href="#n8" class="note fUR cP" x="464" y="248" style="animation-delay:3.3s"/>
+    </g>
+  </g>
+
+  <!-- EQUALIZER -->
+  <g fill="url(#eqG)">
+    <rect class="eq" x="265" y="655" width="18" height="70" rx="9" style="animation-delay:0s;animation-duration:1.05s"/>
+    <rect class="eq" x="307" y="655" width="18" height="70" rx="9" style="animation-delay:.18s;animation-duration:.9s"/>
+    <rect class="eq" x="349" y="655" width="18" height="70" rx="9" style="animation-delay:.36s;animation-duration:1.15s"/>
+    <rect class="eq" x="391" y="655" width="18" height="70" rx="9" style="animation-delay:.1s;animation-duration:.95s"/>
+    <rect class="eq" x="433" y="655" width="18" height="70" rx="9" style="animation-delay:.28s;animation-duration:1.1s"/>
+    <rect class="eq" x="475" y="655" width="18" height="70" rx="9" style="animation-delay:.05s;animation-duration:.85s"/>
+    <rect class="eq" x="517" y="655" width="18" height="70" rx="9" style="animation-delay:.22s;animation-duration:1s"/>
+  </g>
+
+  <text x="400" y="772" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="19" letter-spacing="7" fill="#a78bfa" opacity=".55">QWEN · BEATS</text>
+</svg>

@@ -1,0 +1,442 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" font-family="Georgia, 'Times New Roman', serif">
+  <defs>
+    <linearGradient id="skyNight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#050a1e"/><stop offset="1" stop-color="#101c3f"/>
+    </linearGradient>
+    <linearGradient id="skyPeace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0e2a4a"/><stop offset="1" stop-color="#2c5f8a"/>
+    </linearGradient>
+    <linearGradient id="skyWar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a0a05"/><stop offset="0.6" stop-color="#7a1f0a"/><stop offset="1" stop-color="#c84a12"/>
+    </linearGradient>
+    <linearGradient id="skyDawn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b2f5e"/><stop offset="0.7" stop-color="#e0763a"/><stop offset="1" stop-color="#f7c96b"/>
+    </linearGradient>
+    <linearGradient id="skyBloom" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f9c8d4"/><stop offset="1" stop-color="#fde8c9"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fdf6d8" stop-opacity="0.9"/><stop offset="1" stop-color="#fdf6d8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="avatarGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#9fe8ff" stop-opacity="0.95"/><stop offset="1" stop-color="#9fe8ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fireGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffb347" stop-opacity="0.9"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="iceGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cfeef7"/><stop offset="1" stop-color="#7fb6d4"/>
+    </linearGradient>
+    <linearGradient id="pillarGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5a4632"/><stop offset="0.5" stop-color="#8a6f4d"/><stop offset="1" stop-color="#4a3826"/>
+    </linearGradient>
+  </defs>
+
+  <!-- ============ SCENE 1: THE AVATAR & THE SPIRIT WORLD ============ -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.93;1" dur="9s" begin="0s" fill="freeze"/>
+    <rect width="960" height="600" fill="url(#skyNight)"/>
+    <circle cx="700" cy="120" r="120" fill="url(#moonGlow)"/>
+    <circle cx="700" cy="120" r="46" fill="#fdf6d8"/>
+    <circle cx="686" cy="108" r="8" fill="#e8dcb0" opacity="0.6"/>
+    <g fill="#ffffff">
+      <circle cx="80" cy="70" r="1.6"><animate attributeName="opacity" values="1;0.3;1" dur="3s" repeatCount="indefinite"/></circle>
+      <circle cx="200" cy="140" r="1.2"><animate attributeName="opacity" values="0.4;1;0.4" dur="4s" repeatCount="indefinite"/></circle>
+      <circle cx="330" cy="60" r="1.5"><animate attributeName="opacity" values="1;0.2;1" dur="5s" repeatCount="indefinite"/></circle>
+      <circle cx="470" cy="110" r="1.1"><animate attributeName="opacity" values="0.5;1;0.5" dur="3.5s" repeatCount="indefinite"/></circle>
+      <circle cx="880" cy="220" r="1.4"><animate attributeName="opacity" values="1;0.4;1" dur="4.5s" repeatCount="indefinite"/></circle>
+      <circle cx="140" cy="240" r="1.2"><animate attributeName="opacity" values="0.3;0.9;0.3" dur="6s" repeatCount="indefinite"/></circle>
+    </g>
+    <!-- spirit-world torii gate glowing over misty water -->
+    <g transform="translate(480,330)">
+      <ellipse cx="0" cy="150" rx="330" ry="46" fill="#16233f"/>
+      <rect x="-130" y="-90" width="18" height="240" fill="#3a1f2a"/>
+      <rect x="112" y="-90" width="18" height="240" fill="#3a1f2a"/>
+      <rect x="-170" y="-110" width="340" height="16" fill="#4a2a36"/>
+      <rect x="-150" y="-70" width="300" height="10" fill="#4a2a36"/>
+      <circle cx="0" cy="20" r="90" fill="url(#avatarGlow)">
+        <animate attributeName="r" values="80;100;80" dur="4s" repeatCount="indefinite"/>
+      </circle>
+      <!-- the avatar figure, bridging worlds -->
+      <g transform="translate(0,40)">
+        <circle cx="0" cy="-38" r="11" fill="#f2d3ab"/>
+        <path d="M-14 -30 L14 -30 L18 30 L-18 30 Z" fill="#2f6f8f"/>
+        <rect x="-3" y="-52" width="6" height="12" fill="#f2d3ab"/>
+        <path d="M-3 -52 q3 -8 6 0" stroke="#f2d3ab" stroke-width="3" fill="none"/>
+      </g>
+      <path d="M-320 150 q80 -14 160 0 t160 0 t160 0 t160 0" stroke="#3d5a80" stroke-width="3" fill="none" opacity="0.7">
+        <animate attributeName="d" values="M-320 150 q80 -14 160 0 t160 0 t160 0 t160 0;M-320 150 q80 10 160 0 t160 0 t160 0 t160 0;M-320 150 q80 -14 160 0 t160 0 t160 0 t160 0" dur="6s" repeatCount="indefinite"/>
+      </path>
+    </g>
+    <text x="480" y="568" text-anchor="middle" fill="#e8f2ff" font-size="21" font-style="italic" opacity="0">The Avatar has always existed — the bridge between the physical and spirit worlds.
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="9s" begin="0s" fill="freeze"/>
+    </text>
+  </g>
+
+  <!-- ============ SCENE 2: FOUR NATIONS IN PEACE ============ -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.93;1" dur="9s" begin="9s" fill="freeze"/>
+    <rect width="960" height="600" fill="url(#skyPeace)"/>
+    <circle cx="150" cy="100" r="34" fill="#fdf2c0"/>
+    <!-- Water Tribe: igloos and snow -->
+    <g>
+      <path d="M0 430 Q240 380 480 430 L480 600 L0 600 Z" fill="#dfeef5"/>
+      <path d="M60 430 a42 42 0 0 1 84 0 Z" fill="#f6fbfd" stroke="#b9d4e0" stroke-width="2"/>
+      <path d="M200 445 a30 30 0 0 1 60 0 Z" fill="#f6fbfd" stroke="#b9d4e0" stroke-width="2"/>
+      <path d="M330 425 a36 36 0 0 1 72 0 Z" fill="#f6fbfd" stroke="#b9d4e0" stroke-width="2"/>
+      <circle cx="102" cy="418" r="7" fill="#2f6f8f"/>
+      <circle cx="366" cy="412" r="7" fill="#2f6f8f"/>
+    </g>
+    <!-- Earth Kingdom: mountains and palace -->
+    <g>
+      <path d="M480 430 L600 250 L700 430 Z" fill="#5c6b52"/>
+      <path d="M640 430 L780 210 L960 430 Z" fill="#4a5a44"/>
+      <path d="M780 210 L812 260 L748 260 Z" fill="#e9efe6"/>
+      <rect x="560" y="380" width="90" height="50" fill="#8a7a5c"/>
+      <path d="M550 380 L605 340 L660 380 Z" fill="#6e5f45"/>
+    </g>
+    <!-- Air Temples: floating islands with gliders -->
+    <g>
+      <ellipse cx="760" cy="150" rx="80" ry="22" fill="#7d8f74"/>
+      <rect x="740" y="110" width="40" height="26" fill="#b04a2a"/>
+      <path d="M735 110 L760 92 L785 110 Z" fill="#8a3a20"/>
+      <g transform="translate(620,180)">
+        <animateTransform attributeName="transform" type="translate" values="620 180; 660 165; 620 180" dur="7s" repeatCount="indefinite"/>
+        <path d="M-24 0 Q0 -14 24 0 Q0 8 -24 0 Z" fill="#e8d9a8"/>
+        <circle cx="0" cy="-4" r="5" fill="#f2d3ab"/>
+      </g>
+    </g>
+    <!-- the Avatar walking between them -->
+    <g transform="translate(480,470)">
+      <circle cx="0" cy="-34" r="10" fill="#f2d3ab"/>
+      <path d="M-12 -26 L12 -26 L15 26 L-15 26 Z" fill="#e08a2e"/>
+      <path d="M-2 -44 q2 -7 4 0" stroke="#2a4a6a" stroke-width="3" fill="none"/>
+      <animateTransform attributeName="transform" type="translate" values="300 470; 660 470" dur="8.5s" fill="freeze"/>
+    </g>
+    <text x="480" y="568" text-anchor="middle" fill="#eaf4ff" font-size="21" font-style="italic" opacity="0">The four nations lived in peace… with the Avatar.
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="9s" begin="9s" fill="freeze"/>
+    </text>
+  </g>
+
+  <!-- ============ SCENE 3: THE FIRE NATION ATTACKS (camera pans up) ============ -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.93;1" dur="9s" begin="18s" fill="freeze"/>
+    <rect width="960" height="600" fill="url(#skyWar)"/>
+    <g>
+      <animateTransform attributeName="transform" type="translate" values="0 150; 0 -60" dur="8.5s" fill="freeze"/>
+      <!-- burning village below -->
+      <g>
+        <rect x="60" y="470" width="120" height="70" fill="#3a2415"/>
+        <path d="M50 470 L120 430 L190 470 Z" fill="#54331d"/>
+        <rect x="300" y="480" width="140" height="60" fill="#3a2415"/>
+        <path d="M290 480 L370 440 L450 480 Z" fill="#54331d"/>
+        <rect x="640" y="460" width="130" height="80" fill="#3a2415"/>
+        <path d="M630 460 L705 420 L780 460 Z" fill="#54331d"/>
+        <g fill="#ff8c2a">
+          <path d="M115 470 q-10 -30 5 -45 q15 18 5 45 Z"><animate attributeName="opacity" values="1;0.5;1" dur="0.8s" repeatCount="indefinite"/></path>
+          <path d="M365 480 q-12 -34 6 -50 q16 20 6 50 Z"><animate attributeName="opacity" values="0.6;1;0.6" dur="0.7s" repeatCount="indefinite"/></path>
+          <path d="M700 460 q-10 -32 5 -48 q16 18 5 48 Z"><animate attributeName="opacity" values="1;0.4;1" dur="0.9s" repeatCount="indefinite"/></path>
+        </g>
+        <circle cx="120" cy="455" r="60" fill="url(#fireGlow)"/>
+        <circle cx="370" cy="465" r="65" fill="url(#fireGlow)"/>
+        <circle cx="705" cy="445" r="60" fill="url(#fireGlow)"/>
+      </g>
+      <!-- the real army: marching firebenders with torches -->
+      <g fill="#2a1208">
+        <g transform="translate(80,360)">
+          <animateTransform attributeName="transform" type="translate" values="80 360; 120 360" dur="8.5s" fill="freeze"/>
+          <circle cx="0" cy="-26" r="9"/><path d="M-11 -18 L11 -18 L14 34 L-14 34 Z"/>
+          <rect x="14" y="-40" width="4" height="30" fill="#5a3a1a"/>
+          <circle cx="16" cy="-46" r="7" fill="#ff9a3a"><animate attributeName="r" values="6;8;6" dur="0.6s" repeatCount="indefinite"/></circle>
+        </g>
+        <g transform="translate(220,352)">
+          <animateTransform attributeName="transform" type="translate" values="220 352; 255 352" dur="8.5s" fill="freeze"/>
+          <circle cx="0" cy="-26" r="9"/><path d="M-11 -18 L11 -18 L14 34 L-14 34 Z"/>
+          <rect x="14" y="-40" width="4" height="30" fill="#5a3a1a"/>
+          <circle cx="16" cy="-46" r="7" fill="#ff9a3a"><animate attributeName="r" values="8;6;8" dur="0.7s" repeatCount="indefinite"/></circle>
+        </g>
+        <g transform="translate(380,362)">
+          <animateTransform attributeName="transform" type="translate" values="380 362; 415 362" dur="8.5s" fill="freeze"/>
+          <circle cx="0" cy="-26" r="9"/><path d="M-11 -18 L11 -18 L14 34 L-14 34 Z"/>
+          <rect x="14" y="-40" width="4" height="30" fill="#5a3a1a"/>
+          <circle cx="16" cy="-46" r="7" fill="#ff9a3a"><animate attributeName="r" values="6;8;6" dur="0.5s" repeatCount="indefinite"/></circle>
+        </g>
+        <g transform="translate(560,355)">
+          <animateTransform attributeName="transform" type="translate" values="560 355; 600 355" dur="8.5s" fill="freeze"/>
+          <circle cx="0" cy="-26" r="9"/><path d="M-11 -18 L11 -18 L14 34 L-14 34 Z"/>
+          <rect x="14" y="-40" width="4" height="30" fill="#5a3a1a"/>
+          <circle cx="16" cy="-46" r="7" fill="#ff9a3a"><animate attributeName="r" values="7;9;7" dur="0.65s" repeatCount="indefinite"/></circle>
+        </g>
+        <g transform="translate(760,360)">
+          <animateTransform attributeName="transform" type="translate" values="760 360; 800 360" dur="8.5s" fill="freeze"/>
+          <circle cx="0" cy="-26" r="9"/><path d="M-11 -18 L11 -18 L14 34 L-14 34 Z"/>
+          <rect x="14" y="-40" width="4" height="30" fill="#5a3a1a"/>
+          <circle cx="16" cy="-46" r="7" fill="#ff9a3a"><animate attributeName="r" values="6;8;6" dur="0.75s" repeatCount="indefinite"/></circle>
+        </g>
+      </g>
+      <!-- Fire Nation war fleet overhead -->
+      <g>
+        <g transform="translate(180,120)">
+          <animateTransform attributeName="transform" type="translate" values="180 120; 210 110" dur="8.5s" fill="freeze"/>
+          <ellipse cx="0" cy="0" rx="70" ry="26" fill="#8a2a12" stroke="#5a1a0a" stroke-width="3"/>
+          <path d="M-70 0 Q0 -34 70 0" fill="#a83a18"/>
+          <rect x="-24" y="24" width="48" height="18" fill="#4a2410"/>
+          <circle cx="0" cy="0" r="10" fill="#f2c14e"/>
+        </g>
+        <g transform="translate(520,80)">
+          <animateTransform attributeName="transform" type="translate" values="520 80; 555 70" dur="8.5s" fill="freeze"/>
+          <ellipse cx="0" cy="0" rx="88" ry="30" fill="#8a2a12" stroke="#5a1a0a" stroke-width="3"/>
+          <path d="M-88 0 Q0 -40 88 0" fill="#a83a18"/>
+          <rect x="-30" y="28" width="60" height="20" fill="#4a2410"/>
+          <circle cx="0" cy="0" r="12" fill="#f2c14e"/>
+        </g>
+        <g transform="translate(830,150)">
+          <animateTransform attributeName="transform" type="translate" values="830 150; 860 140" dur="8.5s" fill="freeze"/>
+          <ellipse cx="0" cy="0" rx="60" ry="22" fill="#8a2a12" stroke="#5a1a0a" stroke-width="3"/>
+          <path d="M-60 0 Q0 -28 60 0" fill="#a83a18"/>
+          <rect x="-20" y="20" width="40" height="16" fill="#4a2410"/>
+          <circle cx="0" cy="0" r="9" fill="#f2c14e"/>
+        </g>
+      </g>
+      <!-- volcano fortress looming above -->
+      <g transform="translate(480,-20)">
+        <path d="M-260 220 L-60 0 L60 0 L260 220 Z" fill="#3a150a"/>
+        <path d="M-60 0 L60 0 L40 30 L-40 30 Z" fill="#ff6a1f">
+          <animate attributeName="opacity" values="1;0.6;1" dur="1.2s" repeatCount="indefinite"/>
+        </path>
+        <rect x="-140" y="120" width="60" height="100" fill="#54200e"/>
+        <rect x="80" y="120" width="60" height="100" fill="#54200e"/>
+      </g>
+    </g>
+    <text x="480" y="568" text-anchor="middle" fill="#ffe6c8" font-size="21" font-style="italic" opacity="0">But then everything changed when the Fire Nation attacked.
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="9s" begin="18s" fill="freeze"/>
+    </text>
+  </g>
+
+  <!-- ============ SCENE 4: ONLY THE AVATAR COULD STOP THEM ============ -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.93;1" dur="9s" begin="27s" fill="freeze"/>
+    <rect width="960" height="600" fill="#0c1226"/>
+    <g transform="translate(480,300)">
+      <circle r="150" fill="url(#avatarGlow)" opacity="0.5">
+        <animate attributeName="r" values="140;170;140" dur="4s" repeatCount="indefinite"/>
+      </circle>
+      <!-- four element orbs orbiting -->
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="12s" repeatCount="indefinite"/>
+        <circle cx="200" cy="0" r="22" fill="#e04a1a"><animate attributeName="r" values="20;24;20" dur="1s" repeatCount="indefinite"/></circle>
+        <circle cx="0" cy="200" r="22" fill="#3a86c8"><animate attributeName="r" values="20;24;20" dur="1.2s" repeatCount="indefinite"/></circle>
+        <circle cx="-200" cy="0" r="22" fill="#6a8a4a"><animate attributeName="r" values="20;24;20" dur="1.4s" repeatCount="indefinite"/></circle>
+        <circle cx="0" cy="-200" r="22" fill="#e8d9a8"><animate attributeName="r" values="20;24;20" dur="1.1s" repeatCount="indefinite"/></circle>
+      </g>
+      <!-- Aang, master of all four -->
+      <g transform="translate(0,20)">
+        <circle cx="0" cy="-70" r="20" fill="#f2d3ab"/>
+        <path d="M-6 -90 q6 -12 12 0" stroke="#2a4a6a" stroke-width="5" fill="none"/>
+        <path d="M-26 -52 L26 -52 L34 60 L-34 60 Z" fill="#e08a2e"/>
+        <path d="M-26 -52 L-52 -10 L-40 -2 Z" fill="#e08a2e"/>
+        <path d="M26 -52 L52 -10 L40 -2 Z" fill="#e08a2e"/>
+        <rect x="-34" y="60" width="14" height="46" fill="#7a5a3a"/>
+        <rect x="20" y="60" width="14" height="46" fill="#7a5a3a"/>
+      </g>
+    </g>
+    <text x="480" y="568" text-anchor="middle" fill="#dfeaff" font-size="21" font-style="italic" opacity="0">Only the Avatar, master of all four elements, could stop them.
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="9s" begin="27s" fill="freeze"/>
+    </text>
+  </g>
+
+  <!-- ============ SCENE 5: HE VANISHED ============ -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.93;1" dur="9s" begin="36s" fill="freeze"/>
+    <rect width="960" height="600" fill="#0a1a2e"/>
+    <g stroke="#1e3a5a" stroke-width="2" fill="none" opacity="0.6">
+      <path d="M0 480 q120 -16 240 0 t240 0 t240 0 t240 0"/>
+      <path d="M0 520 q120 12 240 0 t240 0 t240 0 t240 0"/>
+      <path d="M0 560 q120 -12 240 0 t240 0 t240 0 t240 0"/>
+    </g>
+    <g transform="translate(480,300)">
+      <animateTransform attributeName="transform" type="translate" values="480 320; 480 280" dur="8.5s" fill="freeze"/>
+      <path d="M-120 60 L-90 -80 L90 -80 L120 60 Z" fill="url(#iceGrad)" stroke="#a8d0e0" stroke-width="3"/>
+      <path d="M-90 -80 L-60 -130 L60 -130 L90 -80 Z" fill="#e8f4f8"/>
+      <!-- Aang frozen inside -->
+      <g transform="translate(0,-20)">
+        <circle cx="0" cy="-30" r="10" fill="#f2d3ab" opacity="0.85"/>
+        <path d="M-12 -22 L12 -22 L15 30 L-15 30 Z" fill="#e08a2e" opacity="0.85"/>
+      </g>
+      <circle cx="0" cy="-20" r="110" fill="url(#avatarGlow)" opacity="0.35">
+        <animate attributeName="opacity" values="0.25;0.5;0.25" dur="3s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+    <text x="480" y="568" text-anchor="middle" fill="#cfe6f5" font-size="21" font-style="italic" opacity="0">But when the world needed him most… he vanished.
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="9s" begin="36s" fill="freeze"/>
+    </text>
+  </g>
+
+  <!-- ============ SCENE 6: A HUNDRED YEARS LATER ============ -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.93;1" dur="9s" begin="45s" fill="freeze"/>
+    <rect width="960" height="600" fill="#0d2238"/>
+    <circle cx="120" cy="90" r="30" fill="#e8f0d8" opacity="0.9"/>
+    <path d="M0 470 L960 470 L960 600 L0 600 Z" fill="#1a3a55"/>
+    <g transform="translate(620,330)">
+      <path d="M-160 140 L-120 -60 L120 -60 L160 140 Z" fill="url(#iceGrad)" stroke="#a8d0e0" stroke-width="3"/>
+      <path d="M-120 -60 L-80 -110 L80 -110 L120 -60 Z" fill="#e8f4f8"/>
+      <path d="M-40 20 L40 20 L40 100 L-40 100 Z" fill="#9fd0e2" opacity="0.7"/>
+      <g transform="translate(0,45)">
+        <circle cx="0" cy="-26" r="10" fill="#f2d3ab"/>
+        <path d="M-12 -18 L12 -18 L15 34 L-15 34 Z" fill="#e08a2e"/>
+        <path d="M-2 -40 q3 -8 6 0" stroke="#2a4a6a" stroke-width="3" fill="none"/>
+      </g>
+    </g>
+    <!-- Katara and Sokka discovering him -->
+    <g transform="translate(260,440)">
+      <g transform="translate(0,0)">
+        <circle cx="0" cy="-34" r="10" fill="#f2d3ab"/>
+        <path d="M-12 -26 L12 -26 L15 28 L-15 28 Z" fill="#2f7f9f"/>
+        <path d="M-10 -42 q10 -10 20 0" stroke="#3a2a1a" stroke-width="4" fill="none"/>
+      </g>
+      <g transform="translate(70,6)">
+        <circle cx="0" cy="-32" r="10" fill="#f2d3ab"/>
+        <path d="M-12 -24 L12 -24 L15 26 L-15 26 Z" fill="#8a5a2a"/>
+        <path d="M-8 -40 l6 -8 l6 8 Z" fill="#3a2a1a"/>
+      </g>
+      <path d="M20 -30 Q120 -80 240 -60" stroke="#f7e8a8" stroke-width="2" fill="none" stroke-dasharray="4 6" opacity="0.7">
+        <animate attributeName="stroke-dashoffset" values="40;0" dur="2s" repeatCount="indefinite"/>
+      </path>
+    </g>
+    <text x="480" y="568" text-anchor="middle" fill="#dcecf8" font-size="21" font-style="italic" opacity="0">A hundred years passed… and we discovered the new Avatar, an airbender named Aang.
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="9s" begin="45s" fill="freeze"/>
+    </text>
+  </g>
+
+  <!-- ============ SCENE 7: HE HAD A LOT TO LEARN ============ -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.93;1" dur="9s" begin="54s" fill="freeze"/>
+    <rect width="960" height="600" fill="#12304e"/>
+    <g fill="#e8d9a8" opacity="0.8">
+      <ellipse cx="200" cy="120" rx="70" ry="18"/><ellipse cx="700" cy="90" rx="90" ry="20"/><ellipse cx="480" cy="170" rx="60" ry="14"/>
+    </g>
+    <!-- floating air temple -->
+    <g transform="translate(780,240)">
+      <ellipse cx="0" cy="40" rx="110" ry="26" fill="#7d8f74"/>
+      <rect x="-40" y="-10" width="80" height="46" fill="#b04a2a"/>
+      <path d="M-55 -10 L0 -46 L55 -10 Z" fill="#8a3a20"/>
+      <rect x="-8" y="8" width="16" height="28" fill="#5a2a14"/>
+    </g>
+    <!-- Aang gliding on his glider staff -->
+    <g transform="translate(300,260)">
+      <animateTransform attributeName="transform" type="translate" values="300 260; 420 220; 300 260" dur="8.5s" fill="freeze"/>
+      <path d="M-60 0 Q0 -26 60 0 Q0 14 -60 0 Z" fill="#e8d9a8" stroke="#c8b478" stroke-width="2"/>
+      <rect x="-2" y="-6" width="4" height="40" fill="#7a5a3a"/>
+      <circle cx="0" cy="-16" r="9" fill="#f2d3ab"/>
+      <path d="M-10 -10 L10 -10 L13 22 L-13 22 Z" fill="#e08a2e"/>
+      <path d="M-2 -28 q3 -7 6 0" stroke="#2a4a6a" stroke-width="3" fill="none"/>
+    </g>
+    <!-- Appa the sky bison drifting -->
+    <g transform="translate(650,420)">
+      <animateTransform attributeName="transform" type="translate" values="650 420; 600 400; 650 420" dur="7s" repeatCount="indefinite"/>
+      <ellipse cx="0" cy="0" rx="70" ry="34" fill="#8a7a6a"/>
+      <circle cx="66" cy="-14" r="22" fill="#8a7a6a"/>
+      <path d="M52 -32 q6 -12 12 0 M74 -34 q6 -12 12 0" stroke="#6a5a4a" stroke-width="4" fill="none"/>
+      <rect x="-50" y="28" width="12" height="22" fill="#6a5a4a"/><rect x="30" y="28" width="12" height="22" fill="#6a5a4a"/>
+    </g>
+    <text x="480" y="568" text-anchor="middle" fill="#e6f1fa" font-size="21" font-style="italic" opacity="0">His airbending skills were great… but he had a lot to learn before he was ready.
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="9s" begin="54s" fill="freeze"/>
+    </text>
+  </g>
+
+  <!-- ============ SCENE 8: THE PILLAR — ALL FOUR ELEMENTS ============ -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.93;1" dur="9s" begin="63s" fill="freeze"/>
+    <rect width="960" height="600" fill="url(#skyDawn)"/>
+    <circle cx="480" cy="430" r="90" fill="#f7c96b" opacity="0.8"/>
+    <!-- stone pillar -->
+    <g transform="translate(480,300)">
+      <path d="M-46 260 L-30 -60 L30 -60 L46 260 Z" fill="url(#pillarGrad)"/>
+      <ellipse cx="0" cy="-60" rx="42" ry="12" fill="#9a7f5c"/>
+      <path d="M-30 -20 L30 -20 M-36 60 L36 60 M-42 140 L42 140" stroke="#3a2c1c" stroke-width="2" opacity="0.5"/>
+      <!-- Aang on top, arms raised -->
+      <g transform="translate(0,-88)">
+        <circle cx="0" cy="-40" r="13" fill="#f2d3ab"/>
+        <path d="M-3 -56 q3 -9 7 0" stroke="#2a4a6a" stroke-width="4" fill="none"/>
+        <path d="M-16 -30 L16 -30 L20 34 L-20 34 Z" fill="#e08a2e"/>
+        <path d="M-16 -30 L-34 -58 L-26 -64 Z" fill="#e08a2e"/>
+        <path d="M16 -30 L34 -58 L26 -64 Z" fill="#e08a2e"/>
+        <rect x="-18" y="34" width="12" height="30" fill="#7a5a3a"/>
+        <rect x="6" y="34" width="12" height="30" fill="#7a5a3a"/>
+      </g>
+      <!-- fire burst -->
+      <g opacity="0">
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.2;0.3" dur="9s" begin="63s" fill="freeze"/>
+        <path d="M0 -160 q-30 -40 0 -80 q30 40 0 80 Z" fill="#ff6a1f" transform="translate(0,-40)"/>
+        <circle cx="0" cy="-160" r="70" fill="url(#fireGlow)"/>
+      </g>
+      <!-- air burst -->
+      <g opacity="0">
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.28;0.42;0.52" dur="9s" begin="63s" fill="freeze"/>
+        <g stroke="#eef4f8" stroke-width="4" fill="none">
+          <path d="M-120 -140 q60 -30 120 0 q60 30 120 0"/>
+          <path d="M-100 -100 q50 -24 100 0 q50 24 100 0"/>
+        </g>
+      </g>
+      <!-- earth burst -->
+      <g opacity="0">
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.5;0.64;0.74" dur="9s" begin="63s" fill="freeze"/>
+        <g fill="#6a5a42">
+          <path d="M-180 240 l30 -60 l30 60 Z"/><path d="M-90 240 l26 -48 l26 48 Z"/>
+          <path d="M60 240 l28 -55 l28 55 Z"/><path d="M150 240 l24 -42 l24 42 Z"/>
+        </g>
+      </g>
+      <!-- water burst -->
+      <g opacity="0">
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.72;0.86;0.96" dur="9s" begin="63s" fill="freeze"/>
+        <path d="M-160 -40 q40 -70 80 -20 q30 -60 70 -10 q40 -50 90 10" stroke="#4a9ad8" stroke-width="8" fill="none" stroke-linecap="round"/>
+        <circle cx="-60" cy="-90" r="10" fill="#7fc4e8"/><circle cx="40" cy="-100" r="8" fill="#7fc4e8"/>
+      </g>
+    </g>
+    <text x="480" y="568" text-anchor="middle" fill="#fff3d8" font-size="22" font-style="italic" opacity="0">But I believe Aang can save the world.
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="9s" begin="63s" fill="freeze"/>
+    </text>
+  </g>
+
+  <!-- ============ SCENE 9 (CUSTOM ENDING): THE SAKURA PEACE ============ -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;1;1" keyTimes="0;0.15;1" dur="10s" begin="72s" fill="freeze"/>
+    <rect width="960" height="600" fill="url(#skyBloom)"/>
+    <circle cx="800" cy="120" r="60" fill="#fbe3a8" opacity="0.9"/>
+    <path d="M0 480 Q300 430 960 480 L960 600 L0 600 Z" fill="#a8c48a"/>
+    <!-- the sakura tree -->
+    <g transform="translate(240,470)">
+      <path d="M-16 0 L-8 -140 L8 -140 L16 0 Z" fill="#7a5a42"/>
+      <path d="M-8 -120 L-70 -170 M8 -120 L70 -165" stroke="#7a5a42" stroke-width="8" fill="none"/>
+      <g fill="#f4b8c8">
+        <circle cx="-70" cy="-185" r="46"/><circle cx="0" cy="-215" r="58"/>
+        <circle cx="70" cy="-180" r="44"/><circle cx="-30" cy="-160" r="38"/><circle cx="35" cy="-155" r="36"/>
+      </g>
+      <g fill="#fbd4de"><circle cx="-50" cy="-200" r="16"/><circle cx="20" cy="-230" r="14"/><circle cx="60" cy="-190" r="12"/></g>
+    </g>
+    <!-- falling petals -->
+    <g fill="#f7c2d0">
+      <circle cx="150" cy="-20" r="5"><animate attributeName="cy" values="-20;620" dur="9s" repeatCount="indefinite"/><animate attributeName="cx" values="150;190;140" dur="9s" repeatCount="indefinite"/></circle>
+      <circle cx="420" cy="-40" r="4"><animate attributeName="cy" values="-40;620" dur="11s" repeatCount="indefinite"/><animate attributeName="cx" values="420;380;450" dur="11s" repeatCount="indefinite"/></circle>
+      <circle cx="700" cy="-30" r="5"><animate attributeName="cy" values="-30;620" dur="10s" repeatCount="indefinite"/><animate attributeName="cx" values="700;740;680" dur="10s" repeatCount="indefinite"/></circle>
+      <circle cx="880" cy="-50" r="4"><animate attributeName="cy" values="-50;620" dur="12s" repeatCount="indefinite"/><animate attributeName="cx" values="880;850;900" dur="12s" repeatCount="indefinite"/></circle>
+    </g>
+    <!-- Aang and Katara, at peace -->
+    <g transform="translate(620,470)">
+      <g transform="translate(0,0)">
+        <circle cx="0" cy="-30" r="10" fill="#f2d3ab"/>
+        <path d="M-12 -22 L12 -22 L14 26 L-14 26 Z" fill="#e08a2e"/>
+        <path d="M-2 -42 q3 -8 6 0" stroke="#2a4a6a" stroke-width="3" fill="none"/>
+      </g>
+      <g transform="translate(60,4)">
+        <circle cx="0" cy="-28" r="10" fill="#f2d3ab"/>
+        <path d="M-12 -20 L12 -20 L14 24 L-14 24 Z" fill="#2f7f9f"/>
+        <path d="M-10 -36 q10 -10 20 0" stroke="#3a2a1a" stroke-width="4" fill="none"/>
+      </g>
+    </g>
+    <text x="480" y="568" text-anchor="middle" fill="#7a4a5a" font-size="21" font-style="italic" opacity="0">And in the peace he restored, the world bloomed again.
+      <animate attributeName="opacity" values="0;1;1" keyTimes="0;0.2;1" dur="10s" begin="72s" fill="freeze"/>
+    </text>
+  </g>
+</svg>

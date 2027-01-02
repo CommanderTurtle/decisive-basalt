@@ -1,0 +1,303 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" font-family="Arial, Helvetica, sans-serif">
+  <title>Two pelicans racing bicycles in New York City</title>
+
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fb0ef"/>
+      <stop offset="1" stop-color="#cfeaff"/>
+    </linearGradient>
+    <pattern id="win" width="20" height="28" patternUnits="userSpaceOnUse">
+      <rect width="20" height="28" fill="#46688f"/>
+      <rect x="4" y="6" width="9" height="14" fill="#bcd9f2" opacity="0.5"/>
+    </pattern>
+    <g id="wheel">
+      <circle r="55" fill="none" stroke="#222" stroke-width="10"/>
+      <circle r="46" fill="none" stroke="#8a8f96" stroke-width="3"/>
+      <g stroke="#9aa0a8" stroke-width="2">
+        <line x1="0" y1="-46" x2="0" y2="46"/>
+        <line x1="-46" y1="0" x2="46" y2="0"/>
+        <line x1="-32.5" y1="-32.5" x2="32.5" y2="32.5"/>
+        <line x1="-32.5" y1="32.5" x2="32.5" y2="-32.5"/>
+      </g>
+      <circle r="7" fill="#444"/>
+    </g>
+  </defs>
+
+  <!-- sky -->
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <circle cx="1060" cy="110" r="64" fill="#ffd95e" opacity="0.35"/>
+  <circle cx="1060" cy="110" r="46" fill="#ffd95e"/>
+
+  <!-- clouds -->
+  <g fill="#ffffff" opacity="0.9">
+    <ellipse cx="150" cy="100" rx="48" ry="18"/>
+    <ellipse cx="192" cy="88" rx="55" ry="22"/>
+    <ellipse cx="235" cy="102" rx="40" ry="15"/>
+    <ellipse cx="500" cy="66" rx="45" ry="16"/>
+    <ellipse cx="540" cy="56" rx="50" ry="20"/>
+    <ellipse cx="840" cy="150" rx="42" ry="15"/>
+    <ellipse cx="875" cy="140" rx="46" ry="19"/>
+  </g>
+
+  <!-- back skyline -->
+  <g fill="#6d8fb3">
+    <rect x="40" y="260" width="70" height="300"/>
+    <rect x="330" y="240" width="60" height="320"/>
+    <rect x="700" y="230" width="70" height="330"/>
+    <rect x="990" y="250" width="80" height="310"/>
+    <rect x="1160" y="270" width="40" height="290"/>
+  </g>
+
+  <!-- front skyline -->
+  <g>
+    <rect x="0" y="340" width="95" height="220" fill="url(#win)"/>
+    <rect x="100" y="300" width="65" height="260" fill="url(#win)"/>
+    <!-- Empire State Building -->
+    <rect x="175" y="210" width="110" height="350" fill="url(#win)"/>
+    <rect x="190" y="160" width="80" height="55" fill="#46688f"/>
+    <rect x="205" y="115" width="50" height="50" fill="#46688f"/>
+    <rect x="226" y="72" width="8" height="45" fill="#46688f"/>
+    <line x1="230" y1="42" x2="230" y2="72" stroke="#46688f" stroke-width="4"/>
+    <rect x="295" y="320" width="75" height="240" fill="url(#win)"/>
+    <!-- Chrysler Building -->
+    <rect x="380" y="200" width="90" height="360" fill="url(#win)"/>
+    <path d="M385,200 L425,140 L465,200 Z" fill="#6d8fb3"/>
+    <line x1="425" y1="140" x2="425" y2="82" stroke="#6d8fb3" stroke-width="4"/>
+    <circle cx="425" cy="80" r="4" fill="#6d8fb3"/>
+    <path d="M402,200 A23,23 0 0 1 448,200 Z" fill="#2f4d6e"/>
+    <rect x="480" y="345" width="65" height="215" fill="url(#win)"/>
+    <!-- One World Trade Center -->
+    <polygon points="555,560 650,560 630,150 575,150" fill="#55779e"/>
+    <polygon points="555,560 600,560 600,150 575,150" fill="#6d8fb3"/>
+    <line x1="602" y1="150" x2="602" y2="62" stroke="#9db8d4" stroke-width="5"/>
+    <rect x="660" y="310" width="80" height="250" fill="url(#win)"/>
+    <rect x="750" y="270" width="95" height="290" fill="url(#win)"/>
+    <rect x="855" y="340" width="60" height="220" fill="url(#win)"/>
+    <rect x="925" y="295" width="105" height="265" fill="url(#win)"/>
+    <rect x="1040" y="330" width="75" height="230" fill="url(#win)"/>
+    <rect x="1125" y="305" width="75" height="255" fill="url(#win)"/>
+  </g>
+
+  <!-- NYC sign -->
+  <rect x="945" y="312" width="66" height="26" rx="3" fill="#222"/>
+  <text x="978" y="331" font-size="17" font-weight="bold" fill="#fff" text-anchor="middle">NYC</text>
+
+  <!-- Brooklyn Bridge silhouette -->
+  <g fill="#2f4d6e" stroke="#2f4d6e">
+    <rect x="640" y="428" width="560" height="12" stroke="none"/>
+    <rect x="884" y="268" width="32" height="292" stroke="none"/>
+    <path d="M880,268 L900,232 L920,268 Z" stroke="none"/>
+    <rect x="1084" y="268" width="32" height="292" stroke="none"/>
+    <path d="M1080,268 L1100,232 L1120,268 Z" stroke="none"/>
+    <path d="M640,432 Q780,300 900,272 Q1000,408 1100,272 Q1160,300 1200,330" fill="none" stroke-width="5"/>
+    <g stroke-width="2">
+      <line x1="940" y1="316" x2="940" y2="428"/>
+      <line x1="980" y1="337" x2="980" y2="428"/>
+      <line x1="1000" y1="340" x2="1000" y2="428"/>
+      <line x1="1020" y1="337" x2="1020" y2="428"/>
+      <line x1="1060" y1="316" x2="1060" y2="428"/>
+    </g>
+  </g>
+  <g fill="#7fb4e0">
+    <rect x="888" y="290" width="9" height="22" rx="4"/>
+    <rect x="903" y="290" width="9" height="22" rx="4"/>
+    <rect x="1088" y="290" width="9" height="22" rx="4"/>
+    <rect x="1103" y="290" width="9" height="22" rx="4"/>
+  </g>
+
+  <!-- race banner -->
+  <rect x="330" y="160" width="6" height="382" fill="#555"/>
+  <rect x="899" y="160" width="6" height="382" fill="#555"/>
+  <path d="M333,165 Q617,205 902,165 L902,225 Q617,265 333,225 Z" fill="#e23b3b" stroke="#ffffff" stroke-width="3"/>
+  <text x="617" y="226" font-size="28" font-weight="bold" fill="#ffffff" text-anchor="middle" letter-spacing="2">PELICAN GRAND PRIX</text>
+
+  <!-- street -->
+  <rect x="0" y="540" width="1200" height="34" fill="#a8b0b8"/>
+  <rect x="0" y="570" width="1200" height="8" fill="#7d858d"/>
+  <rect x="0" y="578" width="1200" height="222" fill="#3d434c"/>
+  <g fill="#e8c33a">
+    <rect x="20" y="688" width="80" height="9"/>
+    <rect x="160" y="688" width="80" height="9"/>
+    <rect x="300" y="688" width="80" height="9"/>
+    <rect x="440" y="688" width="80" height="9"/>
+    <rect x="580" y="688" width="80" height="9"/>
+    <rect x="720" y="688" width="80" height="9"/>
+    <rect x="860" y="688" width="80" height="9"/>
+    <rect x="1000" y="688" width="80" height="9"/>
+    <rect x="1140" y="688" width="80" height="9"/>
+  </g>
+
+  <!-- finish line -->
+  <g>
+    <rect x="870" y="578" width="26" height="26" fill="#ffffff"/>
+    <rect x="870" y="604" width="26" height="26" fill="#111111"/>
+    <rect x="870" y="630" width="26" height="26" fill="#ffffff"/>
+    <rect x="870" y="656" width="26" height="26" fill="#111111"/>
+    <rect x="870" y="682" width="26" height="26" fill="#ffffff"/>
+    <rect x="870" y="708" width="26" height="26" fill="#111111"/>
+    <rect x="870" y="734" width="26" height="26" fill="#ffffff"/>
+    <rect x="870" y="760" width="26" height="26" fill="#111111"/>
+    <rect x="870" y="786" width="26" height="14" fill="#ffffff"/>
+  </g>
+
+  <!-- fire hydrant -->
+  <g>
+    <rect x="1140" y="534" width="28" height="8" fill="#a02020"/>
+    <rect x="1146" y="502" width="16" height="34" rx="6" fill="#d33"/>
+    <circle cx="1154" cy="500" r="8" fill="#d33"/>
+    <circle cx="1143" cy="514" r="5" fill="#d33"/>
+    <circle cx="1165" cy="514" r="5" fill="#d33"/>
+  </g>
+
+  <!-- traffic light -->
+  <g>
+    <rect x="38" y="430" width="6" height="112" fill="#444"/>
+    <rect x="28" y="388" width="26" height="66" rx="4" fill="#222"/>
+    <circle cx="41" cy="402" r="7" fill="#e23b3b"/>
+    <circle cx="41" cy="421" r="7" fill="#f7c31c"/>
+    <circle cx="41" cy="440" r="7" fill="#3aa655"/>
+  </g>
+
+  <!-- yellow cabs -->
+  <g transform="translate(430,602) scale(0.7)">
+    <path d="M0,40 L10,18 Q14,8 26,8 L86,8 Q98,8 102,18 L112,40 Q116,44 116,52 L116,64 L-4,64 L-4,52 Q-4,44 0,40 Z" fill="#f7c31c" stroke="#b8860b" stroke-width="2"/>
+    <rect x="18" y="12" width="30" height="18" rx="3" fill="#bfe3f7"/>
+    <rect x="54" y="12" width="30" height="18" rx="3" fill="#bfe3f7"/>
+    <circle cx="18" cy="66" r="12" fill="#222"/>
+    <circle cx="18" cy="66" r="5" fill="#777"/>
+    <circle cx="94" cy="66" r="12" fill="#222"/>
+    <circle cx="94" cy="66" r="5" fill="#777"/>
+    <rect x="48" y="-6" width="26" height="13" rx="3" fill="#fff" stroke="#333" stroke-width="1.5"/>
+    <text x="61" y="4" font-size="9" font-weight="bold" fill="#333" text-anchor="middle">TAXI</text>
+  </g>
+  <g transform="translate(950,596) scale(0.8)">
+    <path d="M0,40 L10,18 Q14,8 26,8 L86,8 Q98,8 102,18 L112,40 Q116,44 116,52 L116,64 L-4,64 L-4,52 Q-4,44 0,40 Z" fill="#f7c31c" stroke="#b8860b" stroke-width="2"/>
+    <rect x="18" y="12" width="30" height="18" rx="3" fill="#bfe3f7"/>
+    <rect x="54" y="12" width="30" height="18" rx="3" fill="#bfe3f7"/>
+    <circle cx="18" cy="66" r="12" fill="#222"/>
+    <circle cx="18" cy="66" r="5" fill="#777"/>
+    <circle cx="94" cy="66" r="12" fill="#222"/>
+    <circle cx="94" cy="66" r="5" fill="#777"/>
+    <rect x="48" y="-6" width="26" height="13" rx="3" fill="#fff" stroke="#333" stroke-width="1.5"/>
+    <text x="61" y="4" font-size="9" font-weight="bold" fill="#333" text-anchor="middle">TAXI</text>
+  </g>
+
+  <!-- challenger pelican (bib 7, blue) -->
+  <g transform="translate(120,700) scale(0.95)">
+    <ellipse cx="90" cy="58" rx="135" ry="12" fill="#000" opacity="0.18"/>
+    <use href="#wheel"/>
+    <use href="#wheel" transform="translate(175,0)"/>
+    <g stroke="#2b6cb0" stroke-width="6" stroke-linecap="round" fill="none">
+      <path d="M0,0 L58,-88"/>
+      <path d="M0,0 L78,-12"/>
+      <path d="M78,-12 L58,-88"/>
+      <path d="M78,-12 L152,-72"/>
+      <path d="M58,-88 L158,-92"/>
+      <path d="M152,-72 L158,-92"/>
+      <path d="M152,-72 L175,0"/>
+    </g>
+    <path d="M158,-92 q12,-6 18,4 q4,10 -8,14" fill="none" stroke="#333" stroke-width="5" stroke-linecap="round"/>
+    <line x1="58" y1="-88" x2="54" y2="-95" stroke="#333" stroke-width="4"/>
+    <ellipse cx="54" cy="-95" rx="20" ry="6" fill="#222"/>
+    <circle cx="78" cy="-12" r="14" fill="none" stroke="#555" stroke-width="4"/>
+    <circle cx="0" cy="0" r="6" fill="none" stroke="#555" stroke-width="3"/>
+    <line x1="78" y1="-26" x2="6" y2="-6" stroke="#555" stroke-width="2.5"/>
+    <line x1="78" y1="2" x2="6" y2="6" stroke="#555" stroke-width="2.5"/>
+    <line x1="78" y1="-12" x2="100" y2="-32" stroke="#333" stroke-width="5"/>
+    <rect x="92" y="-36" width="18" height="7" rx="2" fill="#222"/>
+    <line x1="78" y1="-12" x2="56" y2="8" stroke="#333" stroke-width="5"/>
+    <rect x="48" y="4" width="18" height="7" rx="2" fill="#222"/>
+    <path d="M10,-112 L40,-60 L56,8" fill="none" stroke="#d9822b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M46,2 L72,2 L58,16 Z" fill="#d9822b" stroke="#b06a1a" stroke-width="1.5"/>
+    <path d="M30,-112 L64,-72 L100,-32" fill="none" stroke="#f0a832" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M90,-38 L116,-30 L100,-22 Z" fill="#f0a832" stroke="#c77f1a" stroke-width="1.5"/>
+    <path d="M-30,-155 L-72,-135 L-38,-133 Z" fill="#ddd" stroke="#333" stroke-width="2"/>
+    <ellipse cx="22" cy="-152" rx="62" ry="46" fill="#f5f5f5" stroke="#333" stroke-width="3" transform="rotate(-10 22 -152)"/>
+    <path d="M-20,-175 C -40,-165 -46,-150 -38,-138 C -25,-146 -14,-160 -11,-172 Z" fill="#2b2b2b"/>
+    <g transform="rotate(-10 22 -152)">
+      <rect x="2" y="-172" width="44" height="36" rx="6" fill="#fff" stroke="#333" stroke-width="2"/>
+      <text x="24" y="-145" font-size="24" font-weight="bold" fill="#2b6cb0" text-anchor="middle">7</text>
+    </g>
+    <path d="M62,-180 C 85,-205 100,-212 122,-212 L122,-196 C 102,-196 88,-188 74,-168 Z" fill="#f5f5f5" stroke="#333" stroke-width="2.5"/>
+    <circle cx="132" cy="-214" r="20" fill="#f5f5f5" stroke="#333" stroke-width="3"/>
+    <path d="M144,-222 L258,-204 L146,-212 Z" fill="#f0a832" stroke="#c77f1a" stroke-width="2"/>
+    <path d="M146,-212 L258,-204 C 235,-176 190,-168 150,-192 Z" fill="#f4b8a0" stroke="#c77f1a" stroke-width="2"/>
+    <circle cx="139" cy="-205" r="3.5" fill="#222"/>
+    <circle cx="140.2" cy="-206.2" r="1.2" fill="#fff"/>
+    <path d="M113,-220 A 21 21 0 0 1 151,-220 L151,-212 L113,-212 Z" fill="#2b6cb0" stroke="#1e4e82" stroke-width="2"/>
+    <line x1="132" y1="-231" x2="132" y2="-212" stroke="#fff" stroke-width="4"/>
+    <line x1="120" y1="-212" x2="124" y2="-200" stroke="#333" stroke-width="2"/>
+    <path d="M58,-172 C 100,-168 130,-130 160,-96 L148,-86 C 118,-118 88,-146 52,-152 Z" fill="#e9e9e9" stroke="#333" stroke-width="2.5"/>
+  </g>
+
+  <!-- leader pelican (bib 3, red) -->
+  <g transform="translate(560,648) scale(1.12)">
+    <ellipse cx="90" cy="58" rx="135" ry="12" fill="#000" opacity="0.18"/>
+    <use href="#wheel"/>
+    <use href="#wheel" transform="translate(175,0)"/>
+    <g stroke="#d23b3b" stroke-width="6" stroke-linecap="round" fill="none">
+      <path d="M0,0 L58,-88"/>
+      <path d="M0,0 L78,-12"/>
+      <path d="M78,-12 L58,-88"/>
+      <path d="M78,-12 L152,-72"/>
+      <path d="M58,-88 L158,-92"/>
+      <path d="M152,-72 L158,-92"/>
+      <path d="M152,-72 L175,0"/>
+    </g>
+    <path d="M158,-92 q12,-6 18,4 q4,10 -8,14" fill="none" stroke="#333" stroke-width="5" stroke-linecap="round"/>
+    <line x1="58" y1="-88" x2="54" y2="-95" stroke="#333" stroke-width="4"/>
+    <ellipse cx="54" cy="-95" rx="20" ry="6" fill="#222"/>
+    <circle cx="78" cy="-12" r="14" fill="none" stroke="#555" stroke-width="4"/>
+    <circle cx="0" cy="0" r="6" fill="none" stroke="#555" stroke-width="3"/>
+    <line x1="78" y1="-26" x2="6" y2="-6" stroke="#555" stroke-width="2.5"/>
+    <line x1="78" y1="2" x2="6" y2="6" stroke="#555" stroke-width="2.5"/>
+    <line x1="78" y1="-12" x2="100" y2="-32" stroke="#333" stroke-width="5"/>
+    <rect x="92" y="-36" width="18" height="7" rx="2" fill="#222"/>
+    <line x1="78" y1="-12" x2="56" y2="8" stroke="#333" stroke-width="5"/>
+    <rect x="48" y="4" width="18" height="7" rx="2" fill="#222"/>
+    <path d="M10,-112 L40,-60 L56,8" fill="none" stroke="#d9822b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M46,2 L72,2 L58,16 Z" fill="#d9822b" stroke="#b06a1a" stroke-width="1.5"/>
+    <path d="M30,-112 L64,-72 L100,-32" fill="none" stroke="#f0a832" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M90,-38 L116,-30 L100,-22 Z" fill="#f0a832" stroke="#c77f1a" stroke-width="1.5"/>
+    <path d="M-30,-155 L-72,-135 L-38,-133 Z" fill="#ddd" stroke="#333" stroke-width="2"/>
+    <ellipse cx="22" cy="-152" rx="62" ry="46" fill="#f5f5f5" stroke="#333" stroke-width="3" transform="rotate(-10 22 -152)"/>
+    <path d="M-20,-175 C -40,-165 -46,-150 -38,-138 C -25,-146 -14,-160 -11,-172 Z" fill="#2b2b2b"/>
+    <g transform="rotate(-10 22 -152)">
+      <rect x="2" y="-172" width="44" height="36" rx="6" fill="#fff" stroke="#333" stroke-width="2"/>
+      <text x="24" y="-145" font-size="24" font-weight="bold" fill="#d23b3b" text-anchor="middle">3</text>
+    </g>
+    <path d="M62,-180 C 85,-205 100,-212 122,-212 L122,-196 C 102,-196 88,-188 74,-168 Z" fill="#f5f5f5" stroke="#333" stroke-width="2.5"/>
+    <circle cx="132" cy="-214" r="20" fill="#f5f5f5" stroke="#333" stroke-width="3"/>
+    <path d="M144,-222 L258,-204 L146,-212 Z" fill="#f0a832" stroke="#c77f1a" stroke-width="2"/>
+    <path d="M146,-212 L258,-204 C 235,-176 190,-168 150,-192 Z" fill="#f4b8a0" stroke="#c77f1a" stroke-width="2"/>
+    <circle cx="139" cy="-205" r="3.5" fill="#222"/>
+    <circle cx="140.2" cy="-206.2" r="1.2" fill="#fff"/>
+    <path d="M113,-220 A 21 21 0 0 1 151,-220 L151,-212 L113,-212 Z" fill="#e23b3b" stroke="#a02020" stroke-width="2"/>
+    <line x1="132" y1="-231" x2="132" y2="-212" stroke="#fff" stroke-width="4"/>
+    <line x1="120" y1="-212" x2="124" y2="-200" stroke="#333" stroke-width="2"/>
+    <path d="M58,-172 C 100,-168 130,-130 160,-96 L148,-86 C 118,-118 88,-146 52,-152 Z" fill="#e9e9e9" stroke="#333" stroke-width="2.5"/>
+  </g>
+
+  <!-- speed lines -->
+  <g stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.75">
+    <line x1="360" y1="560" x2="470" y2="560"/>
+    <line x1="320" y1="592" x2="440" y2="592"/>
+    <line x1="340" y1="624" x2="420" y2="624"/>
+    <line x1="25" y1="648" x2="125" y2="648"/>
+    <line x1="15" y1="682" x2="105" y2="682"/>
+    <line x1="40" y1="716" x2="130" y2="716"/>
+  </g>
+
+  <!-- confetti near the finish -->
+  <g>
+    <rect x="820" y="300" width="8" height="12" fill="#e23b3b" transform="rotate(20 824 306)"/>
+    <rect x="860" y="340" width="8" height="12" fill="#2b6cb0" transform="rotate(-15 864 346)"/>
+    <rect x="905" y="290" width="8" height="12" fill="#f7c31c" transform="rotate(35 909 296)"/>
+    <rect x="935" y="360" width="8" height="12" fill="#3aa655" transform="rotate(-25 939 366)"/>
+    <rect x="845" y="400" width="8" height="12" fill="#f7c31c" transform="rotate(10 849 406)"/>
+    <rect x="920" y="420" width="8" height="12" fill="#e23b3b" transform="rotate(-30 924 426)"/>
+    <circle cx="880" cy="380" r="4" fill="#2b6cb0"/>
+    <circle cx="950" cy="310" r="4" fill="#e23b3b"/>
+    <circle cx="830" cy="350" r="4" fill="#3aa655"/>
+  </g>
+</svg>

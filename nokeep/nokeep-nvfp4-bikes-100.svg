@@ -1,0 +1,374 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <title>Two pelicans racing bicycles in New York City at golden hour</title>
+  <desc>Dusk race scene: a red pelican (#1) leads a blue pelican (#2) on racing bikes down a NYC street toward the finish banner, past a sunset skyline with lit windows, a suspension bridge, and long warm shadows.</desc>
+
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#33517e"/>
+      <stop offset="0.42" stop-color="#7aa7cc"/>
+      <stop offset="0.74" stop-color="#f2d9a6"/>
+      <stop offset="1" stop-color="#ffb46b"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff6c0" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="#ffd97a" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#ffd97a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6a6570"/>
+      <stop offset="1" stop-color="#383d47"/>
+    </linearGradient>
+    <linearGradient id="wash" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff9d4d" stop-opacity="0.20"/>
+      <stop offset="0.45" stop-color="#ff9d4d" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#ff9d4d" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="shad" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.30"/>
+      <stop offset="0.7" stop-color="#000000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#fdf6ec"/>
+      <stop offset="1" stop-color="#ecd9c4"/>
+    </linearGradient>
+    <radialGradient id="vig" cx="0.5" cy="0.45" r="0.75">
+      <stop offset="0.6" stop-color="#140f28" stop-opacity="0"/>
+      <stop offset="1" stop-color="#140f28" stop-opacity="0.22"/>
+    </radialGradient>
+    <pattern id="winLit" width="16" height="22" patternUnits="userSpaceOnUse">
+      <rect x="4" y="6" width="7" height="10" fill="#ffd97a" opacity="0.8"/>
+    </pattern>
+    <pattern id="asphalt" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="8" r="1.1" fill="#000000" opacity="0.18"/>
+      <circle cx="19" cy="17" r="1" fill="#ffffff" opacity="0.07"/>
+      <circle cx="12" cy="22" r="0.9" fill="#000000" opacity="0.14"/>
+    </pattern>
+    <pattern id="checker" width="18" height="18" patternUnits="userSpaceOnUse">
+      <rect width="18" height="18" fill="#f8fafc"/>
+      <rect width="9" height="9" fill="#0f172a"/>
+      <rect x="9" y="9" width="9" height="9" fill="#0f172a"/>
+    </pattern>
+    <g id="wheel">
+      <circle r="34" fill="none" stroke="#1f2937" stroke-width="6"/>
+      <circle r="26" fill="none" stroke="#9ca3af" stroke-width="3"/>
+      <circle r="19" fill="none" stroke="#b6bcc6" stroke-width="2" stroke-dasharray="9 13" opacity="0.6"/>
+      <g stroke="#c7ccd4" stroke-width="1.6">
+        <line x1="-26" y1="0" x2="26" y2="0"/>
+        <line x1="-22.5" y1="-13" x2="22.5" y2="13"/>
+        <line x1="-13" y1="-22.5" x2="13" y2="22.5"/>
+        <line x1="0" y1="-26" x2="0" y2="26"/>
+        <line x1="-13" y1="22.5" x2="13" y2="-22.5"/>
+        <line x1="-22.5" y1="13" x2="22.5" y2="-13"/>
+      </g>
+      <circle r="4.5" fill="#374151"/>
+    </g>
+  </defs>
+
+  <!-- sky -->
+  <rect width="1200" height="562" fill="url(#sky)"/>
+
+  <!-- setting sun behind skyline -->
+  <circle cx="1010" cy="300" r="160" fill="url(#glow)"/>
+  <circle cx="1010" cy="300" r="58" fill="#ffdf7e"/>
+  <circle cx="1010" cy="300" r="46" fill="#fff3b0"/>
+
+  <!-- clouds with warm undersides -->
+  <g>
+    <g>
+      <ellipse cx="150" cy="120" rx="52" ry="20" fill="#ffead6"/>
+      <ellipse cx="190" cy="106" rx="38" ry="17" fill="#ffead6"/>
+      <ellipse cx="112" cy="108" rx="30" ry="14" fill="#ffead6"/>
+      <ellipse cx="150" cy="130" rx="46" ry="9" fill="#f2b49b" opacity="0.55"/>
+    </g>
+    <g>
+      <ellipse cx="520" cy="78" rx="60" ry="21" fill="#ffead6"/>
+      <ellipse cx="565" cy="64" rx="40" ry="16" fill="#ffead6"/>
+      <ellipse cx="478" cy="66" rx="32" ry="14" fill="#ffead6"/>
+      <ellipse cx="520" cy="88" rx="52" ry="9" fill="#f2b49b" opacity="0.55"/>
+    </g>
+    <g>
+      <ellipse cx="860" cy="150" rx="46" ry="17" fill="#ffead6"/>
+      <ellipse cx="895" cy="138" rx="32" ry="13" fill="#ffead6"/>
+      <ellipse cx="860" cy="158" rx="40" ry="7" fill="#f2b49b" opacity="0.55"/>
+    </g>
+  </g>
+
+  <!-- jet with contrail -->
+  <g>
+    <line x1="60" y1="152" x2="296" y2="149" stroke="#ffffff" stroke-width="3" opacity="0.4"/>
+    <path d="M300,150 l38,-4 l12,2 l-12,4 l-38,2 Z" fill="#3c4a63"/>
+    <path d="M330,147 l8,-8 l4,1 l-4,8 Z" fill="#3c4a63"/>
+  </g>
+
+  <!-- birds -->
+  <g fill="none" stroke="#4a3f55" stroke-width="2.4" stroke-linecap="round">
+    <path d="M300,205 q7,-7 14,0 q7,-7 14,0"/>
+    <path d="M345,185 q6,-6 12,0 q6,-6 12,0"/>
+    <path d="M700,120 q6,-6 12,0 q6,-6 12,0"/>
+  </g>
+
+  <!-- back skyline (warm haze) -->
+  <g fill="#ad8496">
+    <rect x="40" y="300" width="70" height="262"/>
+    <rect x="250" y="260" width="60" height="302"/>
+    <rect x="470" y="280" width="55" height="282"/>
+    <rect x="640" y="250" width="65" height="312"/>
+    <rect x="830" y="290" width="60" height="272"/>
+    <rect x="1010" y="270" width="70" height="292"/>
+  </g>
+
+  <!-- suspension bridge silhouette -->
+  <g stroke="#97748f" fill="#97748f" opacity="0.85">
+    <rect x="-20" y="468" width="340" height="8"/>
+    <rect x="36" y="330" width="12" height="146"/>
+    <rect x="206" y="330" width="12" height="146"/>
+    <path d="M42,336 C110,470 170,470 212,336" fill="none" stroke-width="5"/>
+    <g stroke-width="2">
+      <line x1="70" y1="392" x2="70" y2="468"/>
+      <line x1="100" y1="424" x2="100" y2="468"/>
+      <line x1="130" y1="440" x2="130" y2="468"/>
+      <line x1="160" y1="436" x2="160" y2="468"/>
+      <line x1="190" y1="410" x2="190" y2="468"/>
+    </g>
+  </g>
+
+  <!-- front skyline (dusk silhouettes, lit windows) -->
+  <g>
+    <rect x="0" y="380" width="90" height="182" fill="#45587b"/>
+    <rect x="0" y="380" width="90" height="182" fill="url(#winLit)"/>
+    <rect x="100" y="320" width="70" height="242" fill="#3d4f70"/>
+    <rect x="100" y="320" width="70" height="242" fill="url(#winLit)"/>
+    <rect x="166" y="320" width="4" height="242" fill="#ffb46b" opacity="0.5"/>
+    <g fill="#45587b">
+      <rect x="190" y="300" width="80" height="262"/>
+      <rect x="202" y="262" width="56" height="40"/>
+      <rect x="212" y="232" width="36" height="32"/>
+      <rect x="228" y="180" width="4" height="54"/>
+    </g>
+    <rect x="190" y="300" width="80" height="262" fill="url(#winLit)"/>
+    <rect x="290" y="360" width="90" height="202" fill="#3d4f70"/>
+    <rect x="290" y="360" width="90" height="202" fill="url(#winLit)"/>
+    <rect x="376" y="360" width="4" height="202" fill="#ffb46b" opacity="0.5"/>
+    <polygon points="400,562 410,220 440,196 470,220 480,562" fill="#45587b"/>
+    <rect x="438" y="160" width="4" height="40" fill="#45587b"/>
+    <rect x="490" y="330" width="80" height="232" fill="#3d4f70"/>
+    <rect x="490" y="330" width="80" height="232" fill="url(#winLit)"/>
+    <g fill="#45587b">
+      <rect x="590" y="310" width="70" height="252"/>
+      <path d="M592,310 A33,33 0 0 1 658,310 Z"/>
+      <path d="M600,300 A25,25 0 0 1 650,300 Z" fill="#8a9cc0"/>
+      <rect x="623" y="238" width="4" height="40"/>
+    </g>
+    <rect x="590" y="310" width="70" height="252" fill="url(#winLit)"/>
+    <rect x="680" y="370" width="100" height="192" fill="#3d4f70"/>
+    <rect x="680" y="370" width="100" height="192" fill="url(#winLit)"/>
+    <rect x="776" y="370" width="4" height="192" fill="#ffb46b" opacity="0.5"/>
+    <rect x="800" y="320" width="70" height="242" fill="#45587b"/>
+    <rect x="800" y="320" width="70" height="242" fill="url(#winLit)"/>
+    <rect x="880" y="390" width="90" height="172" fill="#3d4f70"/>
+    <rect x="880" y="390" width="90" height="172" fill="url(#winLit)"/>
+    <rect x="990" y="340" width="80" height="222" fill="#45587b"/>
+    <rect x="990" y="340" width="80" height="222" fill="url(#winLit)"/>
+    <rect x="1066" y="340" width="4" height="222" fill="#ffb46b" opacity="0.5"/>
+    <rect x="1080" y="380" width="120" height="182" fill="#3d4f70"/>
+    <rect x="1080" y="380" width="120" height="182" fill="url(#winLit)"/>
+  </g>
+
+  <!-- warm light wash over skyline -->
+  <rect x="0" y="140" width="1200" height="422" fill="url(#wash)"/>
+
+  <!-- road -->
+  <rect x="0" y="552" width="1200" height="10" fill="#d9c8b4"/>
+  <rect x="0" y="562" width="1200" height="4" fill="#000000" opacity="0.18"/>
+  <rect x="0" y="566" width="1200" height="234" fill="url(#road)"/>
+  <rect x="0" y="566" width="1200" height="234" fill="url(#asphalt)"/>
+  <rect x="0" y="566" width="1200" height="234" fill="url(#wash)"/>
+  <line x1="0" y1="578" x2="1200" y2="578" stroke="#f6ead6" stroke-width="4" opacity="0.5"/>
+  <line x1="0" y1="690" x2="1200" y2="690" stroke="#f6ead6" stroke-width="7" stroke-dasharray="46 34" opacity="0.8"/>
+  <line x1="0" y1="792" x2="1200" y2="792" stroke="#f6ead6" stroke-width="4" opacity="0.5"/>
+  <!-- manhole + crack -->
+  <ellipse cx="520" cy="762" rx="24" ry="7" fill="#333a45" stroke="#59616e" stroke-width="2"/>
+  <ellipse cx="520" cy="762" rx="14" ry="4" fill="none" stroke="#59616e" stroke-width="1.5"/>
+  <path d="M240,780 l30,-8 l18,6" fill="none" stroke="#2c313a" stroke-width="2" opacity="0.6"/>
+
+  <!-- finish line + banner -->
+  <rect x="1030" y="566" width="36" height="234" fill="url(#checker)" opacity="0.9"/>
+  <g>
+    <rect x="856" y="300" width="8" height="266" fill="#475569"/>
+    <rect x="1146" y="300" width="8" height="266" fill="#475569"/>
+    <circle cx="860" cy="296" r="5" fill="#475569"/>
+    <path d="M864,282 l42,9 l-42,9 Z" fill="url(#checker)"/>
+    <rect x="860" y="308" width="290" height="44" rx="6" fill="#0f172a"/>
+    <rect x="860" y="308" width="290" height="10" fill="url(#checker)"/>
+    <text x="1005" y="342" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold" letter-spacing="2" fill="#ffffff">NYC GRAND PRIX</text>
+  </g>
+
+  <!-- confetti -->
+  <g>
+    <rect x="975" y="420" width="9" height="5" fill="#e11d48" transform="rotate(24 979 422)"/>
+    <rect x="1042" y="386" width="9" height="5" fill="#60a5fa" transform="rotate(-18 1046 388)"/>
+    <rect x="1102" y="432" width="9" height="5" fill="#facc15" transform="rotate(40 1106 434)"/>
+    <rect x="1008" y="470" width="9" height="5" fill="#22c55e" transform="rotate(-32 1012 472)"/>
+    <rect x="1130" y="480" width="9" height="5" fill="#e11d48" transform="rotate(12 1134 482)"/>
+  </g>
+
+  <!-- motion lines: leader (right, ahead) -->
+  <g stroke="#fff3e0" stroke-width="4" stroke-linecap="round" opacity="0.7">
+    <line x1="620" y1="548" x2="742" y2="548"/>
+    <line x1="646" y1="574" x2="724" y2="574"/>
+    <line x1="608" y1="600" x2="736" y2="600"/>
+    <line x1="654" y1="624" x2="720" y2="624"/>
+  </g>
+
+  <!-- LEADER: red pelican #1, ahead toward finish -->
+  <g transform="translate(770,600) scale(1.05)">
+    <ellipse cx="-70" cy="36" rx="150" ry="11" fill="url(#shad)"/>
+    <ellipse cx="0" cy="34" rx="32" ry="6" fill="#000" opacity="0.22"/>
+    <ellipse cx="150" cy="34" rx="32" ry="6" fill="#000" opacity="0.22"/>
+    <use href="#wheel" x="0" y="0"/>
+    <use href="#wheel" x="150" y="0"/>
+    <!-- frame -->
+    <g fill="none" stroke="#e11d48" stroke-width="5" stroke-linecap="round">
+      <path d="M0,0 L58,6"/>
+      <path d="M58,6 L42,-50"/>
+      <path d="M0,0 L44,-48"/>
+      <path d="M58,6 L124,-52"/>
+      <path d="M44,-48 L122,-52"/>
+      <path d="M124,-52 L130,-62"/>
+      <path d="M130,-62 C138,-40 146,-20 150,0"/>
+    </g>
+    <g fill="none" stroke="#e11d48" stroke-width="4" stroke-linecap="round">
+      <path d="M130,-62 L142,-64"/>
+      <path d="M142,-64 C152,-64 155,-57 152,-50 C150,-44 144,-42 140,-46"/>
+    </g>
+    <g stroke="#556070" stroke-width="2" fill="none">
+      <path d="M2,-6 L56,-5"/>
+      <path d="M2,6 L56,17"/>
+    </g>
+    <circle cx="58" cy="6" r="9" fill="#374151"/>
+    <circle cx="58" cy="6" r="13" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <g stroke="#111827" stroke-width="4" stroke-linecap="round">
+      <line x1="58" y1="6" x2="72" y2="16"/>
+      <line x1="58" y1="6" x2="44" y2="-4"/>
+    </g>
+    <rect x="65" y="14" width="14" height="4" fill="#111827"/>
+    <rect x="37" y="-8" width="14" height="4" fill="#111827"/>
+    <path d="M30,-52 Q42,-60 54,-52 Q42,-46 30,-52 Z" fill="#1f2937"/>
+    <circle cx="91" cy="-22" r="10" fill="#ffffff" stroke="#e11d48" stroke-width="2"/>
+    <text x="91" y="-18" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#111827">1</text>
+    <!-- dust puffs -->
+    <g fill="#ffe9d2" opacity="0.4">
+      <circle cx="-22" cy="26" r="6"/>
+      <circle cx="-36" cy="20" r="4"/>
+      <circle cx="-48" cy="28" r="3"/>
+    </g>
+    <!-- tail -->
+    <path d="M-6,-74 L-36,-96 L-18,-72 L-38,-66 L-16,-58 Z" fill="url(#body)" stroke="#d1d5db" stroke-width="1"/>
+    <!-- body -->
+    <path d="M-10,-68 C-10,-92 16,-106 50,-104 C86,-102 106,-92 112,-78 C114,-66 98,-58 76,-54 C44,-48 4,-50 -10,-68 Z" fill="url(#body)" stroke="#d1d5db" stroke-width="1.5"/>
+    <!-- far leg (knee bent) -->
+    <path d="M44,-54 L60,-28 L44,-6" fill="none" stroke="#d97706" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M44,-6 L56,-2 L42,2 Z" fill="#d97706"/>
+    <!-- neck + head -->
+    <path d="M92,-96 C112,-116 130,-128 150,-130 L156,-106 C136,-104 116,-94 100,-84 Z" fill="url(#body)" stroke="#d1d5db" stroke-width="1.5"/>
+    <circle cx="152" cy="-118" r="14" fill="url(#body)" stroke="#d1d5db" stroke-width="1.5"/>
+    <!-- scarf -->
+    <path d="M118,-106 C96,-118 74,-114 54,-124 C64,-108 86,-100 106,-98 Z" fill="#e11d48"/>
+    <path d="M112,-100 C92,-104 76,-98 60,-104 C70,-94 90,-92 104,-94 Z" fill="#be123c"/>
+    <!-- beak -->
+    <path d="M162,-124 L232,-112 L162,-115 Z" fill="#f59e0b" stroke="#d97706" stroke-width="1"/>
+    <path d="M162,-115 C184,-99 210,-99 232,-112 C210,-104 184,-104 162,-115 Z" fill="#fbbf24" stroke="#d97706" stroke-width="0.75"/>
+    <circle cx="156" cy="-121" r="2.8" fill="#111827"/>
+    <circle cx="157" cy="-122" r="1" fill="#ffffff"/>
+    <!-- helmet -->
+    <path d="M138,-120 A14.5,14.5 0 0 1 166,-120 L166,-113 L138,-113 Z" fill="#be123c"/>
+    <line x1="138" y1="-113" x2="166" y2="-113" stroke="#7f1d2d" stroke-width="2"/>
+    <line x1="148" y1="-132" x2="148" y2="-120" stroke="#ffffff" stroke-width="2"/>
+    <path d="M140,-113 L146,-104" stroke="#7f1d2d" stroke-width="1.5"/>
+    <!-- wing on handlebars -->
+    <path d="M70,-102 C98,-118 128,-104 146,-64 C138,-54 124,-58 114,-70 C100,-88 86,-92 66,-88 Z" fill="url(#body)" stroke="#d1d5db" stroke-width="1.5"/>
+    <path d="M84,-96 C100,-104 116,-96 128,-78" fill="none" stroke="#d1d5db" stroke-width="1.2"/>
+    <path d="M92,-88 C106,-94 118,-88 128,-74" fill="none" stroke="#d1d5db" stroke-width="1.2"/>
+    <path d="M134,-76 C139,-69 143,-66 146,-64 C138,-54 126,-58 118,-69 C124,-75 129,-78 134,-76 Z" fill="#3f3f46" opacity="0.9"/>
+    <!-- near leg (knee bent) -->
+    <path d="M52,-56 L74,-30 L68,12" fill="none" stroke="#f59e0b" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M68,12 L82,16 L66,20 Z" fill="#f59e0b"/>
+  </g>
+
+  <!-- motion lines: chaser (left foreground) -->
+  <g stroke="#fff3e0" stroke-width="4" stroke-linecap="round" opacity="0.7">
+    <line x1="8" y1="640" x2="96" y2="640"/>
+    <line x1="26" y1="668" x2="88" y2="668"/>
+    <line x1="2" y1="696" x2="92" y2="696"/>
+    <line x1="34" y1="722" x2="84" y2="722"/>
+  </g>
+
+  <!-- CHASER: blue pelican #2, foreground -->
+  <g transform="translate(110,690) scale(1.3)">
+    <ellipse cx="-70" cy="36" rx="150" ry="11" fill="url(#shad)"/>
+    <ellipse cx="0" cy="34" rx="32" ry="6" fill="#000" opacity="0.22"/>
+    <ellipse cx="150" cy="34" rx="32" ry="6" fill="#000" opacity="0.22"/>
+    <use href="#wheel" x="0" y="0"/>
+    <use href="#wheel" x="150" y="0"/>
+    <g fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round">
+      <path d="M0,0 L58,6"/>
+      <path d="M58,6 L42,-50"/>
+      <path d="M0,0 L44,-48"/>
+      <path d="M58,6 L124,-52"/>
+      <path d="M44,-48 L122,-52"/>
+      <path d="M124,-52 L130,-62"/>
+      <path d="M130,-62 C138,-40 146,-20 150,0"/>
+    </g>
+    <g fill="none" stroke="#2563eb" stroke-width="4" stroke-linecap="round">
+      <path d="M130,-62 L142,-64"/>
+      <path d="M142,-64 C152,-64 155,-57 152,-50 C150,-44 144,-42 140,-46"/>
+    </g>
+    <g stroke="#556070" stroke-width="2" fill="none">
+      <path d="M2,-6 L56,-5"/>
+      <path d="M2,6 L56,17"/>
+    </g>
+    <circle cx="58" cy="6" r="9" fill="#374151"/>
+    <circle cx="58" cy="6" r="13" fill="none" stroke="#6b7280" stroke-width="2"/>
+    <g stroke="#111827" stroke-width="4" stroke-linecap="round">
+      <line x1="58" y1="6" x2="72" y2="16"/>
+      <line x1="58" y1="6" x2="44" y2="-4"/>
+    </g>
+    <rect x="65" y="14" width="14" height="4" fill="#111827"/>
+    <rect x="37" y="-8" width="14" height="4" fill="#111827"/>
+    <path d="M30,-52 Q42,-60 54,-52 Q42,-46 30,-52 Z" fill="#1f2937"/>
+    <circle cx="91" cy="-22" r="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+    <text x="91" y="-18" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#111827">2</text>
+    <g fill="#ffe9d2" opacity="0.4">
+      <circle cx="-22" cy="26" r="6"/>
+      <circle cx="-36" cy="20" r="4"/>
+      <circle cx="-48" cy="28" r="3"/>
+    </g>
+    <path d="M-6,-74 L-36,-96 L-18,-72 L-38,-66 L-16,-58 Z" fill="url(#body)" stroke="#d1d5db" stroke-width="1"/>
+    <path d="M-10,-68 C-10,-92 16,-106 50,-104 C86,-102 106,-92 112,-78 C114,-66 98,-58 76,-54 C44,-48 4,-50 -10,-68 Z" fill="url(#body)" stroke="#d1d5db" stroke-width="1.5"/>
+    <path d="M44,-54 L60,-28 L44,-6" fill="none" stroke="#d97706" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M44,-6 L56,-2 L42,2 Z" fill="#d97706"/>
+    <path d="M92,-96 C112,-116 130,-128 150,-130 L156,-106 C136,-104 116,-94 100,-84 Z" fill="url(#body)" stroke="#d1d5db" stroke-width="1.5"/>
+    <circle cx="152" cy="-118" r="14" fill="url(#body)" stroke="#d1d5db" stroke-width="1.5"/>
+    <path d="M118,-106 C96,-118 74,-114 54,-124 C64,-108 86,-100 106,-98 Z" fill="#2563eb"/>
+    <path d="M112,-100 C92,-104 76,-98 60,-104 C70,-94 90,-92 104,-94 Z" fill="#1d4ed8"/>
+    <path d="M162,-124 L232,-112 L162,-115 Z" fill="#f59e0b" stroke="#d97706" stroke-width="1"/>
+    <path d="M162,-115 C184,-99 210,-99 232,-112 C210,-104 184,-104 162,-115 Z" fill="#fbbf24" stroke="#d97706" stroke-width="0.75"/>
+    <circle cx="156" cy="-121" r="2.8" fill="#111827"/>
+    <circle cx="157" cy="-122" r="1" fill="#ffffff"/>
+    <path d="M138,-120 A14.5,14.5 0 0 1 166,-120 L166,-113 L138,-113 Z" fill="#1d4ed8"/>
+    <line x1="138" y1="-113" x2="166" y2="-113" stroke="#1e3a8a" stroke-width="2"/>
+    <line x1="148" y1="-132" x2="148" y2="-120" stroke="#ffffff" stroke-width="2"/>
+    <path d="M140,-113 L146,-104" stroke="#1e3a8a" stroke-width="1.5"/>
+    <path d="M70,-102 C98,-118 128,-104 146,-64 C138,-54 124,-58 114,-70 C100,-88 86,-92 66,-88 Z" fill="url(#body)" stroke="#d1d5db" stroke-width="1.5"/>
+    <path d="M84,-96 C100,-104 116,-96 128,-78" fill="none" stroke="#d1d5db" stroke-width="1.2"/>
+    <path d="M92,-88 C106,-94 118,-88 128,-74" fill="none" stroke="#d1d5db" stroke-width="1.2"/>
+    <path d="M134,-76 C139,-69 143,-66 146,-64 C138,-54 126,-58 118,-69 C124,-75 129,-78 134,-76 Z" fill="#3f3f46" opacity="0.9"/>
+    <path d="M52,-56 L74,-30 L68,12" fill="none" stroke="#f59e0b" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M68,12 L82,16 L66,20 Z" fill="#f59e0b"/>
+  </g>
+
+  <!-- vignette -->
+  <rect width="1200" height="800" fill="url(#vig)"/>
+</svg>

@@ -1,0 +1,327 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <title>Two Pelicans Racing Bicycles in New York City</title>
+  <desc>Two pelicans wearing helmets and race jerseys pedal racing bicycles down a New York City street, with the Manhattan skyline, Brooklyn Bridge, a yellow cab, and a golden sun in the background.</desc>
+
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#69b7f5"/>
+      <stop offset="0.55" stop-color="#bfe3fb"/>
+      <stop offset="0.85" stop-color="#fde9c0"/>
+      <stop offset="1" stop-color="#fbd08a"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5b6472"/>
+      <stop offset="1" stop-color="#39404d"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff7cc"/>
+      <stop offset="1" stop-color="#fcd34d"/>
+    </radialGradient>
+    <pattern id="win" width="16" height="20" patternUnits="userSpaceOnUse">
+      <rect x="4" y="5" width="7" height="9" rx="1" fill="#fde68a" opacity="0.8"/>
+    </pattern>
+
+    <!-- Racing bicycle (frame uses currentColor) -->
+    <g id="bike">
+      <g fill="none">
+        <circle cx="0" cy="0" r="57" stroke="#1f2937" stroke-width="9"/>
+        <circle cx="0" cy="0" r="48" stroke="#94a3b8" stroke-width="3"/>
+        <g stroke="#94a3b8" stroke-width="2">
+          <line x1="-48" y1="0" x2="48" y2="0"/>
+          <line x1="-24" y1="-41.6" x2="24" y2="41.6"/>
+          <line x1="-24" y1="41.6" x2="24" y2="-41.6"/>
+        </g>
+        <circle cx="200" cy="0" r="57" stroke="#1f2937" stroke-width="9"/>
+        <circle cx="200" cy="0" r="48" stroke="#94a3b8" stroke-width="3"/>
+        <g stroke="#94a3b8" stroke-width="2">
+          <line x1="152" y1="0" x2="248" y2="0"/>
+          <line x1="176" y1="-41.6" x2="224" y2="41.6"/>
+          <line x1="176" y1="41.6" x2="224" y2="-41.6"/>
+        </g>
+      </g>
+      <circle cx="0" cy="0" r="6" fill="#334155"/>
+      <circle cx="200" cy="0" r="6" fill="#334155"/>
+      <g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round">
+        <path d="M 0,0 L 95,-12 L 74,-112 Z"/>
+        <path d="M 95,-12 L 182,-104"/>
+        <path d="M 74,-112 L 182,-104"/>
+        <path d="M 182,-104 L 200,0"/>
+      </g>
+      <g stroke="#334155" stroke-width="2.5" fill="none">
+        <path d="M 95,-26 L 2,-6"/>
+        <path d="M 95,2 L 2,6"/>
+      </g>
+      <circle cx="95" cy="-12" r="14" fill="none" stroke="#334155" stroke-width="4"/>
+      <circle cx="0" cy="0" r="6.5" fill="none" stroke="#334155" stroke-width="3"/>
+      <line x1="74" y1="-112" x2="75" y2="-118" stroke="#334155" stroke-width="5"/>
+      <path d="M 58,-118 L 92,-118" stroke="#1f2937" stroke-width="9" stroke-linecap="round" fill="none"/>
+      <path d="M 182,-104 L 197,-112" stroke="#334155" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <path d="M 197,-112 C 216,-117 225,-101 219,-85 C 215,-75 203,-72 195,-77" stroke="#1f2937" stroke-width="6" stroke-linecap="round" fill="none"/>
+    </g>
+
+    <!-- Crank + pedals (pedals at 30deg / 210deg) -->
+    <g id="crank">
+      <line x1="95" y1="-12" x2="121" y2="3" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+      <line x1="95" y1="-12" x2="69" y2="-27" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+      <rect x="109" y="-1" width="24" height="7" rx="3" fill="#111827"/>
+      <rect x="57" y="-31" width="24" height="7" rx="3" fill="#111827"/>
+      <circle cx="95" cy="-12" r="5" fill="#111827"/>
+    </g>
+  </defs>
+
+  <!-- Sky -->
+  <rect x="0" y="0" width="1200" height="540" fill="url(#sky)"/>
+
+  <!-- Sun -->
+  <circle cx="1060" cy="120" r="72" fill="#fde68a" opacity="0.4"/>
+  <circle cx="1060" cy="120" r="48" fill="url(#sun)"/>
+  <g stroke="#fbbf24" stroke-width="5" stroke-linecap="round" opacity="0.9">
+    <line x1="1118" y1="120" x2="1136" y2="120"/>
+    <line x1="1101" y1="161" x2="1114" y2="174"/>
+    <line x1="1060" y1="178" x2="1060" y2="196"/>
+    <line x1="1019" y1="161" x2="1006" y2="174"/>
+    <line x1="1002" y1="120" x2="984" y2="120"/>
+    <line x1="1019" y1="79" x2="1006" y2="66"/>
+    <line x1="1060" y1="62" x2="1060" y2="44"/>
+    <line x1="1101" y1="79" x2="1114" y2="66"/>
+  </g>
+
+  <!-- Clouds -->
+  <g fill="#ffffff" opacity="0.9">
+    <g transform="translate(180,95)">
+      <ellipse cx="0" cy="0" rx="46" ry="18"/>
+      <ellipse cx="38" cy="-10" rx="34" ry="16"/>
+      <ellipse cx="-38" cy="6" rx="30" ry="13"/>
+    </g>
+    <g transform="translate(760,75)">
+      <ellipse cx="0" cy="0" rx="52" ry="19"/>
+      <ellipse cx="42" cy="-9" rx="36" ry="15"/>
+      <ellipse cx="-42" cy="5" rx="30" ry="12"/>
+    </g>
+    <g transform="translate(470,150)">
+      <ellipse cx="0" cy="0" rx="34" ry="13"/>
+      <ellipse cx="26" cy="-7" rx="24" ry="11"/>
+    </g>
+  </g>
+
+  <!-- Seagulls -->
+  <g stroke="#475569" stroke-width="3" fill="none" stroke-linecap="round">
+    <path d="M 300,120 q 10,-12 20,0 q 10,-12 20,0"/>
+    <path d="M 545,88 q 8,-10 16,0 q 8,-10 16,0"/>
+    <path d="M 700,150 q 7,-9 14,0 q 7,-9 14,0"/>
+  </g>
+
+  <!-- Manhattan skyline -->
+  <g>
+    <rect x="30" y="400" width="75" height="140" fill="#64748b"/>
+    <rect x="30" y="400" width="75" height="140" fill="url(#win)"/>
+
+    <!-- Empire State Building -->
+    <rect x="135" y="390" width="95" height="150" fill="#526073"/>
+    <rect x="135" y="390" width="95" height="150" fill="url(#win)"/>
+    <rect x="150" y="340" width="65" height="50" fill="#526073"/>
+    <rect x="150" y="340" width="65" height="50" fill="url(#win)"/>
+    <rect x="163" y="300" width="39" height="40" fill="#526073"/>
+    <rect x="163" y="300" width="39" height="40" fill="url(#win)"/>
+    <line x1="182" y1="300" x2="182" y2="248" stroke="#526073" stroke-width="4"/>
+    <line x1="182" y1="248" x2="182" y2="238" stroke="#526073" stroke-width="2"/>
+
+    <rect x="245" y="360" width="60" height="180" fill="#64748b"/>
+    <rect x="245" y="360" width="60" height="180" fill="url(#win)"/>
+    <g fill="#3f4a5a">
+      <rect x="258" y="342" width="22" height="16" rx="2"/>
+      <path d="M 256,342 L 269,334 L 282,342 Z"/>
+    </g>
+
+    <!-- Chrysler Building -->
+    <rect x="320" y="330" width="75" height="210" fill="#526073"/>
+    <rect x="320" y="330" width="75" height="210" fill="url(#win)"/>
+    <path d="M 320,332 L 320,318 Q 328,282 345,266 L 357,250 L 370,266 Q 387,282 395,318 L 395,332 Z" fill="#526073"/>
+    <path d="M 334,320 Q 357,276 381,320" fill="none" stroke="#64748b" stroke-width="4"/>
+    <line x1="357" y1="250" x2="357" y2="222" stroke="#526073" stroke-width="3"/>
+
+    <rect x="410" y="385" width="85" height="155" fill="#64748b"/>
+    <rect x="410" y="385" width="85" height="155" fill="url(#win)"/>
+
+    <!-- One World Trade-style tower -->
+    <polygon points="515,540 524,315 576,315 585,540" fill="#526073"/>
+    <rect x="527" y="330" width="46" height="210" fill="url(#win)"/>
+    <line x1="550" y1="315" x2="550" y2="242" stroke="#526073" stroke-width="3.5"/>
+    <line x1="536" y1="540" x2="541" y2="318" stroke="#64748b" stroke-width="2" opacity="0.7"/>
+    <line x1="564" y1="540" x2="559" y2="318" stroke="#64748b" stroke-width="2" opacity="0.7"/>
+
+    <rect x="600" y="365" width="70" height="175" fill="#64748b"/>
+    <rect x="600" y="365" width="70" height="175" fill="url(#win)"/>
+
+    <rect x="685" y="405" width="95" height="135" fill="#526073"/>
+    <rect x="685" y="405" width="95" height="135" fill="url(#win)"/>
+    <g fill="#3f4a5a">
+      <rect x="705" y="387" width="22" height="16" rx="2"/>
+      <path d="M 703,387 L 716,379 L 729,387 Z"/>
+    </g>
+
+    <rect x="795" y="380" width="60" height="160" fill="#64748b"/>
+    <rect x="795" y="380" width="60" height="160" fill="url(#win)"/>
+  </g>
+
+  <!-- Brooklyn Bridge -->
+  <g>
+    <rect x="850" y="478" width="350" height="9" fill="#475569"/>
+    <line x1="850" y1="474" x2="1200" y2="474" stroke="#475569" stroke-width="2" opacity="0.8"/>
+    <g fill="none" stroke="#475569" stroke-width="4">
+      <path d="M 852,478 C 890,432 930,372 962,334"/>
+      <path d="M 962,334 Q 989,428 1014,334"/>
+      <path d="M 1014,334 C 1062,402 1122,452 1200,472"/>
+    </g>
+    <g stroke="#475569" stroke-width="2">
+      <line x1="880" y1="436" x2="880" y2="478"/>
+      <line x1="910" y1="404" x2="910" y2="478"/>
+      <line x1="940" y1="364" x2="940" y2="478"/>
+      <line x1="1052" y1="382" x2="1052" y2="478"/>
+      <line x1="1096" y1="421" x2="1096" y2="478"/>
+      <line x1="1145" y1="452" x2="1145" y2="478"/>
+      <line x1="1166" y1="461" x2="1166" y2="478"/>
+    </g>
+    <g fill="#475569">
+      <rect x="954" y="340" width="16" height="200"/>
+      <rect x="1006" y="340" width="16" height="200"/>
+      <path d="M 952,340 L 962,316 L 972,340 Z"/>
+      <path d="M 1004,340 L 1014,316 L 1024,340 Z"/>
+      <rect x="954" y="396" width="68" height="10"/>
+      <path d="M 970,470 Q 976,440 989,434 Q 1002,440 1008,470" fill="none" stroke="#475569" stroke-width="6"/>
+    </g>
+  </g>
+
+  <!-- Sidewalk -->
+  <rect x="0" y="540" width="1200" height="34" fill="#9aa8ba"/>
+  <g stroke="#8296ad" stroke-width="2" opacity="0.7">
+    <line x1="100" y1="540" x2="100" y2="574"/>
+    <line x1="200" y1="540" x2="200" y2="574"/>
+    <line x1="300" y1="540" x2="300" y2="574"/>
+    <line x1="400" y1="540" x2="400" y2="574"/>
+    <line x1="500" y1="540" x2="500" y2="574"/>
+    <line x1="600" y1="540" x2="600" y2="574"/>
+    <line x1="700" y1="540" x2="700" y2="574"/>
+    <line x1="800" y1="540" x2="800" y2="574"/>
+    <line x1="900" y1="540" x2="900" y2="574"/>
+    <line x1="1000" y1="540" x2="1000" y2="574"/>
+    <line x1="1100" y1="540" x2="1100" y2="574"/>
+  </g>
+  <rect x="0" y="570" width="1200" height="6" fill="#6b7a8e"/>
+
+  <!-- Fire hydrant -->
+  <g>
+    <rect x="1113" y="549" width="14" height="21" rx="4" fill="#dc2626"/>
+    <circle cx="1120" cy="549" r="7" fill="#dc2626"/>
+    <rect x="1108" y="556" width="24" height="5" rx="2" fill="#b91c1c"/>
+  </g>
+
+  <!-- Road -->
+  <rect x="0" y="576" width="1200" height="224" fill="url(#road)"/>
+  <line x1="0" y1="662" x2="1200" y2="662" stroke="#e2e8f0" stroke-width="5" stroke-dasharray="42 30" opacity="0.85"/>
+  <line x1="0" y1="758" x2="1200" y2="758" stroke="#e2e8f0" stroke-width="6" stroke-dasharray="52 36" opacity="0.9"/>
+  <ellipse cx="930" cy="726" rx="24" ry="9" fill="#333b47" stroke="#242b35" stroke-width="2"/>
+
+  <!-- Yellow cab -->
+  <g stroke="#f8fafc" stroke-width="5" stroke-linecap="round" opacity="0.7">
+    <line x1="2" y1="596" x2="30" y2="596"/>
+    <line x1="8" y1="616" x2="28" y2="616"/>
+  </g>
+  <g transform="translate(40,600)">
+    <rect x="0" y="18" width="130" height="26" rx="9" fill="#fbbf24"/>
+    <path d="M 22,20 L 34,2 L 88,2 L 100,20 Z" fill="#fbbf24"/>
+    <path d="M 30,17 L 39,5 L 56,5 L 56,17 Z" fill="#bae6fd"/>
+    <path d="M 63,5 L 81,5 L 89,17 L 63,17 Z" fill="#bae6fd"/>
+    <rect x="50" y="-6" width="30" height="9" rx="2" fill="#fef9c3"/>
+    <text x="65" y="1" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="7" font-weight="bold" fill="#78350f">TAXI</text>
+    <g fill="#1f2937">
+      <rect x="8" y="32" width="6" height="6"/>
+      <rect x="32" y="32" width="6" height="6"/>
+      <rect x="56" y="32" width="6" height="6"/>
+      <rect x="80" y="32" width="6" height="6"/>
+      <rect x="104" y="32" width="6" height="6"/>
+    </g>
+    <circle cx="28" cy="45" r="10" fill="#1f2937"/>
+    <circle cx="28" cy="45" r="4" fill="#94a3b8"/>
+    <circle cx="102" cy="45" r="10" fill="#1f2937"/>
+    <circle cx="102" cy="45" r="4" fill="#94a3b8"/>
+    <circle cx="127" cy="27" r="4" fill="#fef08a"/>
+  </g>
+
+  <!-- Speed lines -->
+  <g stroke="#f8fafc" stroke-width="6" stroke-linecap="round" opacity="0.8">
+    <line x1="452" y1="498" x2="600" y2="498"/>
+    <line x1="428" y1="532" x2="586" y2="532"/>
+    <line x1="470" y1="566" x2="608" y2="566"/>
+    <line x1="30" y1="498" x2="112" y2="498"/>
+    <line x1="14" y1="532" x2="98" y2="532"/>
+    <line x1="40" y1="566" x2="118" y2="566"/>
+  </g>
+
+  <!-- ================= Pelican #2 (blue team, chasing) ================= -->
+  <g transform="translate(200,690) scale(1.05)">
+    <ellipse cx="100" cy="64" rx="178" ry="13" fill="#0f172a" opacity="0.18"/>
+    <path d="M 46,-140 L 98,-84 L 123,-8" stroke="#d97706" stroke-width="11" stroke-linecap="round" fill="none"/>
+    <path d="M 107,-4 L 139,-2 L 121,-18 Z" fill="#d97706"/>
+    <use href="#bike" color="#3b82f6"/>
+    <use href="#crank" transform="rotate(170 95 -12)"/>
+    <path d="M -2,-188 L -80,-224 L -56,-180 Z" fill="#e2e8f0"/>
+    <ellipse cx="52" cy="-168" rx="68" ry="46" transform="rotate(-12 52 -168)" fill="#e2e8f0" stroke="#d7dee8" stroke-width="2"/>
+    <ellipse cx="55" cy="-178" rx="70" ry="47" transform="rotate(-12 55 -178)" fill="#ffffff" stroke="#d7dee8" stroke-width="2"/>
+    <ellipse cx="48" cy="-172" rx="50" ry="38" transform="rotate(-12 48 -172)" fill="#3b82f6"/>
+    <text x="48" y="-160" transform="rotate(-12 48 -172)" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="bold" fill="#ffffff">2</text>
+    <path d="M 92,-198 C 122,-238 138,-250 162,-262" stroke="#d7dee8" stroke-width="34" stroke-linecap="round" fill="none"/>
+    <path d="M 92,-198 C 122,-238 138,-250 162,-262" stroke="#ffffff" stroke-width="30" stroke-linecap="round" fill="none"/>
+    <circle cx="172" cy="-268" r="24" fill="#ffffff" stroke="#d7dee8" stroke-width="2"/>
+    <circle cx="163" cy="-252" r="5" fill="#fda4af" opacity="0.7"/>
+    <circle cx="180" cy="-261" r="4.5" fill="#1f2937"/>
+    <circle cx="181.5" cy="-262.5" r="1.6" fill="#ffffff"/>
+    <path d="M 190,-260 L 322,-254 C 290,-206 228,-212 190,-246 Z" fill="#fdba74"/>
+    <path d="M 186,-282 L 324,-256 L 188,-262 Z" fill="#fb923c"/>
+    <path d="M 145,-278 A 33,33 0 0 1 199,-278 L 199,-271 Q 172,-263 145,-271 Z" fill="#3b82f6"/>
+    <path d="M 199,-278 L 215,-272 L 199,-269 Z" fill="#3b82f6"/>
+    <line x1="162" y1="-292" x2="166" y2="-280" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+    <line x1="178" y1="-295" x2="180" y2="-281" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+    <path d="M 150,-270 L 160,-248" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+    <path d="M 98,-196 C 138,-182 168,-142 192,-102" stroke="#d7dee8" stroke-width="24" stroke-linecap="round" fill="none"/>
+    <path d="M 98,-196 C 138,-182 168,-142 192,-102" stroke="#ffffff" stroke-width="20" stroke-linecap="round" fill="none"/>
+    <path d="M 182,-118 C 186,-112 190,-106 193,-101" stroke="#cbd5e1" stroke-width="17" stroke-linecap="round" fill="none"/>
+    <path d="M 58,-138 L 98,-92 L 67,-26" stroke="#f59e0b" stroke-width="12" stroke-linecap="round" fill="none"/>
+    <path d="M 51,-22 L 83,-20 L 65,-36 Z" fill="#f59e0b"/>
+  </g>
+
+  <!-- ================= Pelican #1 (red team, leading) ================= -->
+  <g transform="translate(630,616)">
+    <ellipse cx="100" cy="64" rx="178" ry="13" fill="#0f172a" opacity="0.18"/>
+    <path d="M 46,-140 L 84,-90 L 69,-29" stroke="#d97706" stroke-width="11" stroke-linecap="round" fill="none"/>
+    <path d="M 53,-26 L 85,-24 L 69,-40 Z" fill="#d97706"/>
+    <use href="#bike" color="#ef4444"/>
+    <use href="#crank"/>
+    <path d="M -2,-188 L -80,-224 L -56,-180 Z" fill="#e2e8f0"/>
+    <ellipse cx="52" cy="-168" rx="68" ry="46" transform="rotate(-12 52 -168)" fill="#e2e8f0" stroke="#d7dee8" stroke-width="2"/>
+    <ellipse cx="55" cy="-178" rx="70" ry="47" transform="rotate(-12 55 -178)" fill="#ffffff" stroke="#d7dee8" stroke-width="2"/>
+    <ellipse cx="48" cy="-172" rx="50" ry="38" transform="rotate(-12 48 -172)" fill="#ef4444"/>
+    <text x="48" y="-160" transform="rotate(-12 48 -172)" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="bold" fill="#ffffff">1</text>
+    <path d="M 92,-198 C 122,-238 138,-250 162,-262" stroke="#d7dee8" stroke-width="34" stroke-linecap="round" fill="none"/>
+    <path d="M 92,-198 C 122,-238 138,-250 162,-262" stroke="#ffffff" stroke-width="30" stroke-linecap="round" fill="none"/>
+    <circle cx="172" cy="-268" r="24" fill="#ffffff" stroke="#d7dee8" stroke-width="2"/>
+    <circle cx="163" cy="-252" r="5" fill="#fda4af" opacity="0.7"/>
+    <circle cx="180" cy="-261" r="4.5" fill="#1f2937"/>
+    <circle cx="181.5" cy="-262.5" r="1.6" fill="#ffffff"/>
+    <path d="M 190,-260 L 322,-254 C 290,-206 228,-212 190,-246 Z" fill="#fdba74"/>
+    <path d="M 186,-282 L 324,-256 L 188,-262 Z" fill="#fb923c"/>
+    <path d="M 145,-278 A 33,33 0 0 1 199,-278 L 199,-271 Q 172,-263 145,-271 Z" fill="#ef4444"/>
+    <path d="M 199,-278 L 215,-272 L 199,-269 Z" fill="#ef4444"/>
+    <line x1="162" y1="-292" x2="166" y2="-280" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+    <line x1="178" y1="-295" x2="180" y2="-281" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+    <path d="M 150,-270 L 160,-248" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+    <!-- sweat drops of effort -->
+    <circle cx="136" cy="-296" r="4" fill="#7dd3fc" opacity="0.85"/>
+    <circle cx="124" cy="-280" r="3" fill="#7dd3fc" opacity="0.85"/>
+    <path d="M 98,-196 C 138,-182 168,-142 192,-102" stroke="#d7dee8" stroke-width="24" stroke-linecap="round" fill="none"/>
+    <path d="M 98,-196 C 138,-182 168,-142 192,-102" stroke="#ffffff" stroke-width="20" stroke-linecap="round" fill="none"/>
+    <path d="M 182,-118 C 186,-112 190,-106 193,-101" stroke="#cbd5e1" stroke-width="17" stroke-linecap="round" fill="none"/>
+    <path d="M 58,-138 L 100,-80 L 121,-5" stroke="#f59e0b" stroke-width="12" stroke-linecap="round" fill="none"/>
+    <path d="M 105,-1 L 139,1 L 119,-15 Z" fill="#f59e0b"/>
+  </g>
+</svg>

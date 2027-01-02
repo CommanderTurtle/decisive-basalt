@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pelican Riding a Bicycle</title>
+<style>
+body { margin: 0; background: #123; display: grid; place-items: center; min-height: 100vh; }
+svg { width: min(90vw, 900px); height: auto; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.bob { animation: bob .45s ease-in-out infinite; }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.cloud1 { animation: drift 14s linear infinite; }
+.cloud2 { animation: drift 22s linear infinite; animation-delay: -8s; }
+@keyframes drift { from { transform: translateX(850px); } to { transform: translateX(-250px); } }
+.roadline { animation: dash .16s linear infinite; }
+@keyframes dash { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 60; } }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 800 420" role="img" aria-label="A pelican riding a bicycle">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#8ec9ee"/><stop offset="1" stop-color="#e8f6ff"/>
+</linearGradient>
+</defs>
+
+<rect width="800" height="420" fill="url(#sky)"/>
+<circle cx="700" cy="70" r="38" fill="#ffd75e"/>
+<g class="cloud1" fill="#fff" opacity=".9">
+<ellipse cx="0" cy="80" rx="46" ry="16"/><ellipse cx="34" cy="70" rx="30" ry="14"/>
+</g>
+<g class="cloud2" fill="#fff" opacity=".75">
+<ellipse cx="0" cy="140" rx="38" ry="13"/><ellipse cx="30" cy="132" rx="24" ry="11"/>
+</g>
+
+<rect y="350" width="800" height="70" fill="#5b6770"/>
+<line class="roadline" x1="0" y1="385" x2="800" y2="385" stroke="#f4d35e" stroke-width="6" stroke-dasharray="40 20"/>
+
+<g class="bob">
+<!-- wheels -->
+<g stroke="#222" fill="none">
+<circle cx="270" cy="300" r="52" stroke-width="8"/>
+<circle cx="530" cy="300" r="52" stroke-width="8"/>
+</g>
+<g stroke="#999" stroke-width="3">
+<g>
+<line x1="270" y1="252" x2="270" y2="348"/><line x1="222" y1="300" x2="318" y2="300"/>
+<line x1="236" y1="266" x2="304" y2="334"/><line x1="304" y1="266" x2="236" y2="334"/>
+<animateTransform attributeName="transform" type="rotate" from="0 270 300" to="360 270 300" dur="0.9s" repeatCount="indefinite"/>
+</g>
+<g>
+<line x1="530" y1="252" x2="530" y2="348"/><line x1="482" y1="300" x2="578" y2="300"/>
+<line x1="496" y1="266" x2="564" y2="334"/><line x1="564" y1="266" x2="496" y2="334"/>
+<animateTransform attributeName="transform" type="rotate" from="0 530 300" to="360 530 300" dur="0.9s" repeatCount="indefinite"/>
+</g>
+</g>
+
+<!-- frame -->
+<g stroke="#d33" stroke-width="7" stroke-linecap="round" fill="none">
+<path d="M270 300 L400 300 L350 205 L505 205 L400 300 M505 205 L530 300 M505 205 L500 182"/>
+</g>
+<rect x="332" y="196" width="40" height="10" rx="5" fill="#333"/>
+<path d="M500 182 q14 -6 22 4" stroke="#333" stroke-width="6" fill="none" stroke-linecap="round"/>
+
+<!-- crank and pedals -->
+<g>
+<line x1="400" y1="278" x2="400" y2="322" stroke="#333" stroke-width="6" stroke-linecap="round"/>
+<rect x="388" y="272" width="24" height="8" rx="3" fill="#111"/>
+<rect x="388" y="318" width="24" height="8" rx="3" fill="#111"/>
+<animateTransform attributeName="transform" type="rotate" from="0 400 300" to="360 400 300" dur="0.9s" repeatCount="indefinite"/>
+</g>
+
+<!-- pelican legs (feet follow the pedals) -->
+<line x1="352" y1="218" x2="400" y2="278" stroke="#e8a33d" stroke-width="7" stroke-linecap="round">
+<animate attributeName="x2" values="400;422;400;378;400" keyTimes="0;.25;.5;.75;1" dur="0.9s" repeatCount="indefinite"/>
+<animate attributeName="y2" values="278;300;322;300;278" keyTimes="0;.25;.5;.75;1" dur="0.9s" repeatCount="indefinite"/>
+</line>
+<line x1="352" y1="218" x2="400" y2="322" stroke="#c9862b" stroke-width="7" stroke-linecap="round">
+<animate attributeName="x2" values="400;378;400;422;400" keyTimes="0;.25;.5;.75;1" dur="0.9s" repeatCount="indefinite"/>
+<animate attributeName="y2" values="322;300;278;300;322" keyTimes="0;.25;.5;.75;1" dur="0.9s" repeatCount="indefinite"/>
+</line>
+
+<!-- pelican -->
+<path d="M292 172 L258 158 L266 186 Z" fill="#f5f5f5"/>
+<ellipse cx="330" cy="180" rx="48" ry="32" fill="#fafafa" stroke="#ddd"/>
+<path d="M365 162 Q395 150 420 118" stroke="#fafafa" stroke-width="16" fill="none" stroke-linecap="round"/>
+<circle cx="432" cy="110" r="18" fill="#fafafa" stroke="#ddd"/>
+<circle cx="438" cy="104" r="3.5" fill="#222"/>
+<path d="M446 106 L548 118 L448 128 Z" fill="#f0a531"/>
+<path d="M448 128 Q500 150 548 118" fill="#f7c05e" opacity=".9"/>
+<path d="M352 170 Q430 168 498 186" stroke="#eee" stroke-width="14" fill="none" stroke-linecap="round"/>
+</g>
+</svg>
+</body>
+</html>

@@ -1,0 +1,274 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 548" width="800" height="548"
+     role="img" aria-labelledby="title desc">
+  <style>
+  /* ---------- plate + caption (restated from the page's body/p.caption rules) ---------- */
+  .plate { fill: #1c2733; }
+  .caption {
+    font-family: system-ui, sans-serif;
+    fill: #cfd8e3; font-size: 14px; letter-spacing: .4px; text-anchor: middle;
+  }
+
+  /* ---------- animations ---------- */
+  .spin-slow { transform-box: view-box; animation: spin 42s linear infinite; }
+  #sunRays   { transform-origin: 680px 90px; }
+
+  .wheel     { transform-box: view-box; animation: spin .9s linear infinite; }
+  #wheelRear { transform-origin: 280px 380px; }
+  #wheelFront{ transform-origin: 540px 380px; }
+
+  #crank { transform-box: view-box; transform-origin: 410px 380px;
+           animation: spin 1.2s linear infinite; }
+  .pedal { transform-box: fill-box; transform-origin: center;
+           animation: spin 1.2s linear infinite reverse; }
+
+  .bob   { animation: bob 1.2s ease-in-out infinite; }
+
+  /* Leg chain synced to the crank via baked inverse-kinematics keyframes.
+     Hip pivot (348,272), knee pivot (378,348); linear timing so the
+     interpolated joint angles track the circular pedal path. */
+  .thigh { transform-box: view-box; transform-origin: 348px 272px;
+           animation: thigh 1.2s linear infinite; }
+  .shin  { transform-box: view-box; transform-origin: 378px 348px;
+           animation: shin 1.2s linear infinite; }
+  .leg-far .thigh, .leg-far .shin { animation-delay: -.6s; } /* half-cycle phase = opposite crank arm */
+
+  .pouch { transform-box: fill-box; transform-origin: 8% 10%;
+           animation: pouch 1.2s ease-in-out infinite; }
+
+  .cloud   { animation: cloud linear infinite; }
+  .cloud-1 { animation-duration: 30s; animation-delay: -6s; }
+  .cloud-2 { animation-duration: 44s; animation-delay: -22s; }
+  .cloud-3 { animation-duration: 36s; animation-delay: -15s; }
+
+  #roadDash   { animation: dash .45s linear infinite; }
+  #speedLines { animation: speed .5s linear infinite; }
+
+  @keyframes spin  { to { transform: rotate(360deg); } }
+  @keyframes bob   { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  @keyframes pouch { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(4deg); } }
+  @keyframes cloud { from { transform: translateX(880px); } to { transform: translateX(-360px); } }
+  @keyframes dash  { to { stroke-dashoffset: 120; } }
+  @keyframes speed { to { transform: translateX(-200px); } }
+
+  /* Thigh rotation per crank angle (0deg = pedal forward at 3 o'clock):
+     IK solution, knee bulging forward. */
+  @keyframes thigh {
+    0%      { transform: rotate(-47.4deg); }
+    8.333%  { transform: rotate(-34.8deg); }
+    16.667% { transform: rotate(-25.6deg); }
+    25%     { transform: rotate(-23.4deg); }
+    33.333% { transform: rotate(-26.3deg); }
+    41.667% { transform: rotate(-32.0deg); }
+    50%     { transform: rotate(-40.2deg); }
+    58.333% { transform: rotate(-50.7deg); }
+    66.667% { transform: rotate(-61.6deg); }
+    75%     { transform: rotate(-68.2deg); }
+    83.333% { transform: rotate(-67.0deg); }
+    91.667% { transform: rotate(-59.2deg); }
+    100%    { transform: rotate(-47.4deg); }
+  }
+  /* Shin rotation relative to the rotated thigh frame, same samples. */
+  @keyframes shin {
+    0%      { transform: rotate(72.1deg); }
+    8.333%  { transform: rotate(56.4deg); }
+    16.667% { transform: rotate(49.2deg); }
+    25%     { transform: rotate(56.4deg); }
+    33.333% { transform: rotate(72.1deg); }
+    41.667% { transform: rotate(89.8deg); }
+    50%     { transform: rotate(106.3deg); }
+    58.333% { transform: rotate(118.3deg); }
+    66.667% { transform: rotate(123.0deg); }
+    75%     { transform: rotate(118.6deg); }
+    83.333% { transform: rotate(106.5deg); }
+    91.667% { transform: rotate(90.0deg); }
+    100%    { transform: rotate(72.1deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spin-slow, .wheel, #crank, .pedal, .bob, .thigh, .shin,
+    .pouch, .cloud, #roadDash, #speedLines { animation: none; }
+  }
+  </style>
+  <title id="title">A pelican riding a bicycle</title>
+  <desc id="desc">A cartoon pelican pedals a red bicycle along a coastal road while its wheels spin, clouds drift by, and its beak pouch wobbles.</desc>
+
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"  stop-color="#8ecfe8"/>
+      <stop offset=".7" stop-color="#cdeef7"/>
+      <stop offset="1"  stop-color="#e8f7e9"/>
+    </linearGradient>
+  </defs>
+
+  <!-- sky -->
+  <rect width="800" height="500" fill="url(#sky)"/>
+
+  <!-- sun -->
+  <g id="sunRays" class="spin-slow" stroke="#ffd93b" stroke-width="5" stroke-linecap="round">
+    <line x1="726" y1="90"  x2="738" y2="90"/>
+    <line x1="713" y1="123" x2="721" y2="131"/>
+    <line x1="680" y1="136" x2="680" y2="148"/>
+    <line x1="647" y1="123" x2="639" y2="131"/>
+    <line x1="634" y1="90"  x2="622" y2="90"/>
+    <line x1="647" y1="57"  x2="639" y2="49"/>
+    <line x1="680" y1="44"  x2="680" y2="32"/>
+    <line x1="713" y1="57"  x2="721" y2="49"/>
+  </g>
+  <circle cx="680" cy="90" r="38" fill="#ffd93b"/>
+  <circle cx="680" cy="90" r="30" fill="#ffe27a"/>
+
+  <!-- clouds -->
+  <g transform="translate(0,78)">
+    <g class="cloud cloud-1" fill="#ffffff" opacity=".92">
+      <ellipse cx="0" cy="0" rx="46" ry="18"/>
+      <ellipse cx="-30" cy="6" rx="30" ry="14"/>
+      <ellipse cx="28" cy="6" rx="32" ry="15"/>
+      <ellipse cx="0" cy="-12" rx="30" ry="16"/>
+    </g>
+  </g>
+  <g transform="translate(0,150)">
+    <g class="cloud cloud-2" fill="#ffffff" opacity=".8">
+      <ellipse cx="0" cy="0" rx="38" ry="15"/>
+      <ellipse cx="-26" cy="5" rx="24" ry="11"/>
+      <ellipse cx="24" cy="5" rx="26" ry="12"/>
+    </g>
+  </g>
+  <g transform="translate(0,44)">
+    <g class="cloud cloud-3" fill="#ffffff" opacity=".7">
+      <ellipse cx="0" cy="0" rx="30" ry="12"/>
+      <ellipse cx="-20" cy="4" rx="20" ry="9"/>
+      <ellipse cx="18" cy="4" rx="20" ry="9"/>
+    </g>
+  </g>
+
+  <!-- hills -->
+  <ellipse cx="150" cy="448" rx="270" ry="72" fill="#a8d5a2"/>
+  <ellipse cx="660" cy="452" rx="310" ry="82" fill="#94c78f"/>
+
+  <!-- road -->
+  <rect y="430" width="800" height="46" fill="#565b63"/>
+  <line id="roadDash" x1="-40" y1="453" x2="840" y2="453"
+        stroke="#f2f2f2" stroke-width="5" stroke-dasharray="42 78"/>
+  <rect y="476" width="800" height="24" fill="#7fb069"/>
+
+  <!-- speed lines -->
+  <g id="speedLines" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity=".45">
+    <line x1="-180" y1="330" x2="-120" y2="330"/>
+    <line x1="20"   y1="330" x2="80"   y2="330"/>
+    <line x1="220"  y1="330" x2="280"  y2="330"/>
+    <line x1="420"  y1="330" x2="480"  y2="330"/>
+    <line x1="620"  y1="330" x2="680"  y2="330"/>
+    <line x1="-80"  y1="372" x2="-35"  y2="372"/>
+    <line x1="120"  y1="372" x2="165"  y2="372"/>
+    <line x1="320"  y1="372" x2="365"  y2="372"/>
+    <line x1="520"  y1="372" x2="565"  y2="372"/>
+    <line x1="720"  y1="372" x2="765"  y2="372"/>
+    <line x1="-130" y1="298" x2="-75"  y2="298"/>
+    <line x1="70"   y1="298" x2="125"  y2="298"/>
+    <line x1="270"  y1="298" x2="325"  y2="298"/>
+    <line x1="470"  y1="298" x2="525"  y2="298"/>
+    <line x1="670"  y1="298" x2="725"  y2="298"/>
+  </g>
+
+  <!-- shadow -->
+  <ellipse cx="410" cy="441" rx="195" ry="12" fill="#000000" opacity=".18"/>
+
+  <!-- rear wheel -->
+  <circle cx="280" cy="380" r="58" fill="none" stroke="#23272b" stroke-width="11"/>
+  <g id="wheelRear" class="wheel">
+    <circle cx="280" cy="380" r="47" fill="none" stroke="#9aa0a6" stroke-width="3"/>
+    <g stroke="#b7bcc2" stroke-width="2">
+      <line x1="327"   y1="380"   x2="233"   y2="380"/>
+      <line x1="320.7" y1="403.5" x2="239.3" y2="356.5"/>
+      <line x1="303.5" y1="420.7" x2="256.5" y2="339.3"/>
+      <line x1="280"   y1="427"   x2="280"   y2="333"/>
+      <line x1="256.5" y1="420.7" x2="303.5" y2="339.3"/>
+      <line x1="239.3" y1="403.5" x2="320.7" y2="356.5"/>
+    </g>
+  </g>
+  <circle cx="280" cy="380" r="7" fill="#3a3f45"/>
+
+  <!-- frame -->
+  <g fill="none" stroke="#d62828" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M280,380 L410,380 L372,288 L508,292 L410,380"/>
+    <path d="M280,380 L372,288"/>
+    <path d="M508,292 L540,380"/>
+  </g>
+  <path d="M508,292 L500,268 L476,274" fill="none" stroke="#23272b" stroke-width="6" stroke-linecap="round"/>
+  <path d="M352,286 L394,286" fill="none" stroke="#23272b" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- drivetrain -->
+  <circle cx="280" cy="380" r="11" fill="none" stroke="#4a4f55" stroke-width="4"/>
+  <line x1="286" y1="372" x2="402" y2="372" stroke="#4a4f55" stroke-width="3"/>
+  <line x1="286" y1="388" x2="402" y2="388" stroke="#4a4f55" stroke-width="3"/>
+
+  <g id="crank">
+    <circle cx="410" cy="380" r="15" fill="none" stroke="#33383d" stroke-width="4"/>
+    <line x1="410" y1="380" x2="440" y2="380" stroke="#33383d" stroke-width="7" stroke-linecap="round"/>
+    <line x1="410" y1="380" x2="380" y2="380" stroke="#33383d" stroke-width="7" stroke-linecap="round"/>
+    <!-- pedals stay level via counter-rotation -->
+    <g class="pedal"><rect x="426" y="375" width="30" height="10" rx="4" fill="#23272b"/></g>
+    <g class="pedal"><rect x="364" y="375" width="30" height="10" rx="4" fill="#23272b"/></g>
+    <!-- feet ride exactly on the pedals -->
+    <g class="pedal"><ellipse cx="441" cy="372" rx="13" ry="5" fill="#e89b17"/></g>
+    <g class="pedal"><ellipse cx="379" cy="372" rx="13" ry="5" fill="#c98a1b"/></g>
+  </g>
+
+  <!-- front wheel -->
+  <circle cx="540" cy="380" r="58" fill="none" stroke="#23272b" stroke-width="11"/>
+  <g id="wheelFront" class="wheel">
+    <circle cx="540" cy="380" r="47" fill="none" stroke="#9aa0a6" stroke-width="3"/>
+    <g stroke="#b7bcc2" stroke-width="2">
+      <line x1="587"   y1="380"   x2="493"   y2="380"/>
+      <line x1="580.7" y1="403.5" x2="499.3" y2="356.5"/>
+      <line x1="563.5" y1="420.7" x2="516.5" y2="339.3"/>
+      <line x1="540"   y1="427"   x2="540"   y2="333"/>
+      <line x1="516.5" y1="420.7" x2="563.5" y2="339.3"/>
+      <line x1="499.3" y1="403.5" x2="580.7" y2="356.5"/>
+    </g>
+  </g>
+  <circle cx="540" cy="380" r="7" fill="#3a3f45"/>
+
+  <!-- pelican -->
+  <g class="bob">
+    <!-- far leg -->
+    <g class="leg-far">
+      <g class="thigh">
+        <line x1="348" y1="272" x2="378" y2="348" stroke="#c98a1b" stroke-width="9" stroke-linecap="round"/>
+        <g class="shin">
+          <line x1="378" y1="348" x2="425" y2="413" stroke="#c98a1b" stroke-width="7" stroke-linecap="round"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- tail -->
+    <path d="M298,232 L258,214 L270,250 Z" fill="#e9e4d8" stroke="#d8d2c4" stroke-width="2"/>
+    <!-- body -->
+    <ellipse cx="352" cy="238" rx="58" ry="44" fill="#f5f2ea" stroke="#d8d2c4" stroke-width="2" transform="rotate(-8 352 238)"/>
+    <!-- neck -->
+    <path d="M388,214 C402,182 420,170 446,166" fill="none" stroke="#f5f2ea" stroke-width="22" stroke-linecap="round"/>
+    <!-- wing resting toward handlebars -->
+    <path d="M322,222 C368,200 424,212 486,262 C494,269 490,278 480,275 C428,258 360,254 324,244 Z"
+          fill="#e6e0d2" stroke="#cfc8b6" stroke-width="2"/>
+    <!-- head -->
+    <circle cx="452" cy="162" r="25" fill="#f5f2ea" stroke="#d8d2c4" stroke-width="2"/>
+    <circle cx="461" cy="155" r="4.5" fill="#23272b"/>
+    <circle cx="462.5" cy="153.5" r="1.5" fill="#ffffff"/>
+    <!-- beak + pouch -->
+    <path d="M474,156 L592,170 L474,180 Z" fill="#f6a821" stroke="#d98e12" stroke-width="2" stroke-linejoin="round"/>
+    <path class="pouch" d="M474,180 Q528,210 590,171 L474,176 Z" fill="#fbc25a" stroke="#d98e12" stroke-width="2"/>
+
+    <!-- near leg -->
+    <g class="leg-near">
+      <g class="thigh">
+        <line x1="348" y1="272" x2="378" y2="348" stroke="#f6a821" stroke-width="9" stroke-linecap="round"/>
+        <g class="shin">
+          <line x1="378" y1="348" x2="425" y2="413" stroke="#f6a821" stroke-width="7" stroke-linecap="round"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <!-- ============ CAPTION PLATE (was p.caption below the svg) ============ -->
+  <rect class="plate" x="0" y="500" width="800" height="48"/>
+  <text class="caption" x="400" y="529">A pelican pedals along the coast — legs solved by inverse kinematics, locked to the cranks.</text>
+</svg>

@@ -1,0 +1,1041 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AVATAR THE LAST AIRBENDER - animated opening tribute (pure SVG, no HTML/JS)
+  Open this file directly in any modern browser. Total runtime ~113s, then holds.
+  Timeline (seconds):
+    0-9    scene 1  night sky, moon, air temple, glider drifts away
+    9-18   scene 2  Fire Nation fleet at war-sea
+    18-27  scene 3  firebender war column marches
+    27-36  scene 4  Earth Kingdom wall falls to flame
+    36-49  scene 5  CAMERA PANS UP: close battle -> vast army -> sky fleet
+    49-58  scene 6  four elements orbit the avatar symbol
+    58-67  scene 7  the Avatar vanishes into the dusk
+    67-76  scene 8  frozen in ice, cracks, burst of light
+    76-96  scene 9  AANG ON THE PILLAR, hurling all four elements
+    96-110 scene 10 sakura tree of peace (custom ending)
+    110+   end card
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720"
+     style="background:#000;max-width:100%;height:auto;display:block;margin:auto">
+  <title>Avatar The Last Airbender - Animated Opening Tribute</title>
+  <desc>A fan-made animated SVG recreating the opening narration cutscene: the vanished Avatar, the Fire Nation war machine, the camera pan over a vast army, the four elements, the iceberg, Aang on the pillar bending all four elements, and a peaceful sakura ending.</desc>
+
+  <style><![CDATA[
+    /* ---------- scene + caption fades (fade to black between every cutscene) ---------- */
+    .scene{opacity:0}
+    .s1 {animation:fadeIn 1.6s ease .2s  forwards, fadeOut 1.5s ease 7.5s  forwards}
+    .s2 {animation:fadeIn 1.6s ease 9s   forwards, fadeOut 1.5s ease 16.5s forwards}
+    .s3 {animation:fadeIn 1.6s ease 18s  forwards, fadeOut 1.5s ease 25.5s forwards}
+    .s4 {animation:fadeIn 1.6s ease 27s  forwards, fadeOut 1.5s ease 34.5s forwards}
+    .s5 {animation:fadeIn 1.6s ease 36s  forwards, fadeOut 1.5s ease 47.4s forwards}
+    .s6 {animation:fadeIn 1.6s ease 49s  forwards, fadeOut 1.5s ease 56.5s forwards}
+    .s7 {animation:fadeIn 1.6s ease 58s  forwards, fadeOut 1.5s ease 65.5s forwards}
+    .s8 {animation:fadeIn 1.6s ease 67s  forwards, fadeOut 1.5s ease 74.5s forwards}
+    .s9 {animation:fadeIn 1.6s ease 76s  forwards, fadeOut 1.5s ease 94.4s forwards}
+    .s10{animation:fadeIn 1.6s ease 96s  forwards, fadeOut 1.5s ease 108.4s forwards}
+    .cap{opacity:0}
+    .c1 {animation:fadeIn 1.2s ease .8s   forwards, fadeOut 1.2s ease 7.8s   forwards}
+    .c2 {animation:fadeIn 1.2s ease 9.6s  forwards, fadeOut 1.2s ease 16.8s  forwards}
+    .c3 {animation:fadeIn 1.2s ease 18.6s forwards, fadeOut 1.2s ease 25.8s  forwards}
+    .c4 {animation:fadeIn 1.2s ease 27.6s forwards, fadeOut 1.2s ease 34.8s  forwards}
+    .c5 {animation:fadeIn 1.2s ease 36.8s forwards, fadeOut 1.2s ease 47.7s  forwards}
+    .c6 {animation:fadeIn 1.2s ease 49.6s forwards, fadeOut 1.2s ease 56.8s  forwards}
+    .c7 {animation:fadeIn 1.2s ease 58.6s forwards, fadeOut 1.2s ease 65.8s  forwards}
+    .c8 {animation:fadeIn 1.2s ease 67.6s forwards, fadeOut 1.2s ease 74.8s  forwards}
+    .c9 {animation:fadeIn 1.2s ease 77s   forwards, fadeOut 1.2s ease 94.7s  forwards}
+    .c10{animation:fadeIn 1.2s ease 97s   forwards, fadeOut 1.2s ease 108.7s forwards}
+    .endcard{opacity:0;animation:fadeIn 2.2s ease 110.5s forwards}
+
+    @keyframes fadeIn {from{opacity:0}to{opacity:1}}
+    @keyframes fadeOut{from{opacity:1}to{opacity:0}}
+
+    /* ---------- ambient loops ---------- */
+    @keyframes tw{0%,100%{opacity:.12}50%{opacity:.95}}
+    .tw{animation:tw 3.2s ease-in-out infinite}
+    @keyframes flick{0%,100%{transform:scale(1,1);opacity:.85}50%{transform:scale(.93,1.2);opacity:1}}
+    .flame{transform-box:fill-box;transform-origin:50% 100%;animation:flick 1.1s ease-in-out infinite}
+    .f2{animation-duration:.85s;animation-delay:.25s}
+    .f3{animation-duration:1.35s;animation-delay:.55s}
+    @keyframes rise{0%{transform:translateY(0) scale(1);opacity:0}12%{opacity:.45}100%{transform:translateY(-160px) scale(1.7);opacity:0}}
+    .smoke{animation:rise 6.5s linear infinite;opacity:0}
+    @keyframes ember{0%{transform:translateY(0);opacity:0}15%{opacity:.9}100%{transform:translateY(-200px);opacity:0}}
+    .ember{animation:ember 5s linear infinite;opacity:0}
+    @keyframes sway{0%,100%{transform:translateX(0)}50%{transform:translateX(34px)}}
+    .sway{animation:sway 9s ease-in-out infinite}
+    @keyframes pulseGlow{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:.9;transform:scale(1.1)}}
+    .pulse{transform-box:fill-box;transform-origin:center;animation:pulseGlow 3s ease-in-out infinite}
+    .pulse2{transform-box:fill-box;transform-origin:center;animation:pulseGlow 2.2s ease-in-out infinite}
+    @keyframes firePulse{0%,100%{opacity:.55}50%{opacity:.95}}
+    .firePulse{animation:firePulse 2.8s ease-in-out infinite}
+    @keyframes waveFlag{0%,100%{transform:skewY(2.4deg)}50%{transform:skewY(-2.4deg)}}
+    .flagwave{transform-box:fill-box;transform-origin:0% 50%;animation:waveFlag 2.6s ease-in-out infinite}
+    @keyframes march{from{transform:translateX(-460px)}to{transform:translateX(1440px)}}
+    .march{animation:march 12s linear 16.5s infinite}
+    @keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,1.05)}}
+    .breathe{transform-box:fill-box;transform-origin:50% 100%;animation:breathe 4.2s ease-in-out infinite}
+    @keyframes auroraDrift{0%,100%{transform:translateX(0)}50%{transform:translateX(46px)}}
+    .aurora{animation:auroraDrift 11s ease-in-out infinite}
+
+    /* ---------- one-shot story moves ---------- */
+    @keyframes flyAcross{0%{transform:translate(-90px,480px);opacity:0}6%{opacity:1}88%{opacity:1}100%{transform:translate(1370px,240px);opacity:0}}
+    .glider1{opacity:0;animation:flyAcross 8s linear .6s forwards}
+    @keyframes glideAway{0%{transform:translate(310px,505px) scale(1);opacity:0}7%{opacity:1}72%{opacity:1}100%{transform:translate(1050px,150px) scale(.22);opacity:0}}
+    .glider7{opacity:0;animation:glideAway 8.4s ease-in 58.7s forwards}
+    @keyframes crackGrow{to{stroke-dashoffset:0}}
+    .crack{stroke-dasharray:280;stroke-dashoffset:280;animation:crackGrow 1.8s ease-out forwards}
+    .w1{animation-delay:29s}.w2{animation-delay:29.8s}.w3{animation-delay:30.6s}.w4{animation-delay:31.4s}
+    .k1{animation-delay:68.6s}.k2{animation-delay:69.3s}.k3{animation-delay:70s}.k4{animation-delay:70.7s}
+    @keyframes breachPop{0%{transform:scale(.15);opacity:0}60%{opacity:1}100%{transform:scale(1);opacity:1}}
+    .breach{transform-box:fill-box;transform-origin:center;transform:scale(.15);opacity:0;animation:breachPop 1.2s ease-out 31.2s forwards}
+    @keyframes panUp{from{transform:translateY(-1480px)}to{transform:translateY(-400px)}}
+    .panbase{transform:translateY(-1480px);animation:panUp 10.5s cubic-bezier(.45,.05,.25,1) 36.3s forwards}
+    @keyframes petal{
+      0%{transform:translate(0,0) rotate(0deg);opacity:0}
+      5%{opacity:.95}
+      25%{transform:translate(-34px,110px) rotate(80deg)}
+      50%{transform:translate(-96px,225px) rotate(170deg)}
+      75%{transform:translate(-64px,330px) rotate(250deg)}
+      100%{transform:translate(-150px,440px) rotate(330deg);opacity:0}
+    }
+    .petal{transform-box:fill-box;transform-origin:center;animation:petal 9s linear infinite;opacity:0}
+  ]]></style>
+
+  <defs>
+    <!-- ================= gradients ================= -->
+    <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#030614"/><stop offset=".55" stop-color="#0a1530"/><stop offset="1" stop-color="#16294d"/>
+    </linearGradient>
+    <linearGradient id="warDusk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#12060c"/><stop offset=".45" stop-color="#4a1410"/><stop offset=".8" stop-color="#a63a14"/><stop offset="1" stop-color="#e06a1e"/>
+    </linearGradient>
+    <linearGradient id="smokeSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c0d08"/><stop offset=".6" stop-color="#57200e"/><stop offset="1" stop-color="#8a3413"/>
+    </linearGradient>
+    <linearGradient id="warSky5" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d0508"/><stop offset=".6" stop-color="#3d120c"/><stop offset="1" stop-color="#7a2a10"/>
+    </linearGradient>
+    <linearGradient id="duskPurple" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0a1e"/><stop offset=".6" stop-color="#2a1a4a"/><stop offset="1" stop-color="#6a3a6e"/>
+    </linearGradient>
+    <linearGradient id="dawnSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#141031"/><stop offset=".45" stop-color="#5b2a5e"/><stop offset=".75" stop-color="#c65f7c"/><stop offset="1" stop-color="#f7b8a0"/>
+    </linearGradient>
+    <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#04101c"/><stop offset="1" stop-color="#0a2438"/>
+    </linearGradient>
+    <linearGradient id="fireGrad" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff3d00"/><stop offset=".6" stop-color="#ff9e2c"/><stop offset="1" stop-color="#ffe08a"/>
+    </linearGradient>
+    <linearGradient id="fireGradH" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#e5383b"/>
+    </linearGradient>
+    <linearGradient id="fireGlowV" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8c28" stop-opacity=".3"/><stop offset="1" stop-color="#ff3c00" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffd23f"/><stop offset=".5" stop-color="#ff5714" stop-opacity=".55"/><stop offset="1" stop-color="#ff5714" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moonGrad" cx=".42" cy=".4" r=".65">
+      <stop offset="0" stop-color="#fffbe8"/><stop offset=".7" stop-color="#ffe9a8"/><stop offset="1" stop-color="#f5c76a"/>
+    </radialGradient>
+    <radialGradient id="moonGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff0c8" stop-opacity=".5"/><stop offset="1" stop-color="#fff0c8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="avatarGold" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#ffc94d" stop-opacity=".8"/><stop offset=".8" stop-color="#ff9614" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="iceGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9f2ff"/><stop offset=".55" stop-color="#7cc4e8"/><stop offset="1" stop-color="#3e7ea6"/>
+    </linearGradient>
+    <linearGradient id="iceDeep" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9fd9f2"/><stop offset="1" stop-color="#2b6a8f"/>
+    </linearGradient>
+    <linearGradient id="stoneGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7a6a55"/><stop offset=".5" stop-color="#5d4f3e"/><stop offset="1" stop-color="#3f3428"/>
+    </linearGradient>
+    <linearGradient id="rockGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3f4a"/><stop offset="1" stop-color="#20232b"/>
+    </linearGradient>
+    <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a4152"/><stop offset="1" stop-color="#20242f"/>
+    </linearGradient>
+    <linearGradient id="groundGrad5" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a140a"/><stop offset="1" stop-color="#0d0705"/>
+    </linearGradient>
+    <linearGradient id="airGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6a1a1a"/><stop offset="1" stop-color="#2a0a0a"/>
+    </linearGradient>
+    <linearGradient id="auroraGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#37d6a0" stop-opacity=".5"/><stop offset="1" stop-color="#2b9ad6" stop-opacity=".5"/>
+    </linearGradient>
+    <radialGradient id="orbFire" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffe08a"/><stop offset=".4" stop-color="#ff7a1a"/><stop offset="1" stop-color="#e5383b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbWater" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#eaffff"/><stop offset=".4" stop-color="#59c2f0"/><stop offset="1" stop-color="#2b8fd6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbEarth" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#f4e9d0"/><stop offset=".4" stop-color="#a8895f"/><stop offset="1" stop-color="#5a462d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbAir" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".4" stop-color="#bfe9ff"/><stop offset="1" stop-color="#a0dcff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fireStroke" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff5714"/>
+    </linearGradient>
+    <linearGradient id="waterStroke" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bfeaff"/><stop offset="1" stop-color="#2b8fd6"/>
+    </linearGradient>
+    <linearGradient id="earthStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e8d9a8"/><stop offset="1" stop-color="#8a6f4d"/>
+    </linearGradient>
+    <linearGradient id="airStroke" x1="1" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#9fd8ff"/>
+    </linearGradient>
+    <linearGradient id="capBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".78"/>
+    </linearGradient>
+    <radialGradient id="vign" cx=".5" cy=".46" r=".72">
+      <stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/>
+    </radialGradient>
+
+    <!-- ================= filters ================= -->
+    <filter id="fGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="fGlowBig" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="fSoft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6"/></filter>
+    <filter id="fSmoke" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7"/></filter>
+
+    <!-- ================= reusable art ================= -->
+    <g id="fnCrest">
+      <circle r="11" fill="none" stroke="#e5484d" stroke-width="2.4"/>
+      <path d="M1 -7 C 7 -3 6 4 1 7 C -1 4 -5 3 -4 -1 C -3 -4 0 -4 1 -7 Z" fill="#e5484d"/>
+    </g>
+
+    <g id="soldier">
+      <circle cx="20" cy="9" r="4.6" fill="#140b06"/>
+      <path d="M13.5 9 Q20 -1 26.5 9 L24.5 11.5 H15.5 Z" fill="#140b06"/>
+      <path d="M19 2 L20 -6 L21 2 Z" fill="#140b06"/>
+      <path d="M14 14 H26 L28 32 H12 Z" fill="#140b06"/>
+      <path d="M15 32 L13 54 H18 L20 38 L22 54 H27 L25 32 Z" fill="#140b06"/>
+      <rect x="29" y="-14" width="2.4" height="72" fill="#140b06"/>
+      <path d="M27.8 -14 L32.6 -14 L30.2 -22 Z" fill="#140b06"/>
+      <path d="M24 17 L30 15 L31 19 L25 21 Z" fill="#140b06"/>
+    </g>
+
+    <g id="ekSoldier">
+      <path d="M20 -2 L27 10 H13 Z" fill="#10141c"/>
+      <circle cx="20" cy="13" r="4" fill="#10141c"/>
+      <path d="M15 17 H25 L26 33 H14 Z" fill="#10141c"/>
+      <path d="M15 33 L14 54 H18 L20 40 L22 54 H26 L25 33 Z" fill="#10141c"/>
+      <circle cx="8" cy="26" r="8" fill="#1a2130" stroke="#0c0f16"/>
+      <circle cx="8" cy="26" r="2.6" fill="#2c3550"/>
+      <rect x="29" y="-10" width="2.2" height="66" fill="#10141c"/>
+      <path d="M28 -10 L32.2 -10 L30.1 -17 Z" fill="#10141c"/>
+    </g>
+
+    <g id="soldierRow">
+      <use href="#soldier" transform="translate(0,0)"/><use href="#soldier" transform="translate(50,0)"/>
+      <use href="#soldier" transform="translate(100,0)"/><use href="#soldier" transform="translate(150,0)"/>
+      <use href="#soldier" transform="translate(200,0)"/><use href="#soldier" transform="translate(250,0)"/>
+      <use href="#soldier" transform="translate(300,0)"/><use href="#soldier" transform="translate(350,0)"/>
+      <use href="#soldier" transform="translate(400,0)"/><use href="#soldier" transform="translate(450,0)"/>
+      <use href="#soldier" transform="translate(500,0)"/><use href="#soldier" transform="translate(550,0)"/>
+      <use href="#soldier" transform="translate(600,0)"/><use href="#soldier" transform="translate(650,0)"/>
+      <use href="#soldier" transform="translate(700,0)"/><use href="#soldier" transform="translate(750,0)"/>
+      <use href="#soldier" transform="translate(800,0)"/><use href="#soldier" transform="translate(850,0)"/>
+      <use href="#soldier" transform="translate(900,0)"/><use href="#soldier" transform="translate(950,0)"/>
+      <use href="#soldier" transform="translate(1000,0)"/><use href="#soldier" transform="translate(1050,0)"/>
+      <use href="#soldier" transform="translate(1100,0)"/><use href="#soldier" transform="translate(1150,0)"/>
+      <use href="#soldier" transform="translate(1200,0)"/><use href="#soldier" transform="translate(1250,0)"/>
+    </g>
+
+    <g id="banner">
+      <rect x="0" y="-70" width="3" height="70" fill="#1a0f0a"/>
+      <path d="M3 -68 L40 -60 L3 -46 Z" fill="#8f1d1d"/>
+      <use href="#fnCrest" transform="translate(16,-57) scale(.5)"/>
+    </g>
+
+    <g id="flameP">
+      <path d="M0 0 C -9 -7 -9 -20 0 -34 C 9 -20 9 -7 0 0 Z" fill="url(#fireGrad)"/>
+      <path d="M0 -2 C -4.5 -7 -4.5 -14 0 -22 C 4.5 -14 4.5 -7 0 -2 Z" fill="#ffe08a" opacity=".85"/>
+    </g>
+
+    <g id="windSpiral">
+      <path d="M0 0 C 12 -16 40 -12 36 6 C 33 20 12 20 15 6 C 17 -4 30 -3 28 6" fill="none" stroke="#cfeeff" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
+    </g>
+
+    <g id="rockChunk">
+      <polygon points="-8,2 -3,-7 5,-6 9,1 4,7 -5,6" fill="#6b5b45" stroke="#3d3325"/>
+    </g>
+
+    <g id="waterRibbon">
+      <path d="M0 0 C 10 -8 18 8 30 0 C 42 -8 50 8 62 0" fill="none" stroke="#6fd3ff" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+      <circle cx="66" cy="-6" r="2.4" fill="#bfeaff"/><circle cx="-6" cy="6" r="2" fill="#bfeaff"/>
+    </g>
+
+    <g id="iconDrop"><path d="M0 -9 C 5.5 -1.5 6.5 4 0 9 C -6.5 4 -5.5 -1.5 0 -9 Z" fill="#eaffff"/></g>
+    <g id="iconMountain">
+      <path d="M-9 7 L0 -8 L9 7 Z" fill="#f4e9d0"/>
+      <path d="M-2.5 -3.5 L0 -8 L2.5 -3.5 L0 -1.5 Z" fill="#ffffff" opacity=".7"/>
+    </g>
+    <g id="iconSwirl"><use href="#windSpiral" transform="translate(-11,-3) scale(.62)"/></g>
+
+    <g id="avatarSig">
+      <circle r="30" fill="none" stroke="#ffd166" stroke-width="3"/>
+      <g fill="#ffd166">
+        <path d="M0 -30 A30 30 0 0 1 30 0 L12 0 A12 12 0 0 0 0 -12 Z"/>
+        <path d="M0 -30 A30 30 0 0 1 30 0 L12 0 A12 12 0 0 0 0 -12 Z" transform="rotate(90)"/>
+        <path d="M0 -30 A30 30 0 0 1 30 0 L12 0 A12 12 0 0 0 0 -12 Z" transform="rotate(180)"/>
+        <path d="M0 -30 A30 30 0 0 1 30 0 L12 0 A12 12 0 0 0 0 -12 Z" transform="rotate(270)"/>
+      </g>
+      <circle r="5" fill="#ffd166"/>
+    </g>
+
+    <g id="pagoda" fill="#04070f">
+      <rect x="-46" y="-8" width="92" height="8"/>
+      <rect x="-30" y="-34" width="60" height="26"/>
+      <path d="M-44 -34 Q0 -52 44 -34 L34 -30 H-34 Z"/>
+      <rect x="-22" y="-62" width="44" height="24"/>
+      <path d="M-36 -62 Q0 -80 36 -62 L27 -58 H-27 Z"/>
+      <rect x="-14" y="-88" width="28" height="22"/>
+      <path d="M-28 -88 Q0 -106 28 -88 L20 -84 H-20 Z"/>
+      <rect x="-2" y="-116" width="4" height="28"/>
+      <circle cx="0" cy="-118" r="3"/>
+    </g>
+
+    <g id="glider">
+      <path d="M-32 0 Q0 -16 32 0 L24 7 Q0 -4 -24 7 Z" fill="#c9a86a" stroke="#7a5c33" stroke-width="1.5"/>
+      <circle cx="0" cy="9" r="3.4" fill="#e8b98a"/>
+      <path d="M-3 12 L3 12 L2 21 H-2 Z" fill="#e07b28"/>
+    </g>
+
+    <g id="fnJunk">
+      <path d="M-90 0 Q-70 22 0 26 Q70 22 90 0 L78 -4 Q0 10 -78 -4 Z" fill="#1a0f0a"/>
+      <rect x="-78" y="-8" width="156" height="5" fill="#241209"/>
+      <rect x="-20" y="-22" width="40" height="14" fill="#1a0f0a"/>
+      <path d="M-24 -22 L0 -32 L24 -22 Z" fill="#241209"/>
+      <rect x="-2" y="-110" width="4" height="104" fill="#241209"/>
+      <path d="M2 -106 L64 -92 L64 -30 L2 -20 Z" fill="#8f1d1d" stroke="#3a0d0d"/>
+      <path d="M8 -92 L58 -81 M8 -72 L58 -63 M8 -52 L58 -45" stroke="#3a0d0d" stroke-width="2"/>
+      <path d="M-6 -100 L-48 -88 L-48 -34 L-6 -26 Z" fill="#7a1717" stroke="#3a0d0d"/>
+      <use href="#fnCrest" transform="translate(33,-62) scale(.8)"/>
+      <path d="M2 -110 L22 -104 L2 -98 Z" fill="#e5383b"/>
+      <path d="M90 0 Q104 -6 98 -16 Q92 -8 84 -6 Z" fill="#1a0f0a"/>
+    </g>
+
+    <g id="fnTank">
+      <rect x="-34" y="-10" width="68" height="12" rx="6" fill="#17100b"/>
+      <circle cx="-22" cy="-4" r="4" fill="#000"/><circle cx="-7" cy="-4" r="4" fill="#000"/>
+      <circle cx="8" cy="-4" r="4" fill="#000"/><circle cx="23" cy="-4" r="4" fill="#000"/>
+      <path d="M-30 -10 L-24 -26 H20 L30 -10 Z" fill="#1d130c"/>
+      <rect x="-8" y="-38" width="20" height="12" rx="3" fill="#1d130c"/>
+      <rect x="12" y="-36" width="14" height="5" fill="#1d130c"/>
+    </g>
+
+    <g id="fnAirship">
+      <ellipse rx="78" ry="24" fill="url(#airGrad)" stroke="#2a0d0d"/>
+      <path d="M-40 -20 Q-46 0 -40 20 M0 -24 Q-4 0 0 24 M40 -20 Q46 0 40 20" stroke="#1a0606" fill="none"/>
+      <path d="M-78 0 L-96 -14 L-92 0 L-96 14 Z" fill="#5a1414"/>
+      <path d="M-10 -23 L-2 -40 L8 -22 Z" fill="#5a1414"/>
+      <rect x="-18" y="22" width="36" height="12" rx="4" fill="#1a0f0a"/>
+      <circle cx="-8" cy="28" r="1.6" fill="#ffb703"/><circle cx="0" cy="28" r="1.6" fill="#ffb703"/><circle cx="8" cy="28" r="1.6" fill="#ffb703"/>
+      <use href="#fnCrest" transform="translate(38,0) scale(.7)"/>
+    </g>
+
+    <g id="aangStand">
+      <path d="M-11 0 L-6 -26 L-1 -26 L-4 0 Z" fill="#1d2a3a"/>
+      <path d="M11 0 L6 -26 L1 -26 L4 0 Z" fill="#1d2a3a"/>
+      <path d="M-9 -26 H9 L11 -48 Q0 -55 -11 -48 Z" fill="#e07b28"/>
+      <rect x="-10" y="-30" width="20" height="5" fill="#2b6cb0"/>
+      <path d="M8 -28 q11 6 7 17" stroke="#2b6cb0" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M-9 -46 L-27 -57" stroke="#e07b28" stroke-width="5" stroke-linecap="round"/>
+      <path d="M9 -46 L27 -57" stroke="#e07b28" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="-28" cy="-58" r="2.6" fill="#f0c8a0"/>
+      <circle cx="28" cy="-58" r="2.6" fill="#f0c8a0"/>
+      <circle cx="0" cy="-60" r="7.5" fill="#f0c8a0"/>
+      <path d="M0 -68.5 L0 -59" stroke="#2b6cb0" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M-3 -64 L0 -69.5 L3 -64 Z" fill="#2b6cb0"/>
+    </g>
+  </defs>
+
+  <!-- always-black backdrop: every scene fades to this -->
+  <rect width="1280" height="720" fill="#000"/>
+
+  <!-- ================= SCENE 1 : the Avatar vanished ================= -->
+  <g id="scene1" class="scene s1">
+    <rect width="1280" height="720" fill="url(#nightSky)"/>
+    <g fill="#dfe9ff">
+      <circle class="tw" cx="60" cy="80" r="1.4"/><circle class="tw" cx="140" cy="200" r="1" style="animation-delay:.4s"/>
+      <circle class="tw" cx="220" cy="60" r="1.6" style="animation-delay:.9s"/><circle class="tw" cx="300" cy="150" r="1" style="animation-delay:1.3s"/>
+      <circle class="tw" cx="380" cy="90" r="1.3" style="animation-delay:.2s"/><circle class="tw" cx="460" cy="220" r="1" style="animation-delay:1.7s"/>
+      <circle class="tw" cx="540" cy="70" r="1.5" style="animation-delay:.6s"/><circle class="tw" cx="620" cy="180" r="1" style="animation-delay:2.1s"/>
+      <circle class="tw" cx="700" cy="110" r="1.2" style="animation-delay:.3s"/><circle class="tw" cx="780" cy="60" r="1.6" style="animation-delay:1.1s"/>
+      <circle class="tw" cx="860" cy="190" r="1" style="animation-delay:1.9s"/><circle class="tw" cx="940" cy="80" r="1.3" style="animation-delay:.7s"/>
+      <circle class="tw" cx="1020" cy="240" r="1" style="animation-delay:1.5s"/><circle class="tw" cx="1100" cy="120" r="1.5" style="animation-delay:.1s"/>
+      <circle class="tw" cx="1180" cy="70" r="1.2" style="animation-delay:2.3s"/><circle class="tw" cx="1240" cy="200" r="1" style="animation-delay:.8s"/>
+      <circle class="tw" cx="90" cy="320" r="1" style="animation-delay:1.2s"/><circle class="tw" cx="260" cy="300" r="1.3" style="animation-delay:.5s"/>
+      <circle class="tw" cx="430" cy="340" r="1" style="animation-delay:2s"/><circle class="tw" cx="600" cy="300" r="1.2" style="animation-delay:1.4s"/>
+      <circle class="tw" cx="770" cy="330" r="1" style="animation-delay:.2s"/><circle class="tw" cx="940" cy="310" r="1.4" style="animation-delay:1.8s"/>
+      <circle class="tw" cx="1110" cy="340" r="1" style="animation-delay:.9s"/><circle class="tw" cx="180" cy="140" r="1.1" style="animation-delay:2.2s"/>
+    </g>
+    <g>
+      <circle cx="985" cy="148" r="105" fill="url(#moonGlow)" class="pulse"/>
+      <circle cx="985" cy="148" r="56" fill="url(#moonGrad)"/>
+      <circle cx="968" cy="132" r="9" fill="#e8d9a8" opacity=".5"/>
+      <circle cx="1002" cy="166" r="6" fill="#e8d9a8" opacity=".4"/>
+    </g>
+    <g opacity=".5" filter="url(#fSmoke)">
+      <ellipse cx="300" cy="240" rx="150" ry="26" fill="#0a1226" class="sway"/>
+      <ellipse cx="900" cy="330" rx="190" ry="30" fill="#0a1226" class="sway" style="animation-duration:13s"/>
+    </g>
+    <path d="M0 560 L140 430 L260 520 L360 440 L470 560 L560 500 L680 580 L800 510 L920 590 L1040 520 L1160 580 L1280 530 L1280 720 L0 720 Z" fill="#070c18"/>
+    <path d="M120 720 L200 470 L330 470 L420 720 Z" fill="#05080f"/>
+    <use href="#pagoda" transform="translate(265,470)"/>
+    <g opacity=".3">
+      <use href="#windSpiral" transform="translate(520,420) scale(1.4)" class="sway"/>
+      <use href="#windSpiral" transform="translate(760,300) scale(1.1)" class="sway" style="animation-duration:11s"/>
+      <use href="#windSpiral" transform="translate(420,240) scale(.9)" class="sway" style="animation-duration:8s"/>
+    </g>
+    <g class="glider1"><use href="#glider" transform="scale(1.15)"/></g>
+  </g>
+
+  <!-- ================= SCENE 2 : the world thrown into war ================= -->
+  <g id="scene2" class="scene s2">
+    <rect width="1280" height="720" fill="url(#warDusk)"/>
+    <circle cx="640" cy="470" r="130" fill="url(#sunGlow)" class="firePulse"/>
+    <circle cx="640" cy="470" r="52" fill="#ff6b1a" opacity=".6" filter="url(#fGlowBig)"/>
+    <g>
+      <g transform="translate(60,468) scale(.8)"><use href="#flameP" class="flame"/></g>
+      <g transform="translate(150,468) scale(1.1)"><use href="#flameP" class="flame f2"/></g>
+      <g transform="translate(245,468) scale(.7)"><use href="#flameP" class="flame f3"/></g>
+      <g transform="translate(340,468) scale(1)"><use href="#flameP" class="flame" style="animation-delay:.7s"/></g>
+      <g transform="translate(430,468) scale(.8)"><use href="#flameP" class="flame f2" style="animation-delay:.2s"/></g>
+      <g transform="translate(525,468) scale(1.2)"><use href="#flameP" class="flame f3" style="animation-delay:.4s"/></g>
+      <g transform="translate(620,468) scale(.9)"><use href="#flameP" class="flame" style="animation-delay:1s"/></g>
+      <g transform="translate(715,468) scale(1.1)"><use href="#flameP" class="flame f2" style="animation-delay:.6s"/></g>
+      <g transform="translate(810,468) scale(.75)"><use href="#flameP" class="flame f3" style="animation-delay:.1s"/></g>
+      <g transform="translate(905,468) scale(1)"><use href="#flameP" class="flame" style="animation-delay:.8s"/></g>
+      <g transform="translate(1000,468) scale(.85)"><use href="#flameP" class="flame f2" style="animation-delay:.3s"/></g>
+      <g transform="translate(1095,468) scale(1.15)"><use href="#flameP" class="flame f3" style="animation-delay:.9s"/></g>
+      <g transform="translate(1190,468) scale(.8)"><use href="#flameP" class="flame" style="animation-delay:.5s"/></g>
+    </g>
+    <g filter="url(#fSmoke)" opacity=".55">
+      <ellipse cx="200" cy="430" rx="26" ry="40" fill="#1a1214" class="smoke"/>
+      <ellipse cx="215" cy="380" rx="34" ry="48" fill="#1a1214" class="smoke" style="animation-delay:2.2s"/>
+      <ellipse cx="705" cy="420" rx="30" ry="44" fill="#1a1214" class="smoke" style="animation-delay:1.1s"/>
+      <ellipse cx="720" cy="370" rx="38" ry="52" fill="#1a1214" class="smoke" style="animation-delay:3.4s"/>
+      <ellipse cx="1105" cy="430" rx="24" ry="38" fill="#1a1214" class="smoke" style="animation-delay:.6s"/>
+      <ellipse cx="1120" cy="385" rx="32" ry="46" fill="#1a1214" class="smoke" style="animation-delay:2.8s"/>
+    </g>
+    <rect x="0" y="470" width="1280" height="250" fill="url(#seaGrad)"/>
+    <g stroke="#14344e" stroke-width="2" fill="none" opacity=".7">
+      <path d="M0 520 Q 160 512 320 520 T 640 520 T 960 520 T 1280 520"/>
+      <path d="M0 570 Q 200 560 400 570 T 800 570 T 1280 568"/>
+      <path d="M0 630 Q 240 620 480 630 T 960 630 T 1280 626"/>
+    </g>
+    <g transform="translate(250,486)">
+      <g><animateTransform attributeName="transform" type="rotate" values="-1.6 0 14;1.6 0 14;-1.6 0 14" dur="7.4s" begin="-2s" repeatCount="indefinite"/>
+        <use href="#fnJunk" transform="scale(.95)"/></g>
+    </g>
+    <g transform="translate(640,478)">
+      <g><animateTransform attributeName="transform" type="rotate" values="-1.9 0 14;1.9 0 14;-1.9 0 14" dur="6.5s" repeatCount="indefinite"/>
+        <use href="#fnJunk" transform="scale(1.25)"/></g>
+    </g>
+    <g transform="translate(1030,490)" opacity=".92">
+      <g><animateTransform attributeName="transform" type="rotate" values="-1.4 0 14;1.4 0 14;-1.4 0 14" dur="5.6s" begin="-1s" repeatCount="indefinite"/>
+        <use href="#fnJunk" transform="scale(.7)"/></g>
+    </g>
+    <g fill="#ff9e2c">
+      <circle class="ember" cx="320" cy="460" r="2"/><circle class="ember" cx="480" cy="455" r="1.6" style="animation-delay:1.2s"/>
+      <circle class="ember" cx="640" cy="450" r="2.2" style="animation-delay:2.4s"/><circle class="ember" cx="820" cy="458" r="1.8" style="animation-delay:.8s"/>
+      <circle class="ember" cx="980" cy="452" r="2" style="animation-delay:3.1s"/><circle class="ember" cx="1140" cy="460" r="1.5" style="animation-delay:1.9s"/>
+    </g>
+  </g>
+
+  <!-- ================= SCENE 3 : a powerful nation of firebenders ================= -->
+  <g id="scene3" class="scene s3">
+    <rect width="1280" height="720" fill="url(#smokeSky)"/>
+    <use href="#fnCrest" transform="translate(640,210) scale(9)" opacity=".14"/>
+    <rect x="0" y="596" width="1280" height="124" fill="#17100b"/>
+    <path d="M0 596 L120 580 L260 596 L420 578 L560 596 L740 576 L900 596 L1080 578 L1280 596 L1280 620 L0 620 Z" fill="#100a06"/>
+    <g class="march">
+      <g opacity=".75">
+        <use href="#soldier" transform="translate(0,520) scale(.8)"/><use href="#soldier" transform="translate(64,520) scale(.8)"/>
+        <use href="#soldier" transform="translate(128,520) scale(.8)"/><use href="#soldier" transform="translate(192,520) scale(.8)"/>
+        <use href="#soldier" transform="translate(256,520) scale(.8)"/><use href="#soldier" transform="translate(320,520) scale(.8)"/>
+        <use href="#soldier" transform="translate(384,520) scale(.8)"/><use href="#soldier" transform="translate(448,520) scale(.8)"/>
+        <use href="#soldier" transform="translate(512,520) scale(.8)"/><use href="#soldier" transform="translate(576,520) scale(.8)"/>
+      </g>
+      <g>
+        <use href="#soldier" transform="translate(20,560) scale(1.25)"/><use href="#soldier" transform="translate(104,560) scale(1.25)"/>
+        <use href="#soldier" transform="translate(188,560) scale(1.25)"/><use href="#soldier" transform="translate(272,560) scale(1.25)"/>
+        <use href="#soldier" transform="translate(356,560) scale(1.25)"/><use href="#soldier" transform="translate(440,560) scale(1.25)"/>
+        <use href="#soldier" transform="translate(524,560) scale(1.25)"/><use href="#soldier" transform="translate(608,560) scale(1.25)"/>
+        <g class="flagwave"><use href="#banner" transform="translate(70,560) scale(1.1)"/></g>
+        <g class="flagwave" style="animation-duration:3.1s"><use href="#banner" transform="translate(314,560) scale(1.1)"/></g>
+        <g class="flagwave" style="animation-duration:2.2s"><use href="#banner" transform="translate(560,560) scale(1.1)"/></g>
+      </g>
+    </g>
+    <g transform="translate(180,620)">
+      <g fill="#140b06">
+        <circle cx="0" cy="-40" r="5"/><path d="M-6 -35 H6 L8 -14 H-8 Z"/><path d="M-7 -14 L-8 0 H-3 L-1 -10 L1 0 H6 L5 -14 Z"/>
+        <path d="M5 -32 L20 -40" stroke="#140b06" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(26,-44) scale(.6)"><use href="#flameP" class="flame"/></g>
+      <g transform="translate(52,-56) scale(.75)"><use href="#flameP" class="flame f2"/></g>
+      <g transform="translate(82,-52) scale(.65)"><use href="#flameP" class="flame f3"/></g>
+      <g transform="translate(110,-34) scale(.5)"><use href="#flameP" class="flame" style="animation-delay:.4s"/></g>
+      <circle cx="66" cy="-46" r="34" fill="url(#orbFire)" opacity=".25" class="firePulse"/>
+    </g>
+    <g transform="translate(640,624)">
+      <g fill="#140b06">
+        <circle cx="0" cy="-40" r="5"/><path d="M-6 -35 H6 L8 -14 H-8 Z"/><path d="M-7 -14 L-8 0 H-3 L-1 -10 L1 0 H6 L5 -14 Z"/>
+        <path d="M5 -32 L20 -40" stroke="#140b06" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(26,-44) scale(.6)"><use href="#flameP" class="flame f2"/></g>
+      <g transform="translate(56,-58) scale(.8)"><use href="#flameP" class="flame f3"/></g>
+      <g transform="translate(88,-52) scale(.6)"><use href="#flameP" class="flame" style="animation-delay:.8s"/></g>
+      <circle cx="60" cy="-48" r="36" fill="url(#orbFire)" opacity=".25" class="firePulse"/>
+    </g>
+    <g transform="translate(1080,620)">
+      <g fill="#140b06">
+        <circle cx="0" cy="-40" r="5"/><path d="M-6 -35 H6 L8 -14 H-8 Z"/><path d="M-7 -14 L-8 0 H-3 L-1 -10 L1 0 H6 L5 -14 Z"/>
+        <path d="M5 -32 L20 -40" stroke="#140b06" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(24,-42) scale(.55)"><use href="#flameP" class="flame f3"/></g>
+      <g transform="translate(50,-54) scale(.7)"><use href="#flameP" class="flame" style="animation-delay:.3s"/></g>
+      <g transform="translate(78,-48) scale(.6)"><use href="#flameP" class="flame f2" style="animation-delay:.6s"/></g>
+      <circle cx="56" cy="-44" r="32" fill="url(#orbFire)" opacity=".25" class="firePulse"/>
+    </g>
+    <path d="M0 720 L0 660 L60 640 L130 668 L200 648 L260 672 L340 652 L400 676 L470 656 L540 680 L620 660 L700 684 L780 662 L860 686 L940 664 L1020 688 L1100 666 L1180 690 L1280 668 L1280 720 Z" fill="#0c0703"/>
+  </g>
+
+  <!-- ================= SCENE 4 : the nations fall ================= -->
+  <g id="scene4" class="scene s4">
+    <rect width="1280" height="720" fill="url(#smokeSky)"/>
+    <rect x="0" y="620" width="1280" height="100" fill="#12100d"/>
+    <g>
+      <rect x="70" y="380" width="340" height="240" fill="url(#wallGrad)"/>
+      <g fill="#2c3242">
+        <rect x="70" y="362" width="24" height="18"/><rect x="110" y="362" width="24" height="18"/><rect x="150" y="362" width="24" height="18"/>
+        <rect x="190" y="362" width="24" height="18"/><rect x="230" y="362" width="24" height="18"/><rect x="270" y="362" width="24" height="18"/>
+        <rect x="310" y="362" width="24" height="18"/><rect x="350" y="362" width="24" height="18"/><rect x="390" y="362" width="20" height="18"/>
+      </g>
+      <g stroke="#1b202c" stroke-width="2">
+        <path d="M70 440 H410 M70 500 H410 M70 560 H410"/>
+        <path d="M130 380 V440 M210 440 V500 M290 500 V560 M370 380 V440 M170 500 V560 M250 560 V620 M330 440 V500"/>
+      </g>
+      <polyline class="crack w1" points="250,420 240,470 260,520 245,570 255,610" fill="none" stroke="#0b0e15" stroke-width="3"/>
+      <polyline class="crack w2" points="180,395 195,445 175,495 195,545 180,600" fill="none" stroke="#0b0e15" stroke-width="2.5"/>
+      <polyline class="crack w3" points="320,400 305,455 330,505 310,560 325,612" fill="none" stroke="#0b0e15" stroke-width="2.5"/>
+      <polyline class="crack w4" points="120,430 140,480 125,530 145,585" fill="none" stroke="#0b0e15" stroke-width="2"/>
+      <g class="breach">
+        <path d="M200 470 L230 430 L262 452 L292 418 L318 462 L300 500 L322 540 L280 560 L246 540 L214 566 L196 520 Z" fill="#07090f"/>
+        <circle cx="258" cy="492" r="26" fill="url(#orbFire)" opacity=".8" class="firePulse"/>
+      </g>
+    </g>
+    <use href="#ekSoldier" transform="translate(390,620) scale(1.3)"/>
+    <use href="#ekSoldier" transform="translate(442,620) scale(1.3)"/>
+    <use href="#ekSoldier" transform="translate(494,620) scale(1.3)"/>
+    <use href="#ekSoldier" transform="translate(548,646) rotate(80) scale(1.2)" opacity=".9"/>
+    <use href="#ekSoldier" transform="translate(596,652) rotate(100) scale(1.1)" opacity=".85"/>
+    <circle cx="648" cy="662" r="12" fill="#1a2130" stroke="#0c0f16" stroke-width="2" transform="rotate(24 648 662)"/>
+    <rect x="660" y="656" width="46" height="3" fill="#10141c" transform="rotate(14 660 656)"/>
+    <path d="M1280 330 C 1050 300 850 360 640 430 C 560 456 480 470 420 480 L 430 520 C 520 512 620 492 700 462 C 900 386 1080 350 1280 372 Z"
+          fill="url(#fireGradH)" class="firePulse" filter="url(#fSoft)"/>
+    <path d="M1280 344 C 1060 320 880 372 680 436 C 600 460 520 472 460 482 L 466 502 C 560 494 660 476 740 448 C 930 384 1090 356 1280 362 Z"
+          fill="#ffd23f" opacity=".45" class="firePulse" style="animation-delay:.6s"/>
+    <circle cx="404" cy="482" r="58" fill="url(#orbFire)" opacity=".5" class="firePulse"/>
+    <circle r="7" fill="#ff8c42" filter="url(#fGlow)">
+      <animateMotion path="M1260 350 C 1000 340 800 420 470 480" dur="1.3s" begin="28.6s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="6" fill="#ff8c42" filter="url(#fGlow)">
+      <animateMotion path="M1260 350 C 1000 340 800 420 470 480" dur="1.3s" begin="29.5s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="7" fill="#ff8c42" filter="url(#fGlow)">
+      <animateMotion path="M1260 350 C 1000 340 800 420 470 480" dur="1.3s" begin="30.4s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="5.5" fill="#ff8c42" filter="url(#fGlow)">
+      <animateMotion path="M1260 350 C 1000 340 800 420 470 480" dur="1.3s" begin="31.3s" repeatCount="indefinite"/>
+    </circle>
+    <g filter="url(#fSmoke)" opacity=".6">
+      <ellipse cx="200" cy="350" rx="30" ry="44" fill="#181214" class="smoke"/>
+      <ellipse cx="330" cy="345" rx="26" ry="40" fill="#181214" class="smoke" style="animation-delay:2.4s"/>
+    </g>
+  </g>
+
+  <!-- ================= SCENE 5 : everything changed - camera pans up over a real army ================= -->
+  <g id="scene5" class="scene s5">
+    <g class="panbase">
+      <!-- content space: y 0..700 sky + fleet, y 700..1480 army, y 1480..2200 close battle -->
+      <rect x="0" y="0" width="1280" height="780" fill="url(#warSky5)"/>
+      <g filter="url(#fSmoke)" opacity=".5">
+        <ellipse cx="220" cy="430" rx="130" ry="34" fill="#1c0e0a" class="sway"/>
+        <ellipse cx="760" cy="400" rx="170" ry="40" fill="#1c0e0a" class="sway" style="animation-duration:12s"/>
+        <ellipse cx="1120" cy="450" rx="140" ry="32" fill="#1c0e0a" class="sway" style="animation-duration:9.5s"/>
+      </g>
+      <g transform="translate(240,520)"><g class="sway" style="animation-duration:10s"><use href="#fnAirship" transform="scale(1.1)"/></g></g>
+      <g transform="translate(760,470)"><g class="sway" style="animation-duration:13s"><use href="#fnAirship" transform="scale(.9)"/></g></g>
+      <g transform="translate(1120,560)" opacity=".9"><g class="sway" style="animation-duration:8.5s"><use href="#fnAirship" transform="scale(.7)"/></g></g>
+      <path d="M0 760 L0 720 L30 720 L30 700 L55 700 L55 730 L90 730 L90 690 L120 690 L120 725 L160 725 L160 705 L190 705 L190 735 L230 735 L230 695 L265 695 L265 728 L310 728 L310 710 L345 710 L345 738 L390 738 L390 700 L425 700 L425 730 L470 730 L470 692 L505 692 L505 726 L550 726 L550 706 L585 706 L585 736 L630 736 L630 698 L665 698 L665 728 L710 728 L710 708 L745 708 L745 734 L790 734 L790 694 L825 694 L825 726 L870 726 L870 704 L905 704 L905 736 L950 736 L950 700 L985 700 L985 730 L1030 730 L1030 706 L1065 706 L1065 734 L1110 734 L1110 696 L1145 696 L1145 728 L1190 728 L1190 708 L1225 708 L1225 732 L1280 732 L1280 760 Z" fill="#140a08"/>
+      <rect x="0" y="752" width="1280" height="8" fill="url(#fireGradH)" opacity=".6" class="firePulse"/>
+      <g>
+        <g transform="translate(120,700) scale(.7)"><use href="#flameP" class="flame"/></g>
+        <g transform="translate(395,698) scale(.8)"><use href="#flameP" class="flame f2"/></g>
+        <g transform="translate(668,696) scale(.7)"><use href="#flameP" class="flame f3"/></g>
+        <g transform="translate(948,698) scale(.85)"><use href="#flameP" class="flame" style="animation-delay:.5s"/></g>
+        <g transform="translate(1148,694) scale(.75)"><use href="#flameP" class="flame f2" style="animation-delay:.9s"/></g>
+      </g>
+      <rect x="0" y="760" width="1280" height="720" fill="url(#groundGrad5)"/>
+      <!-- the vast army -->
+      <use href="#soldierRow" transform="translate(-40,830) scale(.5)"/><use href="#soldierRow" transform="translate(605,830) scale(.5)"/>
+      <use href="#soldierRow" transform="translate(20,890) scale(.6)"/><use href="#soldierRow" transform="translate(794,890) scale(.6)"/>
+      <use href="#soldierRow" transform="translate(-20,950) scale(.7)"/><use href="#soldierRow" transform="translate(883,950) scale(.7)"/>
+      <use href="#soldierRow" transform="translate(0,1010) scale(.8)"/><use href="#soldierRow" transform="translate(1032,1010) scale(.8)"/>
+      <use href="#soldierRow" transform="translate(30,1075) scale(.9)"/><use href="#soldierRow" transform="translate(1191,1075) scale(.9)"/>
+      <use href="#soldierRow" transform="translate(-30,1140)"/>
+      <use href="#soldierRow" transform="translate(-100,1215) scale(1.15)"/>
+      <use href="#soldierRow" transform="translate(-230,1300) scale(1.35)"/>
+      <use href="#banner" transform="translate(180,1010) scale(.9)"/><use href="#banner" transform="translate(620,950) scale(.8)"/>
+      <use href="#banner" transform="translate(1020,1075) scale(1)"/><use href="#banner" transform="translate(420,1215) scale(1.2)"/>
+      <use href="#banner" transform="translate(880,1300) scale(1.3)"/>
+      <g transform="translate(300,1180) scale(1.6)"><use href="#fnTank"/><g transform="translate(26,-34) scale(.8)"><use href="#flameP" class="flame f2"/></g></g>
+      <g transform="translate(820,1120) scale(1.4)"><use href="#fnTank"/><g transform="translate(26,-34) scale(.8)"><use href="#flameP" class="flame f3"/></g></g>
+      <g transform="translate(1100,1240) scale(1.8)"><use href="#fnTank"/><g transform="translate(26,-34) scale(.8)"><use href="#flameP" class="flame"/></g></g>
+      <g>
+        <g transform="translate(140,1420) scale(1.2)"><use href="#flameP" class="flame"/></g>
+        <g transform="translate(330,1424) scale(1)"><use href="#flameP" class="flame f2"/></g>
+        <g transform="translate(520,1418) scale(1.3)"><use href="#flameP" class="flame f3"/></g>
+        <g transform="translate(700,1426) scale(.9)"><use href="#flameP" class="flame" style="animation-delay:.3s"/></g>
+        <g transform="translate(890,1420) scale(1.25)"><use href="#flameP" class="flame f2" style="animation-delay:.7s"/></g>
+        <g transform="translate(1080,1424) scale(1.05)"><use href="#flameP" class="flame f3" style="animation-delay:.2s"/></g>
+        <g transform="translate(1230,1418) scale(1.2)"><use href="#flameP" class="flame" style="animation-delay:.9s"/></g>
+      </g>
+      <rect x="0" y="1360" width="1280" height="120" fill="url(#fireGlowV)" opacity=".5" class="firePulse"/>
+      <!-- foreground: close battle -->
+      <rect x="0" y="1480" width="1280" height="720" fill="url(#fireGlowV)" opacity=".35" class="firePulse"/>
+      <use href="#soldier" transform="translate(60,1980) scale(3.2)"/>
+      <use href="#soldier" transform="translate(240,2020) scale(3.5)"/>
+      <use href="#soldier" transform="translate(470,1960) scale(3)"/>
+      <use href="#soldier" transform="translate(700,2010) scale(3.4)"/>
+      <use href="#soldier" transform="translate(950,1970) scale(3.1)"/>
+      <use href="#soldier" transform="translate(1150,2030) scale(3.6)"/>
+      <use href="#ekSoldier" transform="translate(360,2060) rotate(78) scale(3)" opacity=".9"/>
+      <use href="#ekSoldier" transform="translate(840,2080) rotate(97) scale(2.8)" opacity=".85"/>
+      <g>
+        <g transform="translate(170,2120) scale(2.6)"><use href="#flameP" class="flame"/></g>
+        <g transform="translate(420,2140) scale(3)"><use href="#flameP" class="flame f2"/></g>
+        <g transform="translate(640,2110) scale(2.4)"><use href="#flameP" class="flame f3"/></g>
+        <g transform="translate(900,2150) scale(3.2)"><use href="#flameP" class="flame" style="animation-delay:.4s"/></g>
+        <g transform="translate(1120,2120) scale(2.7)"><use href="#flameP" class="flame f2" style="animation-delay:.8s"/></g>
+      </g>
+      <polygon points="520,2160 560,2120 610,2140 640,2110 690,2150 660,2190 560,2195" fill="#0d0705"/>
+      <polygon points="980,2140 1030,2100 1090,2130 1120,2110 1160,2160 1080,2195 1000,2190" fill="#0d0705"/>
+      <g filter="url(#fSmoke)" opacity=".55">
+        <ellipse cx="300" cy="1900" rx="60" ry="90" fill="#180f0c" class="smoke"/>
+        <ellipse cx="780" cy="1860" rx="70" ry="100" fill="#180f0c" class="smoke" style="animation-delay:2.6s"/>
+        <ellipse cx="1150" cy="1920" rx="55" ry="85" fill="#180f0c" class="smoke" style="animation-delay:1.3s"/>
+      </g>
+      <g fill="#ff9e2c">
+        <circle class="ember" cx="200" cy="2100" r="3"/><circle class="ember" cx="500" cy="2080" r="2.4" style="animation-delay:1.4s"/>
+        <circle class="ember" cx="760" cy="2110" r="3.2" style="animation-delay:2.6s"/><circle class="ember" cx="1020" cy="2090" r="2.6" style="animation-delay:.7s"/>
+        <circle class="ember" cx="1220" cy="2120" r="3" style="animation-delay:3.3s"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- ================= SCENE 6 : master of all four elements ================= -->
+  <g id="scene6" class="scene s6">
+    <rect width="1280" height="720" fill="url(#nightSky)"/>
+    <circle cx="640" cy="330" r="300" fill="url(#avatarGold)" opacity=".12" class="pulse"/>
+    <g fill="#dfe9ff" opacity=".8">
+      <circle class="tw" cx="120" cy="120" r="1.3"/><circle class="tw" cx="340" cy="80" r="1" style="animation-delay:.7s"/>
+      <circle class="tw" cx="560" cy="140" r="1.2" style="animation-delay:1.4s"/><circle class="tw" cx="820" cy="90" r="1" style="animation-delay:.3s"/>
+      <circle class="tw" cx="1060" cy="150" r="1.4" style="animation-delay:1.9s"/><circle class="tw" cx="1200" cy="300" r="1" style="animation-delay:1.1s"/>
+      <circle class="tw" cx="90" cy="420" r="1.2" style="animation-delay:.5s"/><circle class="tw" cx="1180" cy="520" r="1.1" style="animation-delay:2.2s"/>
+    </g>
+    <g transform="translate(640,330)"><g class="pulse2"><use href="#avatarSig"/></g></g>
+    <!-- fire orbit -->
+    <g transform="translate(640,330)"><g>
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="14s" repeatCount="indefinite"/>
+      <g transform="translate(120,0)">
+        <circle r="40" fill="url(#orbFire)" opacity=".4" class="pulse"/>
+        <circle r="28" fill="url(#orbFire)"/>
+        <g transform="translate(0,14) scale(.7)"><use href="#flameP"/></g>
+      </g>
+      <g transform="translate(-120,0)">
+        <circle r="40" fill="url(#orbFire)" opacity=".4" class="pulse" style="animation-delay:1.2s"/>
+        <circle r="28" fill="url(#orbFire)"/>
+        <g transform="translate(0,14) scale(.7)"><use href="#flameP"/></g>
+      </g>
+    </g></g>
+    <!-- water orbit -->
+    <g transform="translate(640,330)"><g>
+      <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="18s" repeatCount="indefinite"/>
+      <g transform="translate(0,160)">
+        <circle r="40" fill="url(#orbWater)" opacity=".4" class="pulse" style="animation-delay:.6s"/>
+        <circle r="28" fill="url(#orbWater)"/>
+        <use href="#iconDrop"/>
+      </g>
+      <g transform="translate(0,-160)">
+        <circle r="40" fill="url(#orbWater)" opacity=".4" class="pulse" style="animation-delay:1.8s"/>
+        <circle r="28" fill="url(#orbWater)"/>
+        <use href="#iconDrop"/>
+      </g>
+    </g></g>
+    <!-- earth orbit -->
+    <g transform="translate(640,330)"><g>
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="22s" repeatCount="indefinite"/>
+      <g transform="translate(200,0)">
+        <circle r="40" fill="url(#orbEarth)" opacity=".4" class="pulse" style="animation-delay:.9s"/>
+        <circle r="28" fill="url(#orbEarth)"/>
+        <use href="#iconMountain"/>
+      </g>
+      <g transform="translate(-200,0)">
+        <circle r="40" fill="url(#orbEarth)" opacity=".4" class="pulse" style="animation-delay:2.1s"/>
+        <circle r="28" fill="url(#orbEarth)"/>
+        <use href="#iconMountain"/>
+      </g>
+    </g></g>
+    <!-- air orbit -->
+    <g transform="translate(640,330)"><g>
+      <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="26s" repeatCount="indefinite"/>
+      <g transform="translate(0,240)">
+        <circle r="40" fill="url(#orbAir)" opacity=".4" class="pulse" style="animation-delay:.4s"/>
+        <circle r="28" fill="url(#orbAir)"/>
+        <use href="#iconSwirl"/>
+      </g>
+      <g transform="translate(0,-240)">
+        <circle r="40" fill="url(#orbAir)" opacity=".4" class="pulse" style="animation-delay:1.6s"/>
+        <circle r="28" fill="url(#orbAir)"/>
+        <use href="#iconSwirl"/>
+      </g>
+    </g></g>
+  </g>
+
+  <!-- ================= SCENE 7 : he vanished ================= -->
+  <g id="scene7" class="scene s7">
+    <rect width="1280" height="720" fill="url(#duskPurple)"/>
+    <g fill="#dfe9ff">
+      <circle class="tw" cx="150" cy="100" r="1.2"/><circle class="tw" cx="420" cy="70" r="1" style="animation-delay:.8s"/>
+      <circle class="tw" cx="700" cy="130" r="1.3" style="animation-delay:1.5s"/><circle class="tw" cx="980" cy="80" r="1" style="animation-delay:.4s"/>
+      <circle class="tw" cx="1180" cy="180" r="1.2" style="animation-delay:2s"/><circle class="tw" cx="260" cy="220" r="1" style="animation-delay:1.2s"/>
+    </g>
+    <use href="#avatarSig" transform="translate(330,190) scale(2.6)" opacity=".07"/>
+    <g opacity=".55" filter="url(#fSmoke)">
+      <ellipse cx="400" cy="300" rx="180" ry="30" fill="#160f26" class="sway"/>
+      <ellipse cx="950" cy="220" rx="200" ry="34" fill="#160f26" class="sway" style="animation-duration:12s"/>
+    </g>
+    <path d="M760 720 L880 470 L1010 470 L1120 560 L1280 520 L1280 720 Z" fill="#0b0817"/>
+    <use href="#pagoda" transform="translate(950,470) scale(1.1)"/>
+    <g opacity=".35">
+      <use href="#windSpiral" transform="translate(360,480) scale(1.3)" class="sway"/>
+      <use href="#windSpiral" transform="translate(560,380) scale(1)" class="sway" style="animation-duration:10s"/>
+      <use href="#windSpiral" transform="translate(760,280) scale(.8)" class="sway" style="animation-duration:8s"/>
+    </g>
+    <g class="glider7"><use href="#glider" transform="scale(1.35)"/></g>
+  </g>
+
+  <!-- ================= SCENE 8 : a hundred years passed ================= -->
+  <g id="scene8" class="scene s8">
+    <rect width="1280" height="720" fill="url(#nightSky)"/>
+    <g fill="#dfe9ff">
+      <circle class="tw" cx="100" cy="90" r="1.2"/><circle class="tw" cx="300" cy="160" r="1" style="animation-delay:.6s"/>
+      <circle class="tw" cx="520" cy="70" r="1.4" style="animation-delay:1.3s"/><circle class="tw" cx="760" cy="120" r="1" style="animation-delay:.2s"/>
+      <circle class="tw" cx="1000" cy="60" r="1.3" style="animation-delay:1.8s"/><circle class="tw" cx="1200" cy="140" r="1" style="animation-delay:.9s"/>
+      <circle class="tw" cx="420" cy="240" r="1.1" style="animation-delay:2.1s"/><circle class="tw" cx="880" cy="220" r="1.2" style="animation-delay:1.1s"/>
+    </g>
+    <g class="aurora" opacity=".5" filter="url(#fSmoke)">
+      <path d="M-60 150 C 300 60 700 210 1340 90" stroke="url(#auroraGrad)" stroke-width="42" fill="none" opacity=".35"/>
+      <path d="M-60 230 C 340 150 760 280 1340 170" stroke="url(#auroraGrad)" stroke-width="26" fill="none" opacity=".25"/>
+    </g>
+    <g>
+      <circle cx="180" cy="120" r="70" fill="url(#moonGlow)" class="pulse"/>
+      <circle cx="180" cy="120" r="34" fill="url(#moonGrad)"/>
+    </g>
+    <rect x="0" y="520" width="1280" height="200" fill="url(#seaGrad)"/>
+    <g fill="#bfe8ff" opacity=".25">
+      <ellipse cx="660" cy="524" rx="220" ry="8" class="firePulse"/>
+      <ellipse cx="300" cy="560" rx="120" ry="5" class="firePulse" style="animation-delay:1s"/>
+      <ellipse cx="1000" cy="580" rx="140" ry="5" class="firePulse" style="animation-delay:1.8s"/>
+    </g>
+    <polygon points="480,520 560,300 640,190 720,260 800,340 840,520" fill="url(#iceGrad)"/>
+    <polygon points="560,300 640,190 660,330 590,420" fill="#eaf7ff" opacity=".5"/>
+    <polygon points="720,260 800,340 840,520 740,520 700,380" fill="#5b9cc2" opacity=".6"/>
+    <polygon points="500,520 820,520 780,660 540,640" fill="url(#iceDeep)" opacity=".55"/>
+    <g transform="translate(655,360)">
+      <circle r="42" fill="url(#orbWater)" opacity=".5" class="pulse"/>
+      <g fill="#0a2438">
+        <path d="M-16 0 Q0 9 16 0 L11 -9 H-11 Z"/>
+        <path d="M-9 -9 Q-10 -32 0 -36 Q10 -32 9 -9 Z"/>
+        <circle cx="0" cy="-43" r="6.5"/>
+        <path d="M-9 -22 Q-17 -14 -13 -7 L-9 -12 Z"/><path d="M9 -22 Q17 -14 13 -7 L9 -12 Z"/>
+      </g>
+      <path d="M0 -50 L0 -41" stroke="#4aa3d8" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+    <g stroke="#dff6ff" stroke-width="2.5" fill="none" opacity=".9">
+      <polyline class="crack k1" points="655,360 630,320 640,280 615,240"/>
+      <polyline class="crack k2" points="655,360 690,330 680,290 710,250"/>
+      <polyline class="crack k3" points="655,360 620,400 630,450 600,490"/>
+      <polyline class="crack k4" points="655,360 700,400 690,460 720,500"/>
+    </g>
+    <g transform="translate(655,360)" opacity=".14">
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="50s" repeatCount="indefinite"/>
+        <path d="M0 0 L240 -8 L240 8 Z" fill="#ffe9a8"/>
+        <path d="M0 0 L240 -8 L240 8 Z" fill="#ffe9a8" transform="rotate(60)"/>
+        <path d="M0 0 L240 -8 L240 8 Z" fill="#ffe9a8" transform="rotate(120)"/>
+        <path d="M0 0 L240 -8 L240 8 Z" fill="#ffe9a8" transform="rotate(180)"/>
+        <path d="M0 0 L240 -8 L240 8 Z" fill="#ffe9a8" transform="rotate(240)"/>
+        <path d="M0 0 L240 -8 L240 8 Z" fill="#ffe9a8" transform="rotate(300)"/>
+      </g>
+    </g>
+    <circle cx="655" cy="360" r="8" fill="url(#avatarGold)" opacity="0">
+      <animate attributeName="r" values="8;120" dur="3.5s" begin="71.5s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values=".9;0" dur="3.5s" begin="71.5s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <!-- ================= SCENE 9 : the Avatar on the pillar, all four elements ================= -->
+  <g id="scene9" class="scene s9">
+    <rect width="1280" height="720" fill="url(#nightSky)"/>
+    <g fill="#dfe9ff">
+      <circle class="tw" cx="110" cy="110" r="1.2"/><circle class="tw" cx="330" cy="60" r="1" style="animation-delay:.5s"/>
+      <circle class="tw" cx="560" cy="130" r="1.3" style="animation-delay:1.2s"/><circle class="tw" cx="790" cy="70" r="1" style="animation-delay:.8s"/>
+      <circle class="tw" cx="1030" cy="120" r="1.4" style="animation-delay:1.7s"/><circle class="tw" cx="1200" cy="60" r="1" style="animation-delay:.3s"/>
+      <circle class="tw" cx="200" cy="260" r="1.1" style="animation-delay:2s"/><circle class="tw" cx="1100" cy="280" r="1.2" style="animation-delay:1.4s"/>
+    </g>
+    <circle cx="640" cy="300" r="340" fill="url(#avatarGold)" opacity=".18" class="pulse"/>
+    <g transform="translate(640,300)" opacity=".07">
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="90s" repeatCount="indefinite"/>
+        <path d="M0 0 L420 -14 L420 14 Z" fill="#ffd166"/>
+        <path d="M0 0 L420 -14 L420 14 Z" fill="#ffd166" transform="rotate(45)"/>
+        <path d="M0 0 L420 -14 L420 14 Z" fill="#ffd166" transform="rotate(90)"/>
+        <path d="M0 0 L420 -14 L420 14 Z" fill="#ffd166" transform="rotate(135)"/>
+        <path d="M0 0 L420 -14 L420 14 Z" fill="#ffd166" transform="rotate(180)"/>
+        <path d="M0 0 L420 -14 L420 14 Z" fill="#ffd166" transform="rotate(225)"/>
+        <path d="M0 0 L420 -14 L420 14 Z" fill="#ffd166" transform="rotate(270)"/>
+        <path d="M0 0 L420 -14 L420 14 Z" fill="#ffd166" transform="rotate(315)"/>
+      </g>
+    </g>
+    <path d="M0 600 L120 480 L240 560 L340 470 L460 580 L560 600 Z" fill="#0a0d18"/>
+    <path d="M720 600 L840 500 L960 570 L1080 480 L1200 560 L1280 600 Z" fill="#0a0d18"/>
+    <rect x="0" y="600" width="1280" height="120" fill="#0b0812"/>
+    <polygon points="540,620 596,516 640,498 684,516 740,620" fill="url(#rockGrad)"/>
+    <g transform="translate(640,505)">
+      <path d="M-16 0 L-11 -185 H11 L16 0 Z" fill="url(#stoneGrad)" stroke="#2a2118"/>
+      <rect x="-13" y="-56" width="26" height="6" fill="#2a2118" opacity=".6"/>
+      <rect x="-12" y="-116" width="24" height="6" fill="#2a2118" opacity=".6"/>
+      <rect x="-12" y="-176" width="24" height="6" fill="#2a2118" opacity=".6"/>
+      <use href="#avatarSig" transform="translate(0,-95) scale(.35)" opacity=".5"/>
+      <rect x="-30" y="-197" width="60" height="12" rx="2" fill="#57493a" stroke="#2a2118"/>
+    </g>
+    <circle cx="640" cy="270" r="85" fill="url(#avatarGold)" class="pulse2"/>
+    <!-- elemental streams hurled outward -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M662 252 C 730 220 800 235 880 180" stroke="url(#fireStroke)" stroke-width="14" opacity=".25"/>
+      <path d="M662 252 C 730 220 800 235 880 180" stroke="url(#fireStroke)" stroke-width="7" stroke-dasharray="26 240">
+        <animate attributeName="stroke-dashoffset" values="266;0" dur="1.3s" repeatCount="indefinite"/>
+      </path>
+      <path d="M618 254 C 550 300 490 290 410 350" stroke="url(#waterStroke)" stroke-width="14" opacity=".25"/>
+      <path d="M618 254 C 550 300 490 290 410 350" stroke="url(#waterStroke)" stroke-width="7" stroke-dasharray="26 240">
+        <animate attributeName="stroke-dashoffset" values="266;0" dur="1.5s" repeatCount="indefinite"/>
+      </path>
+      <path d="M640 262 C 700 330 690 410 770 470" stroke="url(#earthStroke)" stroke-width="14" opacity=".25"/>
+      <path d="M640 262 C 700 330 690 410 770 470" stroke="url(#earthStroke)" stroke-width="7" stroke-dasharray="26 240">
+        <animate attributeName="stroke-dashoffset" values="266;0" dur="1.7s" repeatCount="indefinite"/>
+      </path>
+      <path d="M636 246 C 580 190 595 140 520 100" stroke="url(#airStroke)" stroke-width="14" opacity=".25"/>
+      <path d="M636 246 C 580 190 595 140 520 100" stroke="url(#airStroke)" stroke-width="7" stroke-dasharray="26 240">
+        <animate attributeName="stroke-dashoffset" values="266;0" dur="1.1s" repeatCount="indefinite"/>
+      </path>
+    </g>
+    <!-- orbiting elements -->
+    <g transform="translate(640,290)"><g>
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="6s" repeatCount="indefinite"/>
+      <g transform="translate(85,0) scale(1.1)"><use href="#flameP" class="flame"/></g>
+      <g transform="translate(-85,0) scale(1.1)"><use href="#flameP" class="flame f2"/></g>
+    </g></g>
+    <g transform="translate(640,290)"><g>
+      <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="8s" repeatCount="indefinite"/>
+      <g transform="translate(0,120) rotate(20)"><use href="#waterRibbon"/></g>
+      <g transform="translate(0,-120) rotate(200)"><use href="#waterRibbon"/></g>
+    </g></g>
+    <g transform="translate(640,290)"><g>
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="10s" repeatCount="indefinite"/>
+      <g transform="translate(155,0) scale(1.5)"><use href="#rockChunk"/></g>
+      <g transform="translate(-155,0) scale(1.5)"><use href="#rockChunk"/></g>
+      <g transform="translate(110,110) scale(1.1)"><use href="#rockChunk"/></g>
+      <g transform="translate(-110,-110) scale(1.1)"><use href="#rockChunk"/></g>
+    </g></g>
+    <g transform="translate(640,290)"><g>
+      <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="12s" repeatCount="indefinite"/>
+      <g transform="translate(0,190) scale(1.2)"><use href="#windSpiral"/></g>
+      <g transform="translate(0,-190) scale(1.2)"><use href="#windSpiral"/></g>
+      <g transform="translate(135,135) scale(.9)"><use href="#windSpiral"/></g>
+      <g transform="translate(-135,-135) scale(.9)"><use href="#windSpiral"/></g>
+    </g></g>
+    <!-- avatar state rings -->
+    <circle cx="640" cy="290" r="20" fill="none" stroke="#ffd166" stroke-width="2" opacity="0">
+      <animate attributeName="r" values="20;300" dur="3s" begin="77s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values=".7;0" dur="3s" begin="77s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="640" cy="290" r="20" fill="none" stroke="#ffd166" stroke-width="2" opacity="0">
+      <animate attributeName="r" values="20;300" dur="3s" begin="78.2s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values=".7;0" dur="3s" begin="78.2s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="640" cy="290" r="20" fill="none" stroke="#ffd166" stroke-width="2" opacity="0">
+      <animate attributeName="r" values="20;300" dur="3s" begin="79.4s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values=".7;0" dur="3s" begin="79.4s" repeatCount="indefinite"/>
+    </circle>
+    <!-- Aang on the pillar -->
+    <use href="#aangStand" transform="translate(640,308)"/>
+    <circle cx="637.4" cy="247.5" r="1.2" fill="#fff3c4" filter="url(#fGlow)" class="pulse2"/>
+    <circle cx="642.6" cy="247.5" r="1.2" fill="#fff3c4" filter="url(#fGlow)" class="pulse2"/>
+    <g fill="#ffcf7d">
+      <circle class="ember" cx="520" cy="560" r="2.2"/><circle class="ember" cx="600" cy="520" r="1.8" style="animation-delay:1.1s"/>
+      <circle class="ember" cx="700" cy="540" r="2.4" style="animation-delay:2.2s"/><circle class="ember" cx="770" cy="570" r="1.9" style="animation-delay:.6s"/>
+      <circle class="ember" cx="560" cy="600" r="2" style="animation-delay:3s"/><circle class="ember" cx="660" cy="610" r="2.3" style="animation-delay:1.7s"/>
+    </g>
+  </g>
+
+  <!-- ================= SCENE 10 : sakura peace (custom ending) ================= -->
+  <g id="scene10" class="scene s10">
+    <rect width="1280" height="720" fill="url(#dawnSky)"/>
+    <circle cx="380" cy="430" r="170" fill="url(#sunGlow)" opacity=".8" class="firePulse"/>
+    <path d="M0 470 L140 400 L280 450 L420 390 L560 450 L700 400 L840 455 L980 405 L1120 450 L1280 410 L1280 520 L0 520 Z" fill="#4a2c4a" opacity=".55"/>
+    <path d="M0 520 L180 470 L360 510 L540 465 L720 510 L900 470 L1080 512 L1280 475 L1280 560 L0 560 Z" fill="#2e1f33"/>
+    <path d="M0 560 Q 320 500 640 545 Q 960 585 1280 540 L1280 720 L0 720 Z" fill="#16211c"/>
+    <g stroke="#22302a" stroke-width="2" opacity=".7">
+      <path d="M120 600 q6 -14 12 0 M180 620 q6 -14 12 0 M260 596 q6 -14 12 0 M340 618 q6 -14 12 0 M430 600 q6 -14 12 0 M520 622 q6 -14 12 0 M620 604 q6 -14 12 0 M720 626 q6 -14 12 0 M820 606 q6 -14 12 0 M920 628 q6 -14 12 0 M1020 608 q6 -14 12 0 M1120 630 q6 -14 12 0"/>
+    </g>
+    <g>
+      <path d="M860 560 C 850 480 872 430 852 360 C 846 330 862 310 882 300 L 902 306 C 892 332 882 352 892 400 C 902 460 882 500 897 560 Z" fill="#3a2430"/>
+      <path d="M872 380 C 840 350 810 345 780 350 M886 340 C 920 310 950 305 985 312 M878 320 C 866 290 868 270 878 250" stroke="#3a2430" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <g>
+        <circle cx="790" cy="300" r="46" fill="#d15b7a" opacity=".65"/>
+        <circle cx="960" cy="290" r="50" fill="#d15b7a" opacity=".6"/>
+        <circle cx="875" cy="255" r="62" fill="#ff8fa3"/>
+        <circle cx="800" cy="270" r="44" fill="#ffb7c5"/>
+        <circle cx="950" cy="260" r="46" fill="#ffb7c5"/>
+        <circle cx="845" cy="215" r="40" fill="#ffc9d6"/>
+        <circle cx="915" cy="220" r="38" fill="#ffc9d6"/>
+        <circle cx="770" cy="320" r="30" fill="#ff8fa3"/>
+        <circle cx="990" cy="320" r="32" fill="#ff8fa3"/>
+        <circle cx="880" cy="185" r="34" fill="#ffb7c5"/>
+        <circle cx="820" cy="240" r="26" fill="#f76d8a" opacity=".8"/>
+        <circle cx="930" cy="235" r="24" fill="#f76d8a" opacity=".8"/>
+        <circle cx="880" cy="300" r="30" fill="#f76d8a" opacity=".6"/>
+      </g>
+    </g>
+    <g>
+      <g transform="translate(760,230)"><ellipse class="petal" rx="3.2" ry="2.2" fill="#ffc2d1" style="animation-duration:8s;animation-delay:96.4s"/></g>
+      <g transform="translate(800,200)"><ellipse class="petal" rx="2.8" ry="2" fill="#ffb7c5" style="animation-duration:9.5s;animation-delay:97.1s"/></g>
+      <g transform="translate(840,180)"><ellipse class="petal" rx="3.4" ry="2.3" fill="#ffc9d6" style="animation-duration:7.5s;animation-delay:98s"/></g>
+      <g transform="translate(880,170)"><ellipse class="petal" rx="2.6" ry="1.9" fill="#ffc2d1" style="animation-duration:10s;animation-delay:96.8s"/></g>
+      <g transform="translate(920,190)"><ellipse class="petal" rx="3" ry="2.1" fill="#ffb7c5" style="animation-duration:8.6s;animation-delay:99.2s"/></g>
+      <g transform="translate(960,220)"><ellipse class="petal" rx="3.3" ry="2.2" fill="#ffc9d6" style="animation-duration:9s;animation-delay:97.7s"/></g>
+      <g transform="translate(990,260)"><ellipse class="petal" rx="2.7" ry="1.9" fill="#ffc2d1" style="animation-duration:11s;animation-delay:100.1s"/></g>
+      <g transform="translate(1010,300)"><ellipse class="petal" rx="3.1" ry="2.2" fill="#ffb7c5" style="animation-duration:8.2s;animation-delay:98.6s"/></g>
+      <g transform="translate(780,280)"><ellipse class="petal" rx="2.9" ry="2" fill="#ffc9d6" style="animation-duration:9.8s;animation-delay:101s"/></g>
+      <g transform="translate(750,320)"><ellipse class="petal" rx="3.2" ry="2.2" fill="#ffc2d1" style="animation-duration:7.8s;animation-delay:99.7s"/></g>
+      <g transform="translate(820,250)"><ellipse class="petal" rx="2.5" ry="1.8" fill="#ffb7c5" style="animation-duration:10.5s;animation-delay:102.3s"/></g>
+      <g transform="translate(900,240)"><ellipse class="petal" rx="3" ry="2.1" fill="#ffc9d6" style="animation-duration:8.8s;animation-delay:100.8s"/></g>
+      <g transform="translate(940,270)"><ellipse class="petal" rx="2.8" ry="2" fill="#ffc2d1" style="animation-duration:9.2s;animation-delay:103.1s"/></g>
+      <g transform="translate(860,290)"><ellipse class="petal" rx="3.3" ry="2.3" fill="#ffb7c5" style="animation-duration:7.6s;animation-delay:101.7s"/></g>
+      <g transform="translate(770,200)"><ellipse class="petal" rx="2.6" ry="1.9" fill="#ffc9d6" style="animation-duration:11.5s;animation-delay:104s"/></g>
+      <g transform="translate(1000,230)"><ellipse class="petal" rx="3.1" ry="2.2" fill="#ffc2d1" style="animation-duration:8.4s;animation-delay:102.8s"/></g>
+      <g transform="translate(830,320)"><ellipse class="petal" rx="2.9" ry="2" fill="#ffb7c5" style="animation-duration:9.6s;animation-delay:105.2s"/></g>
+      <g transform="translate(950,330)"><ellipse class="petal" rx="3.2" ry="2.2" fill="#ffc9d6" style="animation-duration:8.9s;animation-delay:104.6s"/></g>
+      <g transform="translate(790,340)"><ellipse class="petal" rx="2.7" ry="1.9" fill="#ffc2d1" style="animation-duration:10.2s;animation-delay:106.1s"/></g>
+      <g transform="translate(890,330)"><ellipse class="petal" rx="3" ry="2.1" fill="#ffb7c5" style="animation-duration:7.9s;animation-delay:105.8s"/></g>
+    </g>
+    <g transform="translate(520,548)">
+      <ellipse cx="0" cy="-20" rx="46" ry="34" fill="url(#avatarGold)" opacity=".14" class="pulse"/>
+      <g fill="#14202e">
+        <path d="M-16 0 Q0 9 16 0 L11 -9 H-11 Z"/>
+        <path d="M-9 -9 Q-10 -32 0 -36 Q10 -32 9 -9 Z"/>
+        <circle cx="0" cy="-43" r="6.5"/>
+        <path d="M-9 -22 Q-17 -14 -13 -7 L-9 -12 Z"/><path d="M9 -22 Q17 -14 13 -7 L9 -12 Z"/>
+      </g>
+      <path d="M0 -50 L0 -41" stroke="#3a7bd5" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
+    </g>
+    <g transform="translate(608,552)">
+      <g class="breathe">
+        <ellipse cx="0" cy="-12" rx="34" ry="15" fill="#16263a"/>
+        <circle cx="30" cy="-18" r="11" fill="#16263a"/>
+        <path d="M24 -27 L21 -34 L28 -29 Z M36 -27 L39 -34 L32 -29 Z" fill="#16263a"/>
+        <path d="M-32 -12 q-12 4 -10 14" stroke="#16263a" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path d="M-20 -2 q4 6 10 4 M0 0 q4 6 10 4 M18 -2 q4 6 10 4" stroke="#16263a" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path d="M26 -18 q3 2 6 0" stroke="#2c4a6e" stroke-width="1.6" fill="none"/>
+        <ellipse cx="-6" cy="-16" rx="12" ry="6" fill="#22374f" opacity=".7"/>
+      </g>
+    </g>
+    <g fill="#ffd166">
+      <circle class="ember" cx="700" cy="560" r="1.8"/><circle class="ember" cx="820" cy="520" r="1.5" style="animation-delay:1.3s"/>
+      <circle class="ember" cx="940" cy="540" r="2" style="animation-delay:2.5s"/><circle class="ember" cx="1040" cy="570" r="1.6" style="animation-delay:.7s"/>
+      <circle class="ember" cx="620" cy="600" r="1.7" style="animation-delay:3.2s"/><circle class="ember" cx="880" cy="590" r="1.9" style="animation-delay:1.9s"/>
+    </g>
+  </g>
+
+  <!-- cinematic vignette -->
+  <rect width="1280" height="720" fill="url(#vign)" pointer-events="none"/>
+
+  <!-- ================= voiceover captions ================= -->
+  <g id="captions" font-family="Georgia, 'Times New Roman', serif">
+    <g class="cap c1">
+      <rect x="0" y="626" width="1280" height="94" fill="url(#capBar)"/>
+      <text x="640" y="682" text-anchor="middle" font-size="24" font-style="italic" letter-spacing="1" fill="#f5f0e6" stroke="#000" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">It has been over one hundred years since the Avatar vanished...</text>
+    </g>
+    <g class="cap c2">
+      <rect x="0" y="626" width="1280" height="94" fill="url(#capBar)"/>
+      <text x="640" y="682" text-anchor="middle" font-size="24" font-style="italic" letter-spacing="1" fill="#f5f0e6" stroke="#000" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">During that time, the world was thrown into a war... the Fire Nation.</text>
+    </g>
+    <g class="cap c3">
+      <rect x="0" y="626" width="1280" height="94" fill="url(#capBar)"/>
+      <text x="640" y="682" text-anchor="middle" font-size="24" font-style="italic" letter-spacing="1" fill="#f5f0e6" stroke="#000" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">A powerful nation of firebenders who sought to dominate the world.</text>
+    </g>
+    <g class="cap c4">
+      <rect x="0" y="626" width="1280" height="94" fill="url(#capBar)"/>
+      <text x="640" y="682" text-anchor="middle" font-size="24" font-style="italic" letter-spacing="1" fill="#f5f0e6" stroke="#000" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">And the other nations tried to stop them, but they were no match for the Fire Nation's power.</text>
+    </g>
+    <g class="cap c5">
+      <rect x="0" y="626" width="1280" height="94" fill="url(#capBar)"/>
+      <text x="640" y="682" text-anchor="middle" font-size="24" font-style="italic" letter-spacing="1" fill="#f5f0e6" stroke="#000" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">But then everything changed when the Fire Nation attacked.</text>
+    </g>
+    <g class="cap c6">
+      <rect x="0" y="626" width="1280" height="94" fill="url(#capBar)"/>
+      <text x="640" y="682" text-anchor="middle" font-size="24" font-style="italic" letter-spacing="1" fill="#f5f0e6" stroke="#000" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">Only the Avatar, master of all four elements, could stop them.</text>
+    </g>
+    <g class="cap c7">
+      <rect x="0" y="626" width="1280" height="94" fill="url(#capBar)"/>
+      <text x="640" y="682" text-anchor="middle" font-size="24" font-style="italic" letter-spacing="1" fill="#f5f0e6" stroke="#000" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">But when the world needed him most, he vanished.</text>
+    </g>
+    <g class="cap c8">
+      <rect x="0" y="626" width="1280" height="94" fill="url(#capBar)"/>
+      <text x="640" y="682" text-anchor="middle" font-size="24" font-style="italic" letter-spacing="1" fill="#f5f0e6" stroke="#000" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">A hundred years passed... and the Avatar returned.</text>
+    </g>
+    <g class="cap c9">
+      <rect x="0" y="626" width="1280" height="94" fill="url(#capBar)"/>
+      <text x="640" y="682" text-anchor="middle" font-size="24" font-style="italic" letter-spacing="1" fill="#f5f0e6" stroke="#000" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">And his mastery of the four elements was greater than anyone had ever seen.</text>
+    </g>
+    <g class="cap c10">
+      <rect x="0" y="626" width="1280" height="94" fill="url(#capBar)"/>
+      <text x="640" y="682" text-anchor="middle" font-size="24" font-style="italic" letter-spacing="1" fill="#f5f0e6" stroke="#000" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">And balance was restored to the world.</text>
+    </g>
+  </g>
+
+  <!-- ================= end card ================= -->
+  <g id="endcard" class="endcard">
+    <rect width="1280" height="720" fill="#000"/>
+    <g transform="translate(640,290)"><g class="pulse2"><use href="#avatarSig" transform="scale(1.15)"/></g></g>
+    <text x="640" y="420" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="58" font-weight="bold" letter-spacing="16" fill="#ffd166">AVATAR</text>
+    <text x="640" y="458" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="19" letter-spacing="7" fill="#cfd8e3">THE LAST AIRBENDER</text>
+    <text x="640" y="498" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="13" font-style="italic" letter-spacing="2" fill="#7f8a9c">an animated opening tribute</text>
+  </g>
+</svg>

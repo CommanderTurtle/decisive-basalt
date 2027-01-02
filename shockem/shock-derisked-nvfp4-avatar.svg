@@ -1,0 +1,927 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <title>The Last Airbender — Animated Opening Cutscene</title>
+  <desc>A fan-made animated SVG retelling of the opening narration: the Spirit World, the Fire Nation attack with a camera pan up over a real army, the Avatar master of all four elements, the vanished Avatar in the iceberg, a hundred years passing, Aang the airbender, the Avatar on the pillar unleashing all four elements, and a peaceful sakura-tree ending. Pure SVG + SMIL, no HTML.</desc>
+
+  <!-- ============ TIMELINE MAP (seconds) ============
+       0.0-2.3   fade in from black
+       1.5-12    S1 Spirit World + title card      ("The Avatar can enter the Spirit World...")
+       12-26     S2 Fire Nation attack, pan up     ("But then everything changed...")
+       26-37     S3 Four elements orbit the Avatar ("Only the Avatar, master of all four elements...")
+       37-47     S4 Iceberg, Aang fades / vanishes ("But when the world needed him most...")
+       47-58     S5 A hundred years, sun/moon spin ("...my brother and I discovered...")
+       58-68     S6 Aang gliding, airbending       ("And although his airbending skills...")
+       68-82     S7 Pillar finale, 4 elements      ("But I believe Aang can save the world.")
+       82-98.5   S8 Sakura ending + fade to black
+  ================================================== -->
+
+  <style>
+    .sub{font-family:Georgia,'Times New Roman',serif;font-size:25px;fill:#f4edd9;stroke:#050505;stroke-width:4px;stroke-linejoin:round;paint-order:stroke;letter-spacing:0.5px;}
+    .cap{font-family:Georgia,'Times New Roman',serif;font-style:italic;}
+    .ttl{font-family:Georgia,'Times New Roman',serif;fill:#ffd98a;letter-spacing:9px;}
+  </style>
+
+  <defs>
+    <!-- gradients -->
+    <linearGradient id="gSpirit" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#04061c"/><stop offset="0.55" stop-color="#0d1638"/><stop offset="1" stop-color="#1c2c5e"/>
+    </linearGradient>
+    <radialGradient id="gMoonGlow"><stop offset="0" stop-color="#f4fbff" stop-opacity="0.9"/><stop offset="0.55" stop-color="#bcd9f2" stop-opacity="0.32"/><stop offset="1" stop-color="#bcd9f2" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gAuraBlue"><stop offset="0" stop-color="#9fe0ff" stop-opacity="0.55"/><stop offset="1" stop-color="#9fe0ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gGoldGlow"><stop offset="0" stop-color="#ffe9b0" stop-opacity="0.75"/><stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gLeafGlow"><stop offset="0" stop-color="#a9c06a" stop-opacity="0.5"/><stop offset="1" stop-color="#a9c06a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gFlash"><stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="0.5" stop-color="#ffe9b0" stop-opacity="0.55"/><stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gPortalGlow"><stop offset="0" stop-color="#bfeaff" stop-opacity="0.5"/><stop offset="0.7" stop-color="#59a8d8" stop-opacity="0.16"/><stop offset="1" stop-color="#59a8d8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gFlow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bff3ff" stop-opacity="0"/><stop offset="0.3" stop-color="#8fe6ff" stop-opacity="0.8"/><stop offset="1" stop-color="#4aa8d8" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="gFireSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b0605"/><stop offset="0.3" stop-color="#4a120a"/><stop offset="0.55" stop-color="#8a2c12"/><stop offset="0.72" stop-color="#c65a1e"/><stop offset="0.86" stop-color="#7a2a10"/><stop offset="1" stop-color="#2a0e08"/>
+    </linearGradient>
+    <radialGradient id="gEmber"><stop offset="0" stop-color="#ffd27a" stop-opacity="0.9"/><stop offset="0.6" stop-color="#ff7a2a" stop-opacity="0.35"/><stop offset="1" stop-color="#ff7a2a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gFlame" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ffe08a"/><stop offset="0.45" stop-color="#ff9a3c"/><stop offset="1" stop-color="#d43a12"/>
+    </linearGradient>
+    <radialGradient id="gHorizon"><stop offset="0" stop-color="#ff9a3c" stop-opacity="0.75"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gComet" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7d8" stop-opacity="0.95"/><stop offset="1" stop-color="#fff7d8" stop-opacity="0"/></linearGradient>
+    <linearGradient id="gIceSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#02060d"/><stop offset="0.55" stop-color="#0a1a2c"/><stop offset="1" stop-color="#16394e"/></linearGradient>
+    <linearGradient id="gSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071523"/><stop offset="1" stop-color="#0e2a3e"/></linearGradient>
+    <linearGradient id="gBerg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#eef9ff"/><stop offset="0.5" stop-color="#a8cfe2"/><stop offset="1" stop-color="#5f8fb0"/></linearGradient>
+    <linearGradient id="gDusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0d24"/><stop offset="0.55" stop-color="#191243"/><stop offset="1" stop-color="#33204a"/></linearGradient>
+    <linearGradient id="gDay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fa8d8"/><stop offset="0.6" stop-color="#9fd0ea"/><stop offset="1" stop-color="#e6f3f8"/></linearGradient>
+    <linearGradient id="gDawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a5aa0"/><stop offset="0.55" stop-color="#d97f6e"/><stop offset="1" stop-color="#ffcf96"/></linearGradient>
+    <radialGradient id="gSunGlow"><stop offset="0" stop-color="#fff3d0" stop-opacity="0.9"/><stop offset="1" stop-color="#fff3d0" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gStone" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3c4258"/><stop offset="0.5" stop-color="#262b3d"/><stop offset="1" stop-color="#191d2c"/></linearGradient>
+    <radialGradient id="gStormRad" cx="0.5" cy="0.45" r="0.75"><stop offset="0" stop-color="#182450"/><stop offset="0.6" stop-color="#0a0f24"/><stop offset="1" stop-color="#04060e"/></radialGradient>
+    <linearGradient id="gMeadow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6a40"/><stop offset="1" stop-color="#3c4a30"/></linearGradient>
+    <radialGradient id="gVig" cx="0.5" cy="0.5" r="0.75"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.5"/></radialGradient>
+    <linearGradient id="gSubBand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.55"/></linearGradient>
+
+    <!-- filters -->
+    <filter id="fSoft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="fBig" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="fGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+
+    <!-- reusable art -->
+    <path id="flame" d="M 0 0 C -10 -8 -8 -22 0 -34 C 2 -24 10 -20 8 -9 C 13 -14 14 -5 8 0 Z"/>
+
+    <g id="soldier">
+      <line x1="9" y1="-34" x2="9" y2="8" stroke="#150a06" stroke-width="2.2"/>
+      <path d="M 9 -41 L 12.5 -32 L 5.5 -32 Z" fill="#150a06"/>
+      <circle cx="0" cy="-16" r="4.6" fill="#150a06"/>
+      <path d="M -5.5 -17 Q 0 -23 5.5 -17" stroke="#150a06" stroke-width="2.4" fill="none"/>
+      <path d="M -6 8 L -5 -9 Q 0 -13 5 -9 L 6 8 Z" fill="#150a06"/>
+      <path d="M -5 -7 Q -10 -3 -8 2" stroke="#150a06" stroke-width="2.4" fill="none"/>
+    </g>
+
+    <g id="tank">
+      <rect x="-48" y="-24" width="96" height="24" rx="9" fill="#190c07"/>
+      <rect x="-30" y="-38" width="42" height="16" rx="7" fill="#22100a"/>
+      <line x1="8" y1="-31" x2="54" y2="-27" stroke="#120805" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="-32" cy="2" r="8" fill="#0c0604" stroke="#33170d" stroke-width="2"/>
+      <circle cx="-11" cy="2" r="8" fill="#0c0604" stroke="#33170d" stroke-width="2"/>
+      <circle cx="11" cy="2" r="8" fill="#0c0604" stroke="#33170d" stroke-width="2"/>
+      <circle cx="32" cy="2" r="8" fill="#0c0604" stroke="#33170d" stroke-width="2"/>
+      <circle cx="-9" cy="-30" r="3" fill="#ff6a2a"><animate attributeName="opacity" values="1;0.4;1" dur="1.3s" repeatCount="indefinite"/></circle>
+      <circle cx="26" cy="-12" r="6" fill="none" stroke="#c8401c" stroke-width="2"/>
+    </g>
+
+    <g id="balloon">
+      <ellipse cx="0" cy="0" rx="58" ry="36" fill="#241009"/>
+      <path d="M -58 0 Q 0 14 58 0" stroke="#3d1a0e" stroke-width="3" fill="none"/>
+      <path d="M -50 -18 Q 0 -6 50 -18" stroke="#3d1a0e" stroke-width="2" fill="none" opacity="0.7"/>
+      <line x1="-40" y1="26" x2="-16" y2="52" stroke="#1a0c07" stroke-width="2"/>
+      <line x1="40" y1="26" x2="16" y2="52" stroke="#1a0c07" stroke-width="2"/>
+      <rect x="-18" y="52" width="36" height="18" rx="4" fill="#1c0d08"/>
+      <ellipse cx="0" cy="78" rx="7" ry="10" fill="url(#gEmber)" filter="url(#fSoft)">
+        <animate attributeName="ry" values="10;14;9;12;10" dur="0.9s" repeatCount="indefinite"/>
+      </ellipse>
+    </g>
+
+    <g id="hut">
+      <rect x="-34" y="-18" width="68" height="26" fill="#221108"/>
+      <path d="M -46 -14 Q 0 -46 46 -14 Z" fill="#140a05"/>
+      <path d="M -46 -14 q -6 -2 -8 -8 M 46 -14 q 6 -2 8 -8" stroke="#140a05" stroke-width="3" fill="none"/>
+      <rect x="-7" y="-10" width="14" height="14" fill="#ffb45e" opacity="0.8">
+        <animate attributeName="opacity" values="0.55;0.9;0.6;0.85;0.55" dur="1.7s" repeatCount="indefinite"/>
+      </rect>
+    </g>
+
+    <path id="petal" d="M 0 0 Q 5 -4 9 0 Q 5 4 0 0 Z" fill="#f6b9cf"/>
+
+    <g id="avatarMark">
+      <circle cx="0" cy="0" r="13" fill="none" stroke="#ffd98a" stroke-width="3.4"/>
+      <path d="M -5 12 Q -1 25 13 23 Q 27 21 25 9 Q 24 3 18 2" fill="none" stroke="#ffd98a" stroke-width="3.4" stroke-linecap="round"/>
+    </g>
+
+    <g id="aangSit">
+      <path d="M -26 0 Q -25 -20 -11 -28 L 11 -28 Q 25 -20 26 0 Q 13 7 0 7 Q -13 7 -26 0 Z" fill="#101d33"/>
+      <path d="M -20 -14 Q -30 -8 -24 -1" fill="none" stroke="#101d33" stroke-width="5" stroke-linecap="round"/>
+      <path d="M 20 -14 Q 30 -8 24 -1" fill="none" stroke="#101d33" stroke-width="5" stroke-linecap="round"/>
+      <path d="M -18 -12 Q 0 -6 18 -12 L 16 -6 Q 0 0 -16 -6 Z" fill="#1d3a5c"/>
+      <circle cx="0" cy="-40" r="10.5" fill="#101d33"/>
+      <circle cx="0" cy="-53" r="3.5" fill="#101d33"/>
+      <path d="M 0 -49 L 0 -33" stroke="#9fdcff" stroke-width="1.8" opacity="0.9"/>
+      <path d="M -3 -46 L 0 -52 L 3 -46 Z" fill="#9fdcff" opacity="0.9"/>
+    </g>
+
+    <g id="aangStand">
+      <path d="M -15 42 L -11 -4 Q -12 -16 0 -18 Q 12 -16 11 -4 L 15 42 Q 0 48 -15 42 Z" fill="#101d33"/>
+      <path d="M -11 -6 Q -30 -10 -42 -2" stroke="#101d33" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M 11 -6 Q 30 -10 42 -2" stroke="#101d33" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <circle cx="-44" cy="-1" r="3.4" fill="#101d33"/>
+      <circle cx="44" cy="-1" r="3.4" fill="#101d33"/>
+      <path d="M -12 -2 Q 0 4 12 -2 L 11 4 Q 0 9 -11 4 Z" fill="#1d3a5c"/>
+      <circle cx="0" cy="-30" r="10" fill="#101d33"/>
+      <circle cx="0" cy="-42" r="3.5" fill="#101d33"/>
+      <path d="M 0 -39 L 0 -23" stroke="#9fdcff" stroke-width="1.8"/>
+      <path d="M -3 -36 L 0 -42 L 3 -36 Z" fill="#9fdcff"/>
+    </g>
+
+    <g id="icebergShape">
+      <polygon points="470,560 505,400 560,320 640,268 715,315 762,420 800,560" fill="url(#gBerg)"/>
+      <polygon points="560,320 640,268 662,420 585,470" fill="#f4fbff" opacity="0.45"/>
+      <polygon points="715,315 762,420 800,560 700,560 682,420" fill="#48748f" opacity="0.5"/>
+      <polygon points="505,400 560,320 585,470 520,520" fill="#7fa8c0" opacity="0.4"/>
+      <polygon points="470,560 800,560 780,640 500,640" fill="#9fc6da" opacity="0.12"/>
+    </g>
+
+    <g id="cloudSet" fill="#ffffff">
+      <ellipse cx="120" cy="90" rx="90" ry="26" opacity="0.75"/>
+      <ellipse cx="200" cy="76" rx="60" ry="20" opacity="0.6"/>
+      <ellipse cx="520" cy="150" rx="120" ry="30" opacity="0.7"/>
+      <ellipse cx="620" cy="136" rx="70" ry="20" opacity="0.55"/>
+      <ellipse cx="900" cy="80" rx="100" ry="24" opacity="0.65"/>
+      <ellipse cx="1120" cy="170" rx="130" ry="30" opacity="0.7"/>
+    </g>
+  </defs>
+
+  <!-- base black -->
+  <rect width="1280" height="720" fill="#000"/>
+
+  <!-- ================= SCENE 1 : SPIRIT WORLD (1.5 - 12s) ================= -->
+  <g id="scene1" opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.14;0.86;1" dur="10.5s" begin="1.5s" fill="freeze"/>
+    <rect width="1280" height="720" fill="url(#gSpirit)"/>
+    <g fill="#cfe2ff">
+      <circle cx="90" cy="90" r="1.7"><animate attributeName="opacity" values="0.15;0.9;0.15" dur="3.2s" begin="-1.1s" repeatCount="indefinite"/></circle>
+      <circle cx="210" cy="180" r="1.4"><animate attributeName="opacity" values="0.2;1;0.2" dur="4.1s" begin="-2.3s" repeatCount="indefinite"/></circle>
+      <circle cx="340" cy="70" r="1.8"><animate attributeName="opacity" values="0.15;0.8;0.15" dur="3.6s" begin="-0.4s" repeatCount="indefinite"/></circle>
+      <circle cx="460" cy="150" r="1.3"><animate attributeName="opacity" values="0.2;0.9;0.2" dur="2.9s" begin="-1.8s" repeatCount="indefinite"/></circle>
+      <circle cx="560" cy="60" r="1.6"><animate attributeName="opacity" values="0.15;0.85;0.15" dur="4.4s" begin="-3s" repeatCount="indefinite"/></circle>
+      <circle cx="700" cy="110" r="1.4"><animate attributeName="opacity" values="0.2;1;0.2" dur="3.3s" begin="-0.9s" repeatCount="indefinite"/></circle>
+      <circle cx="820" cy="60" r="1.7"><animate attributeName="opacity" values="0.15;0.9;0.15" dur="3.8s" begin="-2.6s" repeatCount="indefinite"/></circle>
+      <circle cx="1120" cy="90" r="1.5"><animate attributeName="opacity" values="0.2;0.85;0.2" dur="3.1s" begin="-1.4s" repeatCount="indefinite"/></circle>
+      <circle cx="1180" cy="230" r="1.6"><animate attributeName="opacity" values="0.15;0.9;0.15" dur="4.6s" begin="-0.2s" repeatCount="indefinite"/></circle>
+      <circle cx="150" cy="310" r="1.3"><animate attributeName="opacity" values="0.2;0.8;0.2" dur="3.5s" begin="-2s" repeatCount="indefinite"/></circle>
+      <circle cx="640" cy="190" r="1.4"><animate attributeName="opacity" values="0.15;0.9;0.15" dur="4s" begin="-1.6s" repeatCount="indefinite"/></circle>
+      <circle cx="880" cy="250" r="1.5"><animate attributeName="opacity" values="0.2;0.85;0.2" dur="3.7s" begin="-0.7s" repeatCount="indefinite"/></circle>
+    </g>
+    <!-- spirit moon with faint face -->
+    <circle cx="985" cy="165" r="120" fill="url(#gMoonGlow)"/>
+    <circle cx="985" cy="165" r="52" fill="#eef6ff" opacity="0.92"/>
+    <circle cx="968" cy="150" r="9" fill="#d8e6f4" opacity="0.6"/>
+    <circle cx="1000" cy="182" r="6" fill="#d8e6f4" opacity="0.5"/>
+    <g transform="translate(985,165)" stroke="#7fd4ff" fill="none" opacity="0.18" stroke-width="3" stroke-linecap="round">
+      <path d="M -22 -8 q 8 -8 16 0"/><path d="M 6 -8 q 8 -8 16 0"/><path d="M -8 18 q 8 6 16 0"/>
+    </g>
+    <!-- portal rings -->
+    <g transform="translate(640,430)">
+      <circle r="150" fill="none" stroke="#69d6e8" stroke-width="2" stroke-dasharray="10 14" opacity="0.5">
+        <animateTransform attributeName="transform" type="rotate" values="0;360" dur="36s" repeatCount="indefinite"/>
+      </circle>
+      <circle r="118" fill="none" stroke="#9fe8ff" stroke-width="1.4" stroke-dasharray="4 10" opacity="0.4">
+        <animateTransform attributeName="transform" type="rotate" values="360;0" dur="28s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+    <!-- spirit waterfalls -->
+    <g stroke="url(#gFlow)" fill="none" stroke-linecap="round">
+      <path d="M 240 -20 C 220 140, 262 300, 238 470" stroke-width="14" opacity="0.5" stroke-dasharray="42 26">
+        <animate attributeName="stroke-dashoffset" values="0;-272" dur="5s" repeatCount="indefinite"/>
+      </path>
+      <path d="M 420 -20 C 436 160, 402 320, 424 500" stroke-width="9" opacity="0.4" stroke-dasharray="34 22">
+        <animate attributeName="stroke-dashoffset" values="0;-224" dur="6.4s" repeatCount="indefinite"/>
+      </path>
+      <path d="M 880 -20 C 862 150, 900 310, 876 480" stroke-width="11" opacity="0.45" stroke-dasharray="38 24">
+        <animate attributeName="stroke-dashoffset" values="0;-248" dur="5.6s" repeatCount="indefinite"/>
+      </path>
+      <path d="M 1060 -20 C 1078 140, 1044 300, 1066 460" stroke-width="8" opacity="0.35" stroke-dasharray="30 20">
+        <animate attributeName="stroke-dashoffset" values="0;-200" dur="7s" repeatCount="indefinite"/>
+      </path>
+    </g>
+    <!-- floating rocks -->
+    <g transform="translate(180,560)">
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0 0;0 -9;0 0" dur="6s" repeatCount="indefinite"/>
+        <path d="M -62 0 L -40 -26 L 30 -30 L 58 -4 L 30 16 L -34 14 Z" fill="#0c1430" stroke="#2c4a7a" stroke-width="1.5"/>
+        <path d="M -40 -26 L 30 -30 L 22 -20 L -32 -17 Z" fill="#1b2c52"/>
+      </g>
+    </g>
+    <g transform="translate(1100,592) scale(0.8)">
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0 0;0 -11;0 0" dur="7.4s" repeatCount="indefinite"/>
+        <path d="M -62 0 L -40 -26 L 30 -30 L 58 -4 L 30 16 L -34 14 Z" fill="#0c1430" stroke="#2c4a7a" stroke-width="1.5"/>
+        <path d="M -40 -26 L 30 -30 L 22 -20 L -32 -17 Z" fill="#1b2c52"/>
+      </g>
+    </g>
+    <!-- spirit pool -->
+    <ellipse cx="640" cy="640" rx="420" ry="60" fill="#0e2038"/>
+    <ellipse cx="640" cy="636" rx="380" ry="48" fill="#14304e" opacity="0.8"/>
+    <ellipse cx="640" cy="640" rx="70" ry="10" fill="none" stroke="#7fd4ff" opacity="0">
+      <animate attributeName="rx" values="60;320" dur="5s" begin="3s" repeatCount="indefinite"/>
+      <animate attributeName="ry" values="8;40" dur="5s" begin="3s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.7;0" dur="5s" begin="3s" repeatCount="indefinite"/>
+    </ellipse>
+    <ellipse cx="640" cy="640" rx="70" ry="10" fill="none" stroke="#7fd4ff" opacity="0">
+      <animate attributeName="rx" values="60;320" dur="5s" begin="5.5s" repeatCount="indefinite"/>
+      <animate attributeName="ry" values="8;40" dur="5s" begin="5.5s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.7;0" dur="5s" begin="5.5s" repeatCount="indefinite"/>
+    </ellipse>
+    <!-- central rock + meditating Aang -->
+    <g transform="translate(640,560)">
+      <path d="M -110 40 L -84 -18 L -20 -44 L 44 -40 L 96 -6 L 112 44 Z" fill="#0b1226" stroke="#27406e" stroke-width="1.5"/>
+      <path d="M -84 -18 L -20 -44 L 44 -40 L 30 -28 L -60 -12 Z" fill="#182a4e"/>
+    </g>
+    <circle cx="640" cy="500" r="95" fill="url(#gAuraBlue)" opacity="0.5">
+      <animate attributeName="opacity" values="0.35;0.6;0.35" dur="4s" repeatCount="indefinite"/>
+      <animate attributeName="r" values="90;102;90" dur="4s" repeatCount="indefinite"/>
+    </circle>
+    <use href="#aangSit" transform="translate(640,516) scale(1.35)"/>
+    <!-- rising spirit lights -->
+    <g fill="#bff3ff">
+      <circle cx="150" cy="620" r="2.2" opacity="0"><animate attributeName="cy" values="620;340" dur="7s" begin="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="7s" begin="2.4s" repeatCount="indefinite"/></circle>
+      <circle cx="260" cy="640" r="1.8" opacity="0"><animate attributeName="cy" values="640;380" dur="8s" begin="4.1s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.8;0" dur="8s" begin="4.1s" repeatCount="indefinite"/></circle>
+      <circle cx="420" cy="630" r="2.4" opacity="0"><animate attributeName="cy" values="630;330" dur="6.4s" begin="3.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="6.4s" begin="3.2s" repeatCount="indefinite"/></circle>
+      <circle cx="560" cy="645" r="1.7" opacity="0"><animate attributeName="cy" values="645;400" dur="9s" begin="5.6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.8;0" dur="9s" begin="5.6s" repeatCount="indefinite"/></circle>
+      <circle cx="760" cy="640" r="2.2" opacity="0"><animate attributeName="cy" values="640;360" dur="7.6s" begin="2.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="7.6s" begin="2.8s" repeatCount="indefinite"/></circle>
+      <circle cx="900" cy="625" r="1.9" opacity="0"><animate attributeName="cy" values="625;350" dur="6.8s" begin="6.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.85;0" dur="6.8s" begin="6.4s" repeatCount="indefinite"/></circle>
+      <circle cx="1040" cy="635" r="2.3" opacity="0"><animate attributeName="cy" values="635;370" dur="8.4s" begin="3.9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="8.4s" begin="3.9s" repeatCount="indefinite"/></circle>
+      <circle cx="1160" cy="620" r="1.8" opacity="0"><animate attributeName="cy" values="620;390" dur="7.2s" begin="8.1s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.8;0" dur="7.2s" begin="8.1s" repeatCount="indefinite"/></circle>
+    </g>
+    <!-- title card -->
+    <g text-anchor="middle" opacity="0">
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.2;0.72;1" dur="5.6s" begin="2.3s" fill="freeze"/>
+      <text class="ttl" x="640" y="120" font-size="44">AVATAR</text>
+      <text class="ttl" x="640" y="158" font-size="21" letter-spacing="6">THE LAST AIRBENDER</text>
+      <line x1="470" y1="176" x2="810" y2="176" stroke="#ffd98a" stroke-width="1" opacity="0.7"/>
+    </g>
+  </g>
+
+  <!-- ================= SCENE 2 : FIRE NATION ATTACK (12 - 26s) ================= -->
+  <g id="scene2" opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="14s" begin="12s" fill="freeze"/>
+    <rect width="1280" height="720" fill="#120503"/>
+    <!-- camera: starts on the burning village, pans up over the army -->
+    <g id="s2pan">
+      <animateTransform attributeName="transform" type="translate" values="0 -780;0 -780;0 -300;0 -300" keyTimes="0;0.12;0.72;1" dur="14s" begin="12s" fill="freeze" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1"/>
+      <rect x="0" y="0" width="1280" height="1520" fill="url(#gFireSky)"/>
+      <!-- Sozin's comet -->
+      <g transform="translate(1010,360)">
+        <animateTransform attributeName="transform" type="translate" values="0 0;-50 24;0 0" dur="11s" repeatCount="indefinite" additive="sum"/>
+        <path d="M 0 0 L -430 150 L -408 192 L 10 16 Z" fill="url(#gComet)" opacity="0.75"/>
+        <circle r="30" fill="url(#gEmber)"/>
+        <circle r="10" fill="#fff7d8"/>
+      </g>
+      <!-- war balloons -->
+      <g transform="translate(250,330) scale(0.95)">
+        <g><animateTransform attributeName="transform" type="translate" values="0 0;0 14;0 0" dur="5s" repeatCount="indefinite"/><use href="#balloon"/></g>
+      </g>
+      <g transform="translate(660,320) scale(1.15)">
+        <g><animateTransform attributeName="transform" type="translate" values="0 0;0 16;0 0" dur="6.2s" repeatCount="indefinite"/><use href="#balloon"/></g>
+      </g>
+      <g transform="translate(1030,390) scale(0.8)">
+        <g><animateTransform attributeName="transform" type="translate" values="0 0;0 12;0 0" dur="4.4s" repeatCount="indefinite"/><use href="#balloon"/></g>
+      </g>
+      <!-- falling embers -->
+      <g fill="#ffb066">
+        <circle cx="200" cy="300" r="1.8" opacity="0"><animate attributeName="cy" values="300;740" dur="4.6s" begin="-1s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="4.6s" begin="-1s" repeatCount="indefinite"/></circle>
+        <circle cx="420" cy="300" r="1.5" opacity="0"><animate attributeName="cy" values="300;740" dur="5.4s" begin="-3s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.8;0" dur="5.4s" begin="-3s" repeatCount="indefinite"/></circle>
+        <circle cx="640" cy="300" r="2" opacity="0"><animate attributeName="cy" values="300;740" dur="4.1s" begin="-2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="4.1s" begin="-2s" repeatCount="indefinite"/></circle>
+        <circle cx="830" cy="300" r="1.6" opacity="0"><animate attributeName="cy" values="300;740" dur="6s" begin="-4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.8;0" dur="6s" begin="-4s" repeatCount="indefinite"/></circle>
+        <circle cx="1010" cy="300" r="1.9" opacity="0"><animate attributeName="cy" values="300;740" dur="4.9s" begin="-0.5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="4.9s" begin="-0.5s" repeatCount="indefinite"/></circle>
+        <circle cx="1180" cy="300" r="1.5" opacity="0"><animate attributeName="cy" values="300;740" dur="5.7s" begin="-2.7s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.8;0" dur="5.7s" begin="-2.7s" repeatCount="indefinite"/></circle>
+      </g>
+      <!-- mountains -->
+      <path d="M 0 780 L 0 706 L 150 640 L 310 722 L 440 656 L 610 730 L 770 648 L 940 722 L 1100 658 L 1280 724 L 1280 780 Z" fill="#1e0a06"/>
+      <ellipse cx="640" cy="770" rx="720" ry="170" fill="url(#gHorizon)" opacity="0.7">
+        <animate attributeName="opacity" values="0.55;0.85;0.55" dur="3.4s" repeatCount="indefinite"/>
+      </ellipse>
+      <!-- THE ARMY : three ranks of spearmen -->
+      <use href="#soldier" transform="translate(60,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(152,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(244,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(336,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(428,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(520,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(612,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(704,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(796,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(888,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(980,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(1072,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(1164,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(1252,772) scale(0.72)"/>
+      <use href="#soldier" transform="translate(30,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(130,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(230,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(330,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(430,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(530,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(630,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(730,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(830,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(930,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(1030,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(1130,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(1230,818) scale(0.92)"/>
+      <use href="#soldier" transform="translate(80,876) scale(1.14)"/>
+      <use href="#soldier" transform="translate(187,876) scale(1.14)"/>
+      <use href="#soldier" transform="translate(294,876) scale(1.14)"/>
+      <use href="#soldier" transform="translate(401,876) scale(1.14)"/>
+      <use href="#soldier" transform="translate(508,876) scale(1.14)"/>
+      <use href="#soldier" transform="translate(615,876) scale(1.14)"/>
+      <use href="#soldier" transform="translate(722,876) scale(1.14)"/>
+      <use href="#soldier" transform="translate(829,876) scale(1.14)"/>
+      <use href="#soldier" transform="translate(936,876) scale(1.14)"/>
+      <use href="#soldier" transform="translate(1043,876) scale(1.14)"/>
+      <use href="#soldier" transform="translate(1150,876) scale(1.14)"/>
+      <use href="#soldier" transform="translate(1257,876) scale(1.14)"/>
+      <!-- torches on spears -->
+      <g transform="translate(294,838)"><g><animateTransform attributeName="transform" type="scale" values="1 1;1.15 1.3;0.9 0.85;1 1" dur="0.7s" repeatCount="indefinite"/><use href="#flame" transform="scale(0.5)" fill="url(#gFlame)"/></g></g>
+      <g transform="translate(615,838)"><g><animateTransform attributeName="transform" type="scale" values="1 1;1.2 1.25;0.88 0.9;1 1" dur="0.9s" repeatCount="indefinite"/><use href="#flame" transform="scale(0.5)" fill="url(#gFlame)"/></g></g>
+      <g transform="translate(936,838)"><g><animateTransform attributeName="transform" type="scale" values="1 1;1.14 1.32;0.92 0.86;1 1" dur="0.8s" repeatCount="indefinite"/><use href="#flame" transform="scale(0.5)" fill="url(#gFlame)"/></g></g>
+      <g transform="translate(1257,838)"><g><animateTransform attributeName="transform" type="scale" values="1 1;1.18 1.28;0.9 0.9;1 1" dur="0.75s" repeatCount="indefinite"/><use href="#flame" transform="scale(0.5)" fill="url(#gFlame)"/></g></g>
+      <!-- war machines -->
+      <use href="#tank" transform="translate(330,946)"/>
+      <use href="#tank" transform="translate(950,952) scale(1.1)"/>
+      <!-- banners -->
+      <g transform="translate(240,880)"><line x1="0" y1="0" x2="0" y2="-190" stroke="#1a0c07" stroke-width="4"/><g transform="translate(0,-186)"><g><animateTransform attributeName="transform" type="rotate" values="-2;3;-2" dur="2.6s" repeatCount="indefinite"/><path d="M 0 0 L 52 8 L 49 40 L 2 34 Z" fill="#a8281a"/><circle cx="24" cy="20" r="8" fill="none" stroke="#e8b23c" stroke-width="2"/><path d="M 24 14 q 6 6 0 12" stroke="#e8b23c" fill="none" stroke-width="2"/></g></g></g>
+      <g transform="translate(540,884)"><line x1="0" y1="0" x2="0" y2="-200" stroke="#1a0c07" stroke-width="4"/><g transform="translate(0,-196)"><g><animateTransform attributeName="transform" type="rotate" values="2;-3;2" dur="3.1s" repeatCount="indefinite"/><path d="M 0 0 L 52 8 L 49 40 L 2 34 Z" fill="#a8281a"/><circle cx="24" cy="20" r="8" fill="none" stroke="#e8b23c" stroke-width="2"/><path d="M 24 14 q 6 6 0 12" stroke="#e8b23c" fill="none" stroke-width="2"/></g></g></g>
+      <g transform="translate(840,880)"><line x1="0" y1="0" x2="0" y2="-190" stroke="#1a0c07" stroke-width="4"/><g transform="translate(0,-186)"><g><animateTransform attributeName="transform" type="rotate" values="-3;2;-3" dur="2.2s" repeatCount="indefinite"/><path d="M 0 0 L 52 8 L 49 40 L 2 34 Z" fill="#a8281a"/><circle cx="24" cy="20" r="8" fill="none" stroke="#e8b23c" stroke-width="2"/><path d="M 24 14 q 6 6 0 12" stroke="#e8b23c" fill="none" stroke-width="2"/></g></g></g>
+      <g transform="translate(1120,886)"><line x1="0" y1="0" x2="0" y2="-196" stroke="#1a0c07" stroke-width="4"/><g transform="translate(0,-192)"><g><animateTransform attributeName="transform" type="rotate" values="2;-2;2" dur="2.8s" repeatCount="indefinite"/><path d="M 0 0 L 52 8 L 49 40 L 2 34 Z" fill="#a8281a"/><circle cx="24" cy="20" r="8" fill="none" stroke="#e8b23c" stroke-width="2"/><path d="M 24 14 q 6 6 0 12" stroke="#e8b23c" fill="none" stroke-width="2"/></g></g></g>
+      <!-- firebenders hurling flame -->
+      <g transform="translate(450,872)">
+        <use href="#soldier" transform="scale(1.1)"/>
+        <path d="M 10 -30 Q 74 -50 136 -18 Q 74 -34 12 -20 Z" fill="url(#gFlame)" opacity="0.9">
+          <animate attributeName="opacity" values="0.9;0.5;0.95;0.6;0.9" dur="0.9s" repeatCount="indefinite"/>
+        </path>
+      </g>
+      <g transform="translate(880,876)">
+        <use href="#soldier" transform="scale(1.1)"/>
+        <path d="M -10 -30 Q -74 -50 -136 -18 Q -74 -34 -12 -20 Z" fill="url(#gFlame)" opacity="0.9">
+          <animate attributeName="opacity" values="0.6;0.95;0.5;0.9;0.6" dur="1.1s" repeatCount="indefinite"/>
+        </path>
+      </g>
+      <!-- village plain -->
+      <rect x="0" y="960" width="1280" height="560" fill="#150806"/>
+      <path d="M 560 1520 L 620 1000 L 664 1000 L 764 1520 Z" fill="#241009" opacity="0.8"/>
+      <!-- burning village -->
+      <use href="#hut" transform="translate(150,1120) scale(1.05)"/>
+      <use href="#hut" transform="translate(330,1185) scale(1.3)"/>
+      <use href="#hut" transform="translate(560,1112) scale(0.95)"/>
+      <use href="#hut" transform="translate(760,1190) scale(1.35)"/>
+      <use href="#hut" transform="translate(990,1122) scale(1.05)"/>
+      <use href="#hut" transform="translate(1170,1196) scale(1.25)"/>
+      <g transform="translate(316,1160)"><g><animateTransform attributeName="transform" type="scale" values="1 1;1.16 1.3;0.9 0.86;1 1" dur="0.7s" repeatCount="indefinite"/><use href="#flame" transform="scale(1.2)" fill="url(#gFlame)"/></g><g transform="translate(26,6)"><g><animateTransform attributeName="transform" type="scale" values="1 1;0.88 0.9;1.14 1.26;1 1" dur="0.9s" repeatCount="indefinite"/><use href="#flame" transform="scale(0.9)" fill="url(#gFlame)"/></g></g></g>
+      <g transform="translate(744,1164)"><g><animateTransform attributeName="transform" type="scale" values="1 1;1.2 1.28;0.9 0.88;1 1" dur="0.8s" repeatCount="indefinite"/><use href="#flame" transform="scale(1.3)" fill="url(#gFlame)"/></g><g transform="translate(28,8)"><g><animateTransform attributeName="transform" type="scale" values="1 1;0.9 0.88;1.16 1.3;1 1" dur="0.65s" repeatCount="indefinite"/><use href="#flame" transform="scale(1)" fill="url(#gFlame)"/></g></g></g>
+      <g transform="translate(1156,1170)"><g><animateTransform attributeName="transform" type="scale" values="1 1;1.14 1.26;0.92 0.9;1 1" dur="0.75s" repeatCount="indefinite"/><use href="#flame" transform="scale(1.1)" fill="url(#gFlame)"/></g></g>
+      <!-- great blaze -->
+      <g transform="translate(655,1062)">
+        <ellipse cx="0" cy="6" rx="120" ry="26" fill="url(#gEmber)" opacity="0.5">
+          <animate attributeName="opacity" values="0.35;0.6;0.35" dur="1.8s" repeatCount="indefinite"/>
+        </ellipse>
+        <g><animateTransform attributeName="transform" type="scale" values="1 1;1.12 1.28;0.92 0.88;1.06 1.14;1 1" dur="0.9s" repeatCount="indefinite"/><use href="#flame" transform="translate(-30,0) scale(2.4)" fill="url(#gFlame)"/></g>
+        <g><animateTransform attributeName="transform" type="scale" values="1 1;1.18 1.22;0.9 0.92;1 1" dur="1.1s" repeatCount="indefinite"/><use href="#flame" transform="translate(8,4) scale(3.1)" fill="url(#gFlame)"/></g>
+        <g><animateTransform attributeName="transform" type="scale" values="1 1;0.9 0.9;1.14 1.3;1 1" dur="0.75s" repeatCount="indefinite"/><use href="#flame" transform="translate(40,2) scale(2)" fill="url(#gFlame)"/></g>
+      </g>
+      <!-- smoke plumes -->
+      <g filter="url(#fBig)" fill="#241018">
+        <circle cx="330" cy="1140" r="34" opacity="0"><animate attributeName="cy" values="1140;880" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.5;0" dur="6s" repeatCount="indefinite"/><animate attributeName="r" values="30;60" dur="6s" repeatCount="indefinite"/></circle>
+        <circle cx="360" cy="1140" r="26" opacity="0"><animate attributeName="cy" values="1140;900" dur="6s" begin="-3s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.45;0" dur="6s" begin="-3s" repeatCount="indefinite"/><animate attributeName="r" values="24;52" dur="6s" begin="-3s" repeatCount="indefinite"/></circle>
+        <circle cx="760" cy="1150" r="36" opacity="0"><animate attributeName="cy" values="1150;880" dur="7s" begin="-1.5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.5;0" dur="7s" begin="-1.5s" repeatCount="indefinite"/><animate attributeName="r" values="32;64" dur="7s" begin="-1.5s" repeatCount="indefinite"/></circle>
+        <circle cx="1170" cy="1156" r="30" opacity="0"><animate attributeName="cy" values="1156;900" dur="6.5s" begin="-4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.45;0" dur="6.5s" begin="-4s" repeatCount="indefinite"/><animate attributeName="r" values="26;56" dur="6.5s" begin="-4s" repeatCount="indefinite"/></circle>
+        <circle cx="655" cy="1030" r="40" opacity="0"><animate attributeName="cy" values="1030;760" dur="8s" begin="-2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.55;0" dur="8s" begin="-2s" repeatCount="indefinite"/><animate attributeName="r" values="36;76" dur="8s" begin="-2s" repeatCount="indefinite"/></circle>
+      </g>
+    </g>
+  </g>
+
+  <!-- ================= SCENE 3 : MASTER OF ALL FOUR ELEMENTS (26 - 37s) ================= -->
+  <g id="scene3" opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.13;0.87;1" dur="11s" begin="26s" fill="freeze"/>
+    <rect width="1280" height="720" fill="url(#gDusk)"/>
+    <g fill="#cfe2ff">
+      <circle cx="120" cy="100" r="1.5"><animate attributeName="opacity" values="0.2;0.9;0.2" dur="3.4s" begin="-1s" repeatCount="indefinite"/></circle>
+      <circle cx="300" cy="60" r="1.7"><animate attributeName="opacity" values="0.15;0.85;0.15" dur="4.2s" begin="-2.5s" repeatCount="indefinite"/></circle>
+      <circle cx="520" cy="120" r="1.3"><animate attributeName="opacity" values="0.2;0.9;0.2" dur="3s" begin="-0.6s" repeatCount="indefinite"/></circle>
+      <circle cx="760" cy="70" r="1.6"><animate attributeName="opacity" values="0.15;0.8;0.15" dur="3.8s" begin="-1.7s" repeatCount="indefinite"/></circle>
+      <circle cx="980" cy="110" r="1.4"><animate attributeName="opacity" values="0.2;0.9;0.2" dur="4.4s" begin="-2.8s" repeatCount="indefinite"/></circle>
+      <circle cx="1160" cy="70" r="1.7"><animate attributeName="opacity" values="0.15;0.85;0.15" dur="3.2s" begin="-0.3s" repeatCount="indefinite"/></circle>
+      <circle cx="200" cy="240" r="1.3"><animate attributeName="opacity" values="0.2;0.8;0.2" dur="4s" begin="-1.4s" repeatCount="indefinite"/></circle>
+      <circle cx="1080" cy="250" r="1.5"><animate attributeName="opacity" values="0.15;0.9;0.15" dur="3.6s" begin="-2.4s" repeatCount="indefinite"/></circle>
+    </g>
+    <circle cx="300" cy="200" r="200" fill="url(#gAuraBlue)" opacity="0.2"/>
+    <circle cx="980" cy="200" r="200" fill="url(#gGoldGlow)" opacity="0.16"/>
+    <circle cx="300" cy="620" r="200" fill="url(#gLeafGlow)" opacity="0.14"/>
+    <circle cx="980" cy="620" r="200" fill="url(#gMoonGlow)" opacity="0.12"/>
+    <!-- elemental streams -->
+    <g fill="none" stroke-linecap="round" filter="url(#fGlow)">
+      <path d="M -40 620 C 260 540, 460 320, 740 280 C 940 252, 1120 280, 1320 220" stroke="#59c8ff" stroke-width="4.5" opacity="0.45" stroke-dasharray="44 28"><animate attributeName="stroke-dashoffset" values="0;-360" dur="6s" repeatCount="indefinite"/></path>
+      <path d="M -40 180 C 240 240, 460 460, 760 500 C 980 528, 1140 480, 1320 520" stroke="#ff8a3c" stroke-width="4.5" opacity="0.45" stroke-dasharray="44 28"><animate attributeName="stroke-dashoffset" values="0;-360" dur="5.2s" repeatCount="indefinite"/></path>
+      <path d="M -40 400 C 300 360, 520 420, 760 380 C 1000 340, 1140 400, 1320 360" stroke="#a9c06a" stroke-width="3.6" opacity="0.4" stroke-dasharray="36 24"><animate attributeName="stroke-dashoffset" values="0;-300" dur="7s" repeatCount="indefinite"/></path>
+      <path d="M -40 300 C 320 260, 560 200, 820 240 C 1020 270, 1160 240, 1320 260" stroke="#eef6ff" stroke-width="3.2" opacity="0.4" stroke-dasharray="30 22"><animate attributeName="stroke-dashoffset" values="0;-260" dur="6.4s" repeatCount="indefinite"/></path>
+    </g>
+    <!-- ground + pedestal -->
+    <path d="M 0 720 L 0 600 Q 220 560 420 596 Q 640 630 860 592 Q 1080 556 1280 600 L 1280 720 Z" fill="#0c0a1e"/>
+    <g transform="translate(640,600)">
+      <ellipse cx="0" cy="16" rx="120" ry="20" fill="#141026"/>
+      <rect x="-84" y="-8" width="168" height="22" rx="8" fill="#1c1834"/>
+      <rect x="-64" y="-26" width="128" height="20" rx="7" fill="#241e40"/>
+    </g>
+    <circle cx="640" cy="500" r="130" fill="url(#gGoldGlow)" opacity="0.5">
+      <animate attributeName="opacity" values="0.35;0.62;0.35" dur="3.4s" repeatCount="indefinite"/>
+    </circle>
+    <use href="#aangStand" transform="translate(640,512) scale(1.5)"/>
+    <!-- orbiting element discs -->
+    <g transform="translate(640,430)">
+      <circle r="205" fill="none" stroke="#8fb8d8" stroke-width="1.2" stroke-dasharray="3 9" opacity="0.5">
+        <animateTransform attributeName="transform" type="rotate" values="360;0" dur="40s" repeatCount="indefinite"/>
+      </circle>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values="0;360" dur="18s" repeatCount="indefinite"/>
+        <g transform="translate(205,0)">
+          <circle r="26" fill="#0d1230" stroke="#59c8ff" stroke-width="2.5"/>
+          <path d="M 0 -9 Q 7 1 0 8 Q -7 1 0 -9 Z" fill="#7fd0ff"/>
+        </g>
+        <g transform="translate(0,205)">
+          <circle r="26" fill="#0d1230" stroke="#a9c06a" stroke-width="2.5"/>
+          <path d="M -11 8 L -3 -6 L 1 1 L 5 -8 L 12 8 Z" fill="#b8cc78"/>
+        </g>
+        <g transform="translate(-205,0)">
+          <circle r="26" fill="#0d1230" stroke="#ff8a3c" stroke-width="2.5"/>
+          <use href="#flame" transform="translate(0,10) scale(0.55)" fill="url(#gFlame)"/>
+        </g>
+        <g transform="translate(0,-205)">
+          <circle r="26" fill="#0d1230" stroke="#eef6ff" stroke-width="2.5"/>
+          <path d="M -7 5 Q -9 -6 2 -7 Q 9 -7 8 0 Q 7 5 1 4" fill="none" stroke="#eef6ff" stroke-width="2.5" stroke-linecap="round"/>
+        </g>
+      </g>
+    </g>
+  </g>
+
+  <!-- ================= SCENE 4 : HE VANISHED (37 - 47s) ================= -->
+  <g id="scene4" opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.14;0.86;1" dur="10s" begin="37s" fill="freeze"/>
+    <rect width="1280" height="720" fill="url(#gIceSky)"/>
+    <!-- aurora -->
+    <g filter="url(#fBig)" fill="none" stroke-linecap="round">
+      <path d="M 100 120 C 300 60, 520 160, 760 90 C 940 40, 1100 110, 1240 70" stroke="#57d8a0" stroke-width="26" opacity="0.22">
+        <animate attributeName="stroke-width" values="22;30;22" dur="7s" repeatCount="indefinite"/>
+      </path>
+      <path d="M 60 200 C 280 150, 520 230, 780 170 C 980 126, 1120 190, 1260 150" stroke="#7fd4ff" stroke-width="18" opacity="0.16">
+        <animate attributeName="stroke-width" values="14;22;14" dur="9s" repeatCount="indefinite"/>
+      </path>
+    </g>
+    <circle cx="215" cy="150" r="90" fill="url(#gMoonGlow)"/>
+    <circle cx="215" cy="150" r="34" fill="#e8f2fa"/>
+    <g filter="url(#fBig)" fill="#0a1826">
+      <ellipse cx="420" cy="240" rx="220" ry="46" opacity="0.7">
+        <animate attributeName="cx" values="420;480;420" dur="22s" repeatCount="indefinite"/>
+      </ellipse>
+      <ellipse cx="950" cy="180" rx="260" ry="50" opacity="0.6">
+        <animate attributeName="cx" values="950;890;950" dur="26s" repeatCount="indefinite"/>
+      </ellipse>
+    </g>
+    <!-- sea -->
+    <rect x="0" y="540" width="1280" height="180" fill="url(#gSea)"/>
+    <g stroke="#35657f" stroke-width="2" fill="none" opacity="0.55">
+      <path d="M 60 566 q 40 8 80 0 q 40 -8 80 0" stroke-dasharray="26 20"><animate attributeName="stroke-dashoffset" values="0;-184" dur="6s" repeatCount="indefinite"/></path>
+      <path d="M 380 596 q 40 8 80 0 q 40 -8 80 0 q 40 8 80 0" stroke-dasharray="26 20"><animate attributeName="stroke-dashoffset" values="0;-184" dur="7s" repeatCount="indefinite"/></path>
+      <path d="M 820 570 q 40 8 80 0 q 40 -8 80 0" stroke-dasharray="26 20"><animate attributeName="stroke-dashoffset" values="0;-184" dur="5.4s" repeatCount="indefinite"/></path>
+      <path d="M 120 640 q 40 8 80 0 q 40 -8 80 0 q 40 8 80 0" stroke-dasharray="26 20"><animate attributeName="stroke-dashoffset" values="0;-184" dur="8s" repeatCount="indefinite"/></path>
+      <path d="M 640 668 q 40 8 80 0 q 40 -8 80 0 q 40 8 80 0" stroke-dasharray="26 20"><animate attributeName="stroke-dashoffset" values="0;-184" dur="6.6s" repeatCount="indefinite"/></path>
+      <path d="M 1020 630 q 40 8 80 0 q 40 -8 80 0" stroke-dasharray="26 20"><animate attributeName="stroke-dashoffset" values="0;-184" dur="7.4s" repeatCount="indefinite"/></path>
+    </g>
+    <path d="M 195 560 L 240 700" stroke="#cfe4f2" stroke-width="3" opacity="0.22" stroke-dasharray="10 14"><animate attributeName="stroke-dashoffset" values="0;-96" dur="4s" repeatCount="indefinite"/></path>
+    <!-- iceberg with frozen Aang -->
+    <use href="#icebergShape"/>
+    <circle cx="640" cy="452" r="60" fill="url(#gAuraBlue)" opacity="0.35">
+      <animate attributeName="opacity" values="0.2;0.45;0.2" dur="3s" repeatCount="indefinite"/>
+    </circle>
+    <g opacity="0.95">
+      <animate attributeName="opacity" values="0.95;0.85;0.45;0.15" keyTimes="0;0.4;0.75;1" dur="8.5s" begin="37.6s" fill="freeze"/>
+      <use href="#aangSit" transform="translate(640,486) scale(1.05)"/>
+      <path d="M 585 500 L 600 380 L 660 340 L 700 400 L 706 500 Z" fill="#dff2fc" opacity="0.28"/>
+    </g>
+    <!-- cracks spreading -->
+    <g stroke="#e6f6ff" stroke-width="1.6" fill="none" opacity="0.85">
+      <path d="M 640 430 L 600 380 L 585 320" stroke-dasharray="180"><animate attributeName="stroke-dashoffset" values="180;0" dur="2.4s" begin="41s" fill="freeze"/></path>
+      <path d="M 640 430 L 690 390 L 720 330" stroke-dasharray="180"><animate attributeName="stroke-dashoffset" values="180;0" dur="2.4s" begin="41.6s" fill="freeze"/></path>
+      <path d="M 640 430 L 610 500 L 585 545" stroke-dasharray="180"><animate attributeName="stroke-dashoffset" values="180;0" dur="2.4s" begin="42.2s" fill="freeze"/></path>
+      <path d="M 640 430 L 688 480 L 716 540" stroke-dasharray="180"><animate attributeName="stroke-dashoffset" values="180;0" dur="2.4s" begin="42.8s" fill="freeze"/></path>
+    </g>
+    <!-- snow -->
+    <g fill="#eaf4fb">
+      <circle cx="80" cy="-10" r="2" opacity="0.8"><animate attributeName="cy" values="-10;730" dur="9s" begin="-2s" repeatCount="indefinite"/><animate attributeName="cx" values="80;96;70;80" dur="3.9s" repeatCount="indefinite"/></circle>
+      <circle cx="180" cy="-10" r="1.6" opacity="0.7"><animate attributeName="cy" values="-10;730" dur="7s" begin="-5s" repeatCount="indefinite"/><animate attributeName="cx" values="180;194;168;180" dur="3.4s" repeatCount="indefinite"/></circle>
+      <circle cx="290" cy="-10" r="2.4" opacity="0.8"><animate attributeName="cy" values="-10;730" dur="10s" begin="-1s" repeatCount="indefinite"/><animate attributeName="cx" values="290;306;278;290" dur="4.2s" repeatCount="indefinite"/></circle>
+      <circle cx="400" cy="-10" r="1.7" opacity="0.7"><animate attributeName="cy" values="-10;730" dur="6.4s" begin="-3.4s" repeatCount="indefinite"/><animate attributeName="cx" values="400;414;388;400" dur="3.7s" repeatCount="indefinite"/></circle>
+      <circle cx="510" cy="-10" r="2.1" opacity="0.8"><animate attributeName="cy" values="-10;730" dur="8.4s" begin="-6s" repeatCount="indefinite"/><animate attributeName="cx" values="510;526;498;510" dur="4s" repeatCount="indefinite"/></circle>
+      <circle cx="620" cy="-10" r="1.5" opacity="0.7"><animate attributeName="cy" values="-10;730" dur="7.6s" begin="-0.8s" repeatCount="indefinite"/><animate attributeName="cx" values="620;634;608;620" dur="3.2s" repeatCount="indefinite"/></circle>
+      <circle cx="730" cy="-10" r="2.3" opacity="0.8"><animate attributeName="cy" values="-10;730" dur="9.6s" begin="-4.4s" repeatCount="indefinite"/><animate attributeName="cx" values="730;746;718;730" dur="4.4s" repeatCount="indefinite"/></circle>
+      <circle cx="840" cy="-10" r="1.8" opacity="0.7"><animate attributeName="cy" values="-10;730" dur="6.8s" begin="-2.6s" repeatCount="indefinite"/><animate attributeName="cx" values="840;854;828;840" dur="3.6s" repeatCount="indefinite"/></circle>
+      <circle cx="950" cy="-10" r="2" opacity="0.8"><animate attributeName="cy" values="-10;730" dur="8.8s" begin="-5.6s" repeatCount="indefinite"/><animate attributeName="cx" values="950;966;938;950" dur="4.1s" repeatCount="indefinite"/></circle>
+      <circle cx="1060" cy="-10" r="1.6" opacity="0.7"><animate attributeName="cy" values="-10;730" dur="7.2s" begin="-1.6s" repeatCount="indefinite"/><animate attributeName="cx" values="1060;1074;1048;1060" dur="3.5s" repeatCount="indefinite"/></circle>
+      <circle cx="1160" cy="-10" r="2.2" opacity="0.8"><animate attributeName="cy" values="-10;730" dur="10.4s" begin="-7s" repeatCount="indefinite"/><animate attributeName="cx" values="1160;1176;1148;1160" dur="4.3s" repeatCount="indefinite"/></circle>
+      <circle cx="1240" cy="-10" r="1.7" opacity="0.7"><animate attributeName="cy" values="-10;730" dur="6.6s" begin="-3s" repeatCount="indefinite"/><animate attributeName="cx" values="1240;1254;1228;1240" dur="3.3s" repeatCount="indefinite"/></circle>
+      <circle cx="350" cy="-10" r="1.9" opacity="0.75"><animate attributeName="cy" values="-10;730" dur="8s" begin="-6.6s" repeatCount="indefinite"/><animate attributeName="cx" values="350;364;338;350" dur="3.8s" repeatCount="indefinite"/></circle>
+      <circle cx="900" cy="-10" r="1.5" opacity="0.7"><animate attributeName="cy" values="-10;730" dur="7.8s" begin="-4.8s" repeatCount="indefinite"/><animate attributeName="cx" values="900;914;888;900" dur="3.4s" repeatCount="indefinite"/></circle>
+    </g>
+  </g>
+
+  <!-- ================= SCENE 5 : A HUNDRED YEARS (47 - 58s) ================= -->
+  <g id="scene5" opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.13;0.87;1" dur="11s" begin="47s" fill="freeze"/>
+    <rect width="1280" height="720" fill="url(#gIceSky)"/>
+    <g fill="#cfe2ff">
+      <circle cx="140" cy="80" r="1.6"><animate attributeName="opacity" values="0.2;0.9;0.2" dur="3.5s" begin="-1.2s" repeatCount="indefinite"/></circle>
+      <circle cx="360" cy="140" r="1.4"><animate attributeName="opacity" values="0.15;0.85;0.15" dur="4.3s" begin="-2.5s" repeatCount="indefinite"/></circle>
+      <circle cx="560" cy="60" r="1.8"><animate attributeName="opacity" values="0.2;0.9;0.2" dur="3.1s" begin="-0.5s" repeatCount="indefinite"/></circle>
+      <circle cx="780" cy="120" r="1.3"><animate attributeName="opacity" values="0.15;0.8;0.15" dur="3.9s" begin="-1.9s" repeatCount="indefinite"/></circle>
+      <circle cx="1000" cy="70" r="1.6"><animate attributeName="opacity" values="0.2;0.9;0.2" dur="4.5s" begin="-3.1s" repeatCount="indefinite"/></circle>
+      <circle cx="1180" cy="160" r="1.5"><animate attributeName="opacity" values="0.15;0.85;0.15" dur="3.3s" begin="-0.8s" repeatCount="indefinite"/></circle>
+      <circle cx="480" cy="220" r="1.3"><animate attributeName="opacity" values="0.2;0.8;0.2" dur="4.1s" begin="-2.2s" repeatCount="indefinite"/></circle>
+      <circle cx="880" cy="240" r="1.4"><animate attributeName="opacity" values="0.15;0.9;0.15" dur="3.7s" begin="-1.5s" repeatCount="indefinite"/></circle>
+    </g>
+    <!-- wheel of a hundred years : sun and moon in orbit -->
+    <g transform="translate(640,330)">
+      <circle r="235" fill="none" stroke="#5a7a9a" stroke-width="1" stroke-dasharray="2 10" opacity="0.5">
+        <animateTransform attributeName="transform" type="rotate" values="0;360" dur="50s" repeatCount="indefinite"/>
+      </circle>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values="0;360" dur="12s" repeatCount="indefinite"/>
+        <g transform="translate(235,0)">
+          <circle r="46" fill="url(#gGoldGlow)"/>
+          <circle r="19" fill="#ffd98a"/>
+        </g>
+        <g transform="translate(-235,0)">
+          <circle r="34" fill="url(#gMoonGlow)"/>
+          <circle r="13" fill="#dfe9f5"/>
+        </g>
+      </g>
+    </g>
+    <!-- sea + small iceberg -->
+    <rect x="0" y="490" width="1280" height="230" fill="url(#gSea)"/>
+    <g stroke="#35657f" stroke-width="2" fill="none" opacity="0.5">
+      <path d="M 500 560 q 40 8 80 0 q 40 -8 80 0" stroke-dasharray="26 20"><animate attributeName="stroke-dashoffset" values="0;-184" dur="7s" repeatCount="indefinite"/></path>
+      <path d="M 120 620 q 40 8 80 0 q 40 -8 80 0 q 40 8 80 0" stroke-dasharray="26 20"><animate attributeName="stroke-dashoffset" values="0;-184" dur="6s" repeatCount="indefinite"/></path>
+      <path d="M 860 600 q 40 8 80 0 q 40 -8 80 0" stroke-dasharray="26 20"><animate attributeName="stroke-dashoffset" values="0;-184" dur="8s" repeatCount="indefinite"/></path>
+    </g>
+    <use href="#icebergShape" transform="translate(-211,90) scale(0.72)"/>
+    <!-- shore : Sokka, Katara and a campfire -->
+    <g transform="translate(985,585)">
+      <path d="M -90 40 L -60 6 L 10 -2 L 70 10 L 96 44 Z" fill="#0a1622"/>
+      <g transform="translate(-20,4)">
+        <path d="M -5 0 L -4 -22 Q 0 -27 4 -22 L 5 0 Z" fill="#0d1a28"/>
+        <circle cx="0" cy="-30" r="5.5" fill="#0d1a28"/>
+        <path d="M 4 -20 L 16 -34" stroke="#0d1a28" stroke-width="3"/>
+        <path d="M 14 -38 L 21 -31 L 12 -26 Z" fill="#0d1a28"/>
+      </g>
+      <g transform="translate(14,6)">
+        <path d="M -5 0 L -4 -20 Q 0 -25 4 -20 L 5 0 Z" fill="#0d1a28"/>
+        <circle cx="0" cy="-28" r="5" fill="#0d1a28"/>
+        <path d="M 4 -26 Q 10 -18 7 -8" stroke="#0d1a28" stroke-width="2.6" fill="none"/>
+      </g>
+      <g transform="translate(-2,12)">
+        <ellipse rx="14" ry="4" fill="#241208"/>
+        <g><animateTransform attributeName="transform" type="scale" values="1 1;1.18 1.3;0.9 0.88;1 1" dur="0.7s" repeatCount="indefinite"/><use href="#flame" transform="scale(0.55)" fill="url(#gFlame)"/></g>
+        <circle r="16" fill="url(#gEmber)" opacity="0.5"><animate attributeName="opacity" values="0.35;0.6;0.35" dur="1.4s" repeatCount="indefinite"/></circle>
+      </g>
+    </g>
+    <!-- the iceberg cracks : Aang is found -->
+    <circle cx="250" cy="390" r="10" fill="url(#gFlash)" opacity="0">
+      <animate attributeName="r" values="10;250" dur="2.2s" begin="53s" fill="freeze"/>
+      <animate attributeName="opacity" values="0;0.9;0" dur="2.2s" begin="53s" fill="freeze"/>
+    </circle>
+    <g stroke="#e6f6ff" stroke-width="1.4" fill="none" opacity="0.85">
+      <path d="M 250 380 L 226 340 L 218 306" stroke-dasharray="120"><animate attributeName="stroke-dashoffset" values="120;0" dur="1.6s" begin="52.6s" fill="freeze"/></path>
+      <path d="M 250 380 L 278 344 L 292 310" stroke-dasharray="120"><animate attributeName="stroke-dashoffset" values="120;0" dur="1.6s" begin="53s" fill="freeze"/></path>
+      <path d="M 250 380 L 236 430 L 224 462" stroke-dasharray="120"><animate attributeName="stroke-dashoffset" values="120;0" dur="1.6s" begin="53.4s" fill="freeze"/></path>
+    </g>
+    <g opacity="0">
+      <animate attributeName="opacity" values="0;1" dur="1.6s" begin="53.4s" fill="freeze"/>
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0 70;0 -30" dur="3s" begin="53.4s" fill="freeze" calcMode="spline" keySplines="0.3 0 0.4 1"/>
+        <use href="#aangStand" transform="translate(250,330) scale(0.85)"/>
+      </g>
+    </g>
+    <g transform="translate(250,360)" opacity="0">
+      <animate attributeName="opacity" values="0;0.8;0.8;0" keyTimes="0;0.2;0.8;1" dur="4s" begin="53.6s" fill="freeze"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values="0;360" dur="3s" repeatCount="indefinite"/>
+        <path d="M 0 -60 Q 55 -40 40 10 Q 28 48 -14 44" fill="none" stroke="#dff2ff" stroke-width="2.4" stroke-dasharray="20 14" opacity="0.8">
+          <animate attributeName="stroke-dashoffset" values="0;-136" dur="1.6s" repeatCount="indefinite"/>
+        </path>
+      </g>
+    </g>
+  </g>
+
+  <!-- ================= SCENE 6 : THE AIRBENDER (58 - 68s) ================= -->
+  <g id="scene6" opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.14;0.86;1" dur="10s" begin="58s" fill="freeze"/>
+    <rect width="1280" height="720" fill="url(#gDay)"/>
+    <circle cx="180" cy="130" r="150" fill="url(#gSunGlow)" opacity="0.8"/>
+    <circle cx="180" cy="130" r="40" fill="#fff8e0" opacity="0.9"/>
+    <!-- drifting cloud layers -->
+    <g opacity="0.5" filter="url(#fSoft)">
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0 0;-1280 0" dur="70s" repeatCount="indefinite"/>
+        <use href="#cloudSet" transform="translate(0,60) scale(1,0.7)"/>
+        <use href="#cloudSet" transform="translate(1280,60) scale(1,0.7)"/>
+      </g>
+    </g>
+    <g opacity="0.85">
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0 0;-1280 0" dur="44s" repeatCount="indefinite"/>
+        <use href="#cloudSet" transform="translate(0,420)"/>
+        <use href="#cloudSet" transform="translate(1280,420)"/>
+      </g>
+    </g>
+    <!-- distant sky temple -->
+    <g transform="translate(1080,180)" opacity="0.55">
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0 0;0 -8;0 0" dur="7s" repeatCount="indefinite"/>
+        <path d="M -70 0 L 70 0 L 40 34 L -30 40 Z" fill="#7a9ab0"/>
+        <path d="M -40 -6 L -30 -26 L -12 -26 L -6 -6 Z" fill="#8aa8bc"/>
+        <path d="M -34 -26 L -21 -38 L -8 -26 Z" fill="#6a8aa0"/>
+        <path d="M 6 -6 L 14 -22 L 30 -22 L 36 -6 Z" fill="#8aa8bc"/>
+        <path d="M 10 -22 L 22 -33 L 34 -22 Z" fill="#6a8aa0"/>
+      </g>
+    </g>
+    <!-- Aang on his glider -->
+    <g transform="translate(620,330)">
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0 0;0 -12;0 0" dur="3.4s" repeatCount="indefinite"/>
+        <g stroke="#ffffff" fill="none" stroke-linecap="round" opacity="0.8">
+          <path d="M -100 16 C -190 4, -260 30, -360 16" stroke-width="3.4" stroke-dasharray="30 22"><animate attributeName="stroke-dashoffset" values="0;208" dur="1.8s" repeatCount="indefinite"/></path>
+          <path d="M -96 2 C -200 -10, -280 8, -390 -6" stroke-width="2.4" stroke-dasharray="22 18" opacity="0.7"><animate attributeName="stroke-dashoffset" values="0;160" dur="1.5s" repeatCount="indefinite"/></path>
+          <path d="M -92 26 C -180 34, -250 52, -340 44" stroke-width="2" stroke-dasharray="18 16" opacity="0.6"><animate attributeName="stroke-dashoffset" values="0;136" dur="2.1s" repeatCount="indefinite"/></path>
+        </g>
+        <g transform="translate(-230,-30)" stroke="#f4fbff" fill="none" opacity="0.75">
+          <g>
+            <animateTransform attributeName="transform" type="rotate" values="0;360" dur="4s" repeatCount="indefinite"/>
+            <path d="M 0 0 q 16 -20 34 -8 q 14 10 0 20 q -16 10 -24 -2" stroke-width="2.6" stroke-dasharray="14 10">
+              <animate attributeName="stroke-dashoffset" values="0;-96" dur="1.4s" repeatCount="indefinite"/>
+            </path>
+          </g>
+        </g>
+        <path d="M -98 18 Q -30 30 62 22 L 94 8 L 100 13 L 70 27 Q -26 34 -95 23 Z" fill="#7a4f2c" stroke="#452a14" stroke-width="2"/>
+        <path d="M 94 8 L 116 -8 M 100 13 L 124 4" stroke="#452a14" stroke-width="4" stroke-linecap="round"/>
+        <g transform="translate(-4,12)">
+          <g transform="translate(-14,-8)">
+            <g>
+              <animateTransform attributeName="transform" type="rotate" values="-7;8;-7" dur="1.4s" repeatCount="indefinite"/>
+              <path d="M 0 0 Q -34 2 -58 14 Q -34 12 -2 6 Z" fill="#c97a2e"/>
+            </g>
+          </g>
+          <path d="M -16 6 Q -15 -12 0 -15 Q 15 -12 16 4 L 13 10 Q 0 14 -14 10 Z" fill="#e2953f"/>
+          <path d="M -14 2 Q 0 7 14 1 L 13 7 Q 0 12 -13 7 Z" fill="#2c5f8a"/>
+          <path d="M 12 -6 Q 26 -4 34 2" stroke="#e2953f" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <circle cx="36" cy="3" r="3" fill="#e8b48a"/>
+          <circle cx="8" cy="-26" r="8.5" fill="#e8b48a"/>
+          <circle cx="8" cy="-36" r="3.2" fill="#2a2a30"/>
+          <path d="M 8 -34 L 8 -22" stroke="#9fdcff" stroke-width="1.8"/>
+          <path d="M 5 -31 L 8 -37 L 11 -31 Z" fill="#9fdcff"/>
+          <circle cx="12" cy="-27" r="1.2" fill="#222"/>
+        </g>
+        <g transform="translate(58,8)">
+          <circle r="6" fill="#f2ede2"/>
+          <circle cx="-4" cy="-6" r="2.6" fill="#f2ede2"/>
+          <circle cx="4" cy="-6" r="2.6" fill="#f2ede2"/>
+          <circle cx="2" cy="-1" r="1" fill="#222"/>
+          <path d="M -3 -5 L -1 -3 M 3 -5 L 1 -3" stroke="#4a7ab0" stroke-width="1"/>
+          <path d="M -6 4 Q -12 8 -8 12" stroke="#d8d2c4" stroke-width="2" fill="none"/>
+        </g>
+      </g>
+    </g>
+    <g stroke="#3a5568" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.8">
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="-60 0;1340 -40" dur="16s" repeatCount="indefinite"/>
+        <path d="M 100 140 q 7 -7 14 0 q 7 -7 14 0"/>
+        <path d="M 150 120 q 6 -6 12 0 q 6 -6 12 0"/>
+        <path d="M 130 165 q 5 -5 10 0 q 5 -5 10 0"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- ================= SCENE 7 : THE PILLAR, ALL FOUR ELEMENTS (68 - 82s) ================= -->
+  <g id="scene7" opacity="0">
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.9;1" dur="14s" begin="68s" fill="freeze"/>
+    <rect width="1280" height="720" fill="url(#gStormRad)"/>
+    <g filter="url(#fBig)" fill="#0e1630" opacity="0.8">
+      <g transform="translate(640,340)">
+        <g>
+          <animateTransform attributeName="transform" type="rotate" values="0;360" dur="55s" repeatCount="indefinite"/>
+          <ellipse cx="300" cy="-60" rx="190" ry="60"/>
+          <ellipse cx="-280" cy="80" rx="220" ry="70"/>
+        </g>
+        <g>
+          <animateTransform attributeName="transform" type="rotate" values="360;0" dur="40s" repeatCount="indefinite"/>
+          <ellipse cx="-160" cy="-220" rx="170" ry="55"/>
+          <ellipse cx="220" cy="200" rx="200" ry="60"/>
+        </g>
+      </g>
+    </g>
+    <g stroke="#cfe2ff" stroke-width="2.4" fill="none" opacity="0">
+      <path d="M 210 60 L 190 150 L 214 148 L 188 250"/>
+      <animate attributeName="opacity" values="0;0;0.9;0;0.5;0;0" keyTimes="0;0.42;0.45;0.5;0.53;0.6;1" dur="5.5s" repeatCount="indefinite"/>
+    </g>
+    <g stroke="#cfe2ff" stroke-width="2" fill="none" opacity="0">
+      <path d="M 1080 40 L 1058 130 L 1082 128 L 1054 230"/>
+      <animate attributeName="opacity" values="0;0;0.8;0;0.4;0;0" keyTimes="0;0.6;0.63;0.68;0.71;0.78;1" dur="6.5s" repeatCount="indefinite"/>
+    </g>
+    <!-- four-element portal ring -->
+    <g transform="translate(640,340)">
+      <circle r="215" fill="url(#gPortalGlow)" opacity="0.5">
+        <animate attributeName="opacity" values="0.35;0.6;0.35" dur="3s" repeatCount="indefinite"/>
+      </circle>
+      <circle r="252" fill="none" stroke="#8fb8d8" stroke-width="1" opacity="0.25"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values="0;360" dur="10s" repeatCount="indefinite"/>
+        <path d="M 230 0 A 230 230 0 0 1 39.9 226.5" fill="none" stroke="#59c8ff" stroke-width="9" stroke-linecap="round" opacity="0.85"/>
+        <path d="M 0 230 A 230 230 0 0 1 -226.5 39.9" fill="none" stroke="#a9c06a" stroke-width="9" stroke-linecap="round" opacity="0.85"/>
+        <path d="M -230 0 A 230 230 0 0 1 -39.9 -226.5" fill="none" stroke="#ff8a3c" stroke-width="9" stroke-linecap="round" opacity="0.85"/>
+        <path d="M 0 -230 A 230 230 0 0 1 226.5 -39.9" fill="none" stroke="#eef6ff" stroke-width="9" stroke-linecap="round" opacity="0.85"/>
+      </g>
+    </g>
+    <!-- ground + pillar -->
+    <path d="M 0 720 L 0 656 L 140 616 L 300 664 L 470 630 L 640 676 L 820 632 L 1000 668 L 1150 628 L 1280 660 L 1280 720 Z" fill="#070a16"/>
+    <path d="M 586 720 L 604 486 Q 604 466 624 462 L 656 462 Q 676 466 676 486 L 694 720 Z" fill="url(#gStone)"/>
+    <path d="M 620 700 L 630 620 L 622 560 M 662 690 L 654 610 L 664 540" stroke="#0c0e18" stroke-width="2" fill="none" opacity="0.7"/>
+    <rect x="592" y="450" width="96" height="14" rx="5" fill="#2c3248"/>
+    <rect x="600" y="444" width="80" height="8" rx="4" fill="#3a4160"/>
+    <!-- the Avatar -->
+    <circle cx="640" cy="368" r="95" fill="url(#gGoldGlow)" opacity="0.55">
+      <animate attributeName="opacity" values="0.4;0.7;0.4" dur="2.2s" repeatCount="indefinite"/>
+    </circle>
+    <use href="#aangStand" transform="translate(640,395) scale(1.15)"/>
+    <!-- four elemental streams rising around the pillar -->
+    <g fill="none" stroke-linecap="round" filter="url(#fGlow)" opacity="0.9">
+      <path d="M 500 712 C 452 590, 548 520, 592 468 C 556 420, 596 356, 634 322" stroke="#59c8ff" stroke-width="6" stroke-dasharray="48 30"><animate attributeName="stroke-dashoffset" values="0;-390" dur="3s" repeatCount="indefinite"/></path>
+      <path d="M 780 712 C 828 590, 732 520, 688 468 C 724 420, 684 356, 646 322" stroke="#d8a45a" stroke-width="6" stroke-dasharray="48 30"><animate attributeName="stroke-dashoffset" values="0;-390" dur="3.4s" repeatCount="indefinite"/></path>
+      <path d="M 560 716 C 534 622, 618 560, 610 480 C 602 420, 622 366, 638 326" stroke="#ff8a3c" stroke-width="5" stroke-dasharray="42 26"><animate attributeName="stroke-dashoffset" values="0;-340" dur="2.6s" repeatCount="indefinite"/></path>
+      <path d="M 720 716 C 746 622, 662 560, 670 480 C 678 420, 658 366, 642 326" stroke="#f2f8ff" stroke-width="5" stroke-dasharray="42 26"><animate attributeName="stroke-dashoffset" values="0;-340" dur="2.9s" repeatCount="indefinite"/></path>
+    </g>
+    <circle cx="640" cy="322" r="18" fill="url(#gFlash)">
+      <animate attributeName="r" values="14;26;14" dur="1.6s" repeatCount="indefinite"/>
+    </circle>
+    <g transform="translate(640,322)" stroke="#ffe9b0" stroke-width="2" opacity="0.7">
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values="0;360" dur="14s" repeatCount="indefinite"/>
+        <line x1="30" y1="0" x2="52" y2="0"/><line x1="21" y1="21" x2="37" y2="37"/><line x1="0" y1="30" x2="0" y2="52"/><line x1="-21" y1="21" x2="-37" y2="37"/><line x1="-30" y1="0" x2="-52" y2="0"/><line x1="-21" y1="-21" x2="-37" y2="-37"/><line x1="0" y1="-30" x2="0" y2="-52"/><line x1="21" y1="-21" x2="37" y2="-37"/>
+      </g>
+    </g>
+    <!-- expanding energy rings -->
+    <circle cx="640" cy="400" r="24" fill="none" stroke="#cfe6ff" stroke-width="2.5" opacity="0">
+      <animate attributeName="r" values="24;330" dur="2.8s" begin="70.5s" repeatCount="2"/>
+      <animate attributeName="opacity" values="0.85;0" dur="2.8s" begin="70.5s" repeatCount="2"/>
+    </circle>
+    <circle cx="640" cy="400" r="24" fill="none" stroke="#ffe9b0" stroke-width="2.5" opacity="0">
+      <animate attributeName="r" values="24;330" dur="2.8s" begin="72s" repeatCount="2"/>
+      <animate attributeName="opacity" values="0.85;0" dur="2.8s" begin="72s" repeatCount="2"/>
+    </circle>
+    <circle cx="640" cy="400" r="24" fill="none" stroke="#9fe0ff" stroke-width="2.5" opacity="0">
+      <animate attributeName="r" values="24;330" dur="2.8s" begin="73.5s" repeatCount="2"/>
+      <animate attributeName="opacity" values="0.85;0" dur="2.8s" begin="73.5s" repeatCount="2"/>
+    </circle>
+    <!-- final blast -->
+    <circle cx="640" cy="380" r="30" fill="url(#gFlash)" opacity="0">
+      <animate attributeName="r" values="30;780" dur="2.4s" begin="78.3s" fill="freeze"/>
+      <animate attributeName="opacity" values="0;0.95;0" keyTimes="0;0.15;1" dur="2.4s" begin="78.3s" fill="freeze"/>
+    </circle>
+    <rect width="1280" height="720" fill="#fff6e0" opacity="0">
+      <animate attributeName="opacity" values="0;0.85;0" keyTimes="0;0.2;1" dur="2s" begin="78.3s" fill="freeze"/>
+    </rect>
+  </g>
+
+  <!-- ================= SCENE 8 : SAKURA PEACE (82 - 98.5s) ================= -->
+  <g id="scene8" opacity="0">
+    <animate attributeName="opacity" values="0;1;1" keyTimes="0;0.14;1" dur="15s" begin="82s" fill="freeze"/>
+    <rect width="1280" height="720" fill="url(#gDawn)"/>
+    <circle cx="930" cy="215" r="170" fill="url(#gSunGlow)" opacity="0.85"/>
+    <circle cx="930" cy="215" r="48" fill="#fff3d0"/>
+    <g stroke="#6a4a5a" stroke-width="2.2" fill="none" stroke-linecap="round" opacity="0.75">
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="1340 0;-80 -30" dur="22s" repeatCount="indefinite"/>
+        <path d="M 200 130 q 8 -8 16 0 q 8 -8 16 0"/>
+        <path d="M 260 108 q 7 -7 14 0 q 7 -7 14 0"/>
+        <path d="M 236 158 q 6 -6 12 0 q 6 -6 12 0"/>
+      </g>
+    </g>
+    <path d="M 0 520 Q 240 440 520 500 Q 800 556 1040 496 Q 1180 462 1280 492 L 1280 720 L 0 720 Z" fill="#8a5f7e" opacity="0.85"/>
+    <path d="M 0 580 Q 300 520 620 566 Q 940 610 1280 556 L 1280 720 L 0 720 Z" fill="#5e4460"/>
+    <path d="M 0 640 Q 320 596 660 628 Q 1000 658 1280 624 L 1280 720 L 0 720 Z" fill="url(#gMeadow)"/>
+    <path d="M 742 560 C 660 596, 600 630, 520 676 L 470 720 L 590 720 C 650 668, 706 622, 786 584 Z" fill="#a8c8d8" opacity="0.85"/>
+    <path d="M 700 596 C 640 628, 590 660, 540 700" stroke="#d8ecf4" stroke-width="3" fill="none" opacity="0.6" stroke-dasharray="18 14">
+      <animate attributeName="stroke-dashoffset" values="0;-128" dur="4s" repeatCount="indefinite"/>
+    </path>
+    <path d="M 930 215 L 560 720 L 700 720 Z" fill="#fff3d0" opacity="0.07"/>
+    <path d="M 930 215 L 840 720 L 950 720 Z" fill="#fff3d0" opacity="0.06"/>
+    <!-- sakura tree -->
+    <g>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values="-1.1 880 640;1.1 880 640;-1.1 880 640" dur="7s" repeatCount="indefinite"/>
+        <path d="M 856 664 C 850 610, 838 566, 812 528 C 794 500, 782 476, 780 452 L 796 446 C 802 470, 814 490, 832 510 C 830 476, 836 446, 850 420 L 866 426 C 854 452, 850 482, 856 512 C 872 490, 896 472, 926 462 L 934 476 C 906 486, 884 504, 870 528 C 884 560, 894 606, 898 664 Z" fill="#4a3040"/>
+        <path d="M 856 664 q -18 4 -30 14 M 898 664 q 16 2 28 12" stroke="#4a3040" stroke-width="8" fill="none" stroke-linecap="round"/>
+        <circle cx="790" cy="400" r="52" fill="#e88bb0"/>
+        <circle cx="850" cy="360" r="64" fill="#f2a9c4"/>
+        <circle cx="915" cy="395" r="54" fill="#e88bb0"/>
+        <circle cx="760" cy="440" r="40" fill="#d97aa4"/>
+        <circle cx="945" cy="440" r="42" fill="#d97aa4"/>
+        <circle cx="820" cy="430" r="46" fill="#f7c8d8"/>
+        <circle cx="890" cy="435" r="44" fill="#f7c8d8"/>
+        <circle cx="855" cy="310" r="42" fill="#f7c8d8"/>
+        <circle cx="795" cy="345" r="36" fill="#f2a9c4"/>
+        <circle cx="920" cy="340" r="34" fill="#f2a9c4"/>
+        <g fill="#ffe3ee">
+          <circle cx="800" cy="370" r="5"/><circle cx="860" cy="330" r="6"/><circle cx="910" cy="370" r="4.5"/><circle cx="840" cy="410" r="5"/><circle cx="890" cy="420" r="4"/><circle cx="770" cy="420" r="4.5"/><circle cx="940" cy="410" r="5"/><circle cx="870" cy="300" r="4"/>
+        </g>
+      </g>
+    </g>
+    <!-- falling petals -->
+    <g transform="translate(780,420)"><g><animateTransform attributeName="transform" type="translate" values="0 0;34 90;-6 170;28 240" keyTimes="0;0.35;0.7;1" dur="7s" begin="-1.2s" repeatCount="indefinite"/><use href="#petal" transform="scale(1.1)"><animateTransform attributeName="transform" type="rotate" values="0;170;340;520" dur="7s" begin="-1.2s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <g transform="translate(830,400)"><g><animateTransform attributeName="transform" type="translate" values="0 0;-30 80;10 160;-24 235" keyTimes="0;0.35;0.7;1" dur="8s" begin="-3.4s" repeatCount="indefinite"/><use href="#petal" transform="scale(0.9)"><animateTransform attributeName="transform" type="rotate" values="0;-160;-330;-500" dur="8s" begin="-3.4s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <g transform="translate(880,430)"><g><animateTransform attributeName="transform" type="translate" values="0 0;40 84;0 168;32 246" keyTimes="0;0.35;0.7;1" dur="6.5s" begin="-0.6s" repeatCount="indefinite"/><use href="#petal"><animateTransform attributeName="transform" type="rotate" values="0;200;380;560" dur="6.5s" begin="-0.6s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <g transform="translate(930,410)"><g><animateTransform attributeName="transform" type="translate" values="0 0;-36 90;6 176;-28 250" keyTimes="0;0.35;0.7;1" dur="7.6s" begin="-4.2s" repeatCount="indefinite"/><use href="#petal" transform="scale(1.2)"><animateTransform attributeName="transform" type="rotate" values="0;150;320;480" dur="7.6s" begin="-4.2s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <g transform="translate(760,450)"><g><animateTransform attributeName="transform" type="translate" values="0 0;30 76;-10 156;26 226" keyTimes="0;0.35;0.7;1" dur="8.4s" begin="-2.1s" repeatCount="indefinite"/><use href="#petal" transform="scale(0.85)"><animateTransform attributeName="transform" type="rotate" values="0;-180;-340;-520" dur="8.4s" begin="-2.1s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <g transform="translate(900,390)"><g><animateTransform attributeName="transform" type="translate" values="0 0;-26 86;14 170;-20 244" keyTimes="0;0.35;0.7;1" dur="6.8s" begin="-5.3s" repeatCount="indefinite"/><use href="#petal"><animateTransform attributeName="transform" type="rotate" values="0;190;360;540" dur="6.8s" begin="-5.3s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <g transform="translate(850,440)"><g><animateTransform attributeName="transform" type="translate" values="0 0;36 80;-4 164;30 238" keyTimes="0;0.35;0.7;1" dur="7.2s" begin="-2.8s" repeatCount="indefinite"/><use href="#petal" transform="scale(1.05)"><animateTransform attributeName="transform" type="rotate" values="0;160;330;500" dur="7.2s" begin="-2.8s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <g transform="translate(960,440)"><g><animateTransform attributeName="transform" type="translate" values="0 0;-34 84;8 168;-26 242" keyTimes="0;0.35;0.7;1" dur="8.8s" begin="-1.7s" repeatCount="indefinite"/><use href="#petal" transform="scale(0.95)"><animateTransform attributeName="transform" type="rotate" values="0;-150;-320;-490" dur="8.8s" begin="-1.7s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <g transform="translate(800,380)"><g><animateTransform attributeName="transform" type="translate" values="0 0;28 88;-8 172;24 248" keyTimes="0;0.35;0.7;1" dur="6.2s" begin="-4.8s" repeatCount="indefinite"/><use href="#petal" transform="scale(1.15)"><animateTransform attributeName="transform" type="rotate" values="0;210;400;580" dur="6.2s" begin="-4.8s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <g transform="translate(920,450)"><g><animateTransform attributeName="transform" type="translate" values="0 0;-30 78;12 160;-22 232" keyTimes="0;0.35;0.7;1" dur="7.9s" begin="-3.1s" repeatCount="indefinite"/><use href="#petal"><animateTransform attributeName="transform" type="rotate" values="0;170;350;520" dur="7.9s" begin="-3.1s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <g transform="translate(870,370)"><g><animateTransform attributeName="transform" type="translate" values="0 0;32 82;-6 166;28 240" keyTimes="0;0.35;0.7;1" dur="7.4s" begin="-0.9s" repeatCount="indefinite"/><use href="#petal" transform="scale(0.9)"><animateTransform attributeName="transform" type="rotate" values="0;-190;-360;-540" dur="7.4s" begin="-0.9s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <g transform="translate(740,430)"><g><animateTransform attributeName="transform" type="translate" values="0 0;-28 84;10 170;-24 244" keyTimes="0;0.35;0.7;1" dur="8.1s" begin="-5.9s" repeatCount="indefinite"/><use href="#petal" transform="scale(1.1)"><animateTransform attributeName="transform" type="rotate" values="0;180;340;520" dur="8.1s" begin="-5.9s" repeatCount="indefinite" additive="sum"/></use></g></g>
+    <!-- Aang meditating, Appa curled asleep -->
+    <ellipse cx="470" cy="652" rx="120" ry="26" fill="#3c4a30"/>
+    <circle cx="470" cy="596" r="80" fill="url(#gGoldGlow)" opacity="0.4">
+      <animate attributeName="opacity" values="0.3;0.5;0.3" dur="4.5s" repeatCount="indefinite"/>
+    </circle>
+    <use href="#aangSit" transform="translate(470,648) scale(1.3)"/>
+    <g transform="translate(600,652)">
+      <ellipse cx="0" cy="0" rx="48" ry="22" fill="#e9e5da"/>
+      <ellipse cx="-6" cy="-6" rx="34" ry="14" fill="#f4f1e8"/>
+      <ellipse cx="8" cy="-8" rx="9" ry="5" fill="#b9b2a2" opacity="0.7"/>
+      <ellipse cx="22" cy="2" rx="7" ry="4" fill="#b9b2a2" opacity="0.7"/>
+      <ellipse cx="-8" cy="6" rx="6" ry="3.4" fill="#b9b2a2" opacity="0.7"/>
+      <path d="M 44 -4 q 14 2 12 12" stroke="#e9e5da" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <circle cx="-40" cy="-10" r="15" fill="#e9e5da"/>
+      <ellipse cx="-50" cy="-4" rx="7" ry="5" fill="#d8d2c4"/>
+      <path d="M -50 -20 q -4 -8 2 -10" stroke="#c9c2b2" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M -34 -22 q 2 -9 8 -8" stroke="#c9c2b2" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M -48 -8 q 3 2 6 0" stroke="#8a8474" stroke-width="1.6" fill="none"/>
+    </g>
+    <g stroke="#2e3a24" stroke-width="2" fill="none" opacity="0.8">
+      <path d="M 300 690 q 3 -12 6 0 M 308 690 q 3 -10 6 0"/>
+      <path d="M 700 700 q 3 -12 6 0 M 708 700 q 3 -10 6 0"/>
+      <path d="M 180 676 q 3 -12 6 0 M 188 676 q 3 -10 6 0"/>
+    </g>
+    <g fill="#ffe9b0">
+      <circle cx="380" cy="620" r="1.8" opacity="0"><animate attributeName="cy" values="620;480" dur="6s" begin="84s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.8;0" dur="6s" begin="84s" repeatCount="indefinite"/></circle>
+      <circle cx="540" cy="640" r="1.5" opacity="0"><animate attributeName="cy" values="640;500" dur="7s" begin="86s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.7;0" dur="7s" begin="86s" repeatCount="indefinite"/></circle>
+      <circle cx="680" cy="630" r="1.7" opacity="0"><animate attributeName="cy" values="630;490" dur="6.4s" begin="85s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.8;0" dur="6.4s" begin="85s" repeatCount="indefinite"/></circle>
+      <circle cx="300" cy="650" r="1.4" opacity="0"><animate attributeName="cy" values="650;520" dur="7.6s" begin="88s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.7;0" dur="7.6s" begin="88s" repeatCount="indefinite"/></circle>
+    </g>
+    <!-- closing card -->
+    <g text-anchor="middle" opacity="0">
+      <animate attributeName="opacity" values="0;1;1" keyTimes="0;0.3;1" dur="7s" begin="88s" fill="freeze"/>
+      <g transform="translate(640,258) scale(1.7)">
+        <use href="#avatarMark" filter="url(#fGlow)"/>
+      </g>
+      <text class="cap" x="640" y="345" font-size="31" fill="#fff6e0" stroke="#241a20" stroke-width="4" paint-order="stroke">…and the Avatar restored balance to the world.</text>
+      <text class="ttl" x="640" y="392" font-size="19" letter-spacing="7">THE LAST AIRBENDER</text>
+      <line x1="500" y1="410" x2="780" y2="410" stroke="#ffd98a" stroke-width="1" opacity="0.6"/>
+    </g>
+  </g>
+
+  <!-- ================= CINEMATIC OVERLAYS ================= -->
+  <rect width="1280" height="720" fill="url(#gVig)" pointer-events="none"/>
+  <rect y="560" width="1280" height="160" fill="url(#gSubBand)"/>
+  <rect width="1280" height="34" fill="#000"/>
+  <rect y="686" width="1280" height="34" fill="#000"/>
+
+  <!-- narration subtitles -->
+  <text class="sub" x="640" y="660" text-anchor="middle" opacity="0">The Avatar can enter the Spirit World and speak with his predecessors.<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.88;1" dur="8.5s" begin="3s" fill="freeze"/></text>
+  <text class="sub" x="640" y="660" text-anchor="middle" opacity="0">But then everything changed when the Fire Nation attacked.<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.88;1" dur="8.5s" begin="13s" fill="freeze"/></text>
+  <text class="sub" x="640" y="660" text-anchor="middle" opacity="0">Only the Avatar, master of all four elements, could stop them.<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.88;1" dur="8.5s" begin="27s" fill="freeze"/></text>
+  <text class="sub" x="640" y="660" text-anchor="middle" opacity="0">But when the world needed him most, he vanished.<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.88;1" dur="8s" begin="38s" fill="freeze"/></text>
+  <text class="sub" x="640" y="660" text-anchor="middle" opacity="0">A hundred years passed, and my brother and I discovered the new Avatar — a firebender named Aang.<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.88;1" dur="9s" begin="48s" fill="freeze"/></text>
+  <text class="sub" x="640" y="636" text-anchor="middle" opacity="0">And although his airbending skills are great, he still has a lot to learn<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.88;1" dur="8.5s" begin="59s" fill="freeze"/></text>
+  <text class="sub" x="640" y="668" text-anchor="middle" opacity="0">before he's ready to save anyone.<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.88;1" dur="8.5s" begin="59s" fill="freeze"/></text>
+  <text class="sub" x="640" y="660" text-anchor="middle" opacity="0">But I believe Aang can save the world.<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.88;1" dur="8s" begin="69.5s" fill="freeze"/></text>
+
+  <!-- fade from black / fade to black -->
+  <rect width="1280" height="720" fill="#000" opacity="1">
+    <animate attributeName="opacity" values="1;0" dur="2s" begin="0.3s" fill="freeze"/>
+  </rect>
+  <rect width="1280" height="720" fill="#000" opacity="0">
+    <animate attributeName="opacity" values="0;1" dur="3s" begin="95.5s" fill="freeze"/>
+  </rect>
+</svg>

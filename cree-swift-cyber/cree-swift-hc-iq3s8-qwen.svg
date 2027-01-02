@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Qwen logo wearing Beats headphones with music notes">
+  <title>Qwen Beats</title>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="80%">
+      <stop offset="0%" stop-color="#2b1a4e"/>
+      <stop offset="100%" stop-color="#120b22"/>
+    </radialGradient>
+    <linearGradient id="logo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="55%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+    <linearGradient id="cup" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#b91c1c"/>
+    </linearGradient>
+    <g id="note">
+      <circle cx="0" cy="0" r="9"/>
+      <rect x="7" y="-38" width="4" height="40" rx="2"/>
+      <path d="M11 -38 q17 5 14 21 q-6 -9 -14 -9 z"/>
+    </g>
+  </defs>
+
+  <style>
+    .bob  { animation: bob 2.4s ease-in-out infinite; }
+    @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+    .ring { transform-origin: 256px 250px; animation: ring 2.8s ease-out infinite; }
+    .r2 { animation-delay: .9s; }
+    .r3 { animation-delay: 1.8s; }
+    @keyframes ring { 0% { transform: scale(.55); opacity:.8; } 100% { transform: scale(1.55); opacity:0; } }
+
+    .note { transform-origin: 256px 250px; animation: fly 3.2s ease-out infinite; }
+    @keyframes fly {
+      0%   { transform: translate(0,0) scale(.35); opacity: 0; }
+      12%  { opacity: 1; }
+      70%  { opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) scale(1.15) rotate(var(--rot)); opacity: 0; }
+    }
+
+    .eq { transform-origin: 256px 472px; animation: eq 1s ease-in-out infinite alternate; }
+    @keyframes eq { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+  </style>
+
+  <rect width="512" height="512" rx="24" fill="url(#bg)"/>
+
+  <!-- pulsing sound rings -->
+  <circle class="ring"    cx="256" cy="250" r="112" fill="none" stroke="#a855f7" stroke-width="3"/>
+  <circle class="ring r2" cx="256" cy="250" r="112" fill="none" stroke="#ec4899" stroke-width="3"/>
+  <circle class="ring r3" cx="256" cy="250" r="112" fill="none" stroke="#22d3ee" stroke-width="3"/>
+
+  <!-- logo + headphones -->
+  <g class="bob">
+    <path d="M128 208 Q256 96 384 208" fill="none" stroke="#17171a" stroke-width="26" stroke-linecap="round"/>
+    <path d="M128 208 Q256 96 384 208" fill="none" stroke="#3f3f46" stroke-width="8" stroke-linecap="round"/>
+
+    <rect x="96"  y="200" width="58" height="92" rx="20" fill="url(#cup)" stroke="#7f1d1d" stroke-width="3"/>
+    <rect x="358" y="200" width="58" height="92" rx="20" fill="url(#cup)" stroke="#7f1d1d" stroke-width="3"/>
+    <text x="125" y="260" font-family="Arial, sans-serif" font-size="34" font-weight="bold" fill="#fff" text-anchor="middle">b</text>
+    <text x="387" y="260" font-family="Arial, sans-serif" font-size="34" font-weight="bold" fill="#fff" text-anchor="middle">b</text>
+
+    <rect x="178" y="168" width="156" height="156" rx="34" fill="url(#logo)"/>
+    <path d="M256 204 A46 46 0 1 1 210 250" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+    <path d="M288 286 L312 310" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+    <circle cx="308" cy="196" r="6" fill="#fff" opacity=".85"/>
+  </g>
+
+  <!-- notes emitting outwards -->
+  <g class="note" style="--dx:-130px; --dy:-115px; --rot:-14deg;">
+    <use href="#note" x="256" y="250" fill="#ec4899"/>
+  </g>
+  <g class="note" style="--dx:140px; --dy:-105px; --rot:12deg; animation-delay:.5s;">
+    <use href="#note" x="256" y="250" fill="#22d3ee"/>
+  </g>
+  <g class="note" style="--dx:-175px; --dy:15px; --rot:-8deg; animation-delay:1s;">
+    <use href="#note" x="256" y="250" fill="#a855f7"/>
+  </g>
+  <g class="note" style="--dx:175px; --dy:25px; --rot:10deg; animation-delay:1.4s;">
+    <use href="#note" x="256" y="250" fill="#f472b6"/>
+  </g>
+  <g class="note" style="--dx:-105px; --dy:135px; --rot:-18deg; animation-delay:1.9s;">
+    <use href="#note" x="256" y="250" fill="#22d3ee"/>
+  </g>
+  <g class="note" style="--dx:115px; --dy:140px; --rot:16deg; animation-delay:2.4s;">
+    <use href="#note" x="256" y="250" fill="#c084fc"/>
+  </g>
+
+  <!-- mini equalizer -->
+  <rect class="eq" x="206" y="432" width="10" height="40" rx="4" fill="#a855f7"/>
+  <rect class="eq" x="226" y="432" width="10" height="40" rx="4" fill="#ec4899" style="animation-delay:.2s"/>
+  <rect class="eq" x="246" y="432" width="10" height="40" rx="4" fill="#22d3ee" style="animation-delay:.4s"/>
+  <rect class="eq" x="266" y="432" width="10" height="40" rx="4" fill="#ec4899" style="animation-delay:.1s"/>
+  <rect class="eq" x="286" y="432" width="10" height="40" rx="4" fill="#a855f7" style="animation-delay:.3s"/>
+</svg>

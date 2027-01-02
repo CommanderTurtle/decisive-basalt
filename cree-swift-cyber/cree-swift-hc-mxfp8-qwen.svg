@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="75%">
+      <stop offset="0%" stop-color="#2a2350"/>
+      <stop offset="60%" stop-color="#171331"/>
+      <stop offset="100%" stop-color="#0c0a1d"/>
+    </radialGradient>
+    <linearGradient id="qwen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a89bff"/>
+      <stop offset="55%" stop-color="#6f5bf5"/>
+      <stop offset="100%" stop-color="#4a35d6"/>
+    </linearGradient>
+    <linearGradient id="cup" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3a3a44"/>
+      <stop offset="100%" stop-color="#17171d"/>
+    </linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <!-- pulsing beat glow behind logo -->
+  <circle cx="256" cy="252" r="120" fill="#6f5bf5" opacity="0.18" filter="url(#glow)">
+    <animate attributeName="r" values="112;132;112" dur="0.9s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0.12;0.3;0.12" dur="0.9s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- music notes flying outward -->
+  <g fill="#ff8fa3" font-family="sans-serif">
+    <g>
+      <path d="M0 0 v-26 l16-4 v22 h-4 v-16 l-8 2 v22 z" fill="#f472b6"/>
+      <animateMotion dur="2.6s" repeatCount="indefinite" path="M256 200 C 180 160, 120 130, 70 90" rotate="auto"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.7;1" dur="2.6s" repeatCount="indefinite"/>
+      <animateTransform attributeName="transform" type="scale" values="0.6;1.1" dur="2.6s" repeatCount="indefinite" additive="sum"/>
+    </g>
+    <g>
+      <path d="M0 0 v-30 l20-5 v30 h-4 v-24 l-12 3 v26 z M20 -35 l0-8 14-3 v8 z" fill="#a78bfa"/>
+      <animateMotion dur="3s" repeatCount="indefinite" path="M256 200 C 330 150, 400 130, 452 84" rotate="auto"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.7;1" dur="3s" repeatCount="indefinite"/>
+    </g>
+    <g>
+      <path d="M0 0 v-24 l14-3 v20 h-3 v-15 l-8 2 v20 z" fill="#60a5fa"/>
+      <animateMotion dur="2.2s" repeatCount="indefinite" path="M256 210 C 150 220, 90 250, 40 300" rotate="auto"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.2;0.75;1" dur="2.2s" repeatCount="indefinite"/>
+    </g>
+    <g>
+      <path d="M0 0 v-28 l18-4 v24 h-4 v-18 l-10 2 v24 z" fill="#fbbf24"/>
+      <animateMotion dur="2.8s" repeatCount="indefinite" path="M256 210 C 360 230, 420 270, 470 320" rotate="auto"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.18;0.72;1" dur="2.8s" repeatCount="indefinite"/>
+    </g>
+    <g>
+      <path d="M0 0 v-22 l12-3 v18 h-3 v-13 l-6 1 v19 z" fill="#34d399"/>
+      <animateMotion dur="2.4s" repeatCount="indefinite" path="M256 190 C 250 130, 245 90, 250 40" rotate="auto"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.2;0.75;1" dur="2.4s" repeatCount="indefinite"/>
+    </g>
+  </g>
+
+  <!-- Qwen logo (stylized purple mark) -->
+  <g filter="url(#glow)">
+    <animateTransform attributeName="transform" type="translate" values="0 0; 0 -8; 0 0" dur="0.9s" repeatCount="indefinite"/>
+    <g transform="translate(256 258)">
+      <animateTransform attributeName="transform" type="rotate" values="-2 0 0; 2 0 0; -2 0 0" dur="1.8s" repeatCount="indefinite" additive="sum"/>
+      <path d="M-70 -70 L70 -70 L70 30 L30 70 L-70 70 Z" fill="url(#qwen)"/>
+      <path d="M-70 -70 L-20 -70 L-20 20 L-70 70 Z" fill="#ffffff" opacity="0.18"/>
+      <path d="M30 70 L70 30 L70 70 Z" fill="#ffffff" opacity="0.35"/>
+      <circle cx="46" cy="-46" r="10" fill="#ffffff" opacity="0.9"/>
+    </g>
+  </g>
+
+  <!-- Beats headphones -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 -140; 0 0" dur="0.7s" fill="freeze" calcMode="spline" keySplines="0.2 0.8 0.2 1"/>
+    <animateTransform attributeName="transform" type="rotate" values="-1.5 256 258; 1.5 256 258; -1.5 256 258" dur="1.8s" repeatCount="indefinite" additive="sum"/>
+
+    <!-- headband -->
+    <path d="M120 268 C 120 120, 392 120, 392 268" fill="none" stroke="#26262e" stroke-width="26" stroke-linecap="round"/>
+    <path d="M120 268 C 120 120, 392 120, 392 268" fill="none" stroke="#4b4b57" stroke-width="8" stroke-linecap="round" opacity="0.6"/>
+
+    <!-- left cup -->
+    <g transform="translate(118 268)">
+      <animateTransform attributeName="transform" type="scale" values="1;1.06;1" dur="0.9s" repeatCount="indefinite" additive="sum"/>
+      <rect x="-34" y="-46" width="68" height="96" rx="30" fill="url(#cup)" stroke="#000" stroke-opacity="0.4" stroke-width="3"/>
+      <circle cx="0" cy="2" r="22" fill="#e8322f"/>
+      <text x="0" y="11" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="30" font-weight="bold" fill="#fff">b</text>
+    </g>
+
+    <!-- right cup -->
+    <g transform="translate(394 268)">
+      <animateTransform attributeName="transform" type="scale" values="1;1.06;1" dur="0.9s" repeatCount="indefinite" additive="sum"/>
+      <rect x="-34" y="-46" width="68" height="96" rx="30" fill="url(#cup)" stroke="#000" stroke-opacity="0.4" stroke-width="3"/>
+      <circle cx="0" cy="2" r="22" fill="#e8322f"/>
+      <text x="0" y="11" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="30" font-weight="bold" fill="#fff">b</text>
+    </g>
+  </g>
+
+  <!-- equalizer -->
+  <g fill="#8b7cf8">
+    <rect x="150" y="440" width="14" height="24" rx="4"><animate attributeName="height" values="10;34;14;28;10" dur="0.9s" repeatCount="indefinite"/><animate attributeName="y" values="454;430;450;436;454" dur="0.9s" repeatCount="indefinite"/></rect>
+    <rect x="180" y="430" width="14" height="34" rx="4"><animate attributeName="height" values="28;12;32;16;28" dur="0.9s" repeatCount="indefinite"/><animate attributeName="y" values="436;452;432;448;436" dur="0.9s" repeatCount="indefinite"/></rect>
+    <rect x="210" y="446" width="14" height="18" rx="4"><animate attributeName="height" values="14;30;10;26;14" dur="0.9s" repeatCount="indefinite"/><animate attributeName="y" values="450;434;454;438;450" dur="0.9s" repeatCount="indefinite"/></rect>
+    <rect x="240" y="426" width="14" height="38" rx="4"><animate attributeName="height" values="32;14;36;12;32" dur="0.9s" repeatCount="indefinite"/><animate attributeName="y" values="432;450;428;452;432" dur="0.9s" repeatCount="indefinite"/></rect>
+    <rect x="270" y="442" width="14" height="22" rx="4"><animate attributeName="height" values="12;28;16;30;12" dur="0.9s" repeatCount="indefinite"/><animate attributeName="y" values="452;436;448;434;452" dur="0.9s" repeatCount="indefinite"/></rect>
+    <rect x="300" y="434" width="14" height="30" rx="4"><animate attributeName="height" values="26;10;30;14;26" dur="0.9s" repeatCount="indefinite"/><animate attributeName="y" values="438;454;434;450;438" dur="0.9s" repeatCount="indefinite"/></rect>
+    <rect x="330" y="444" width="14" height="20" rx="4"><animate attributeName="height" values="16;32;12;26;16" dur="0.9s" repeatCount="indefinite"/><animate attributeName="y" values="448;432;452;438;448" dur="0.9s" repeatCount="indefinite"/></rect>
+  </g>
+</svg>

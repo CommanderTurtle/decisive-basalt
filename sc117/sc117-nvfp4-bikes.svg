@@ -1,0 +1,239 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" font-family="Arial, Helvetica, sans-serif">
+  <title>Two Pelicans Racing Bicycles in New York City</title>
+  <desc>A cartoon scene: two pelicans ride racing bicycles down a New York City street beneath a race banner, with the Manhattan skyline, a yellow taxi, and confetti in the air.</desc>
+
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5db6ea"/>
+      <stop offset="0.7" stop-color="#aee0f7"/>
+      <stop offset="1" stop-color="#e8f6fd"/>
+    </linearGradient>
+
+    <pattern id="win" width="17" height="24" patternUnits="userSpaceOnUse">
+      <rect x="4" y="6" width="8" height="11" rx="1" fill="#cfe9f7" opacity="0.9"/>
+    </pattern>
+
+    <g id="wheel">
+      <circle r="46" fill="none" stroke="#26262b" stroke-width="8"/>
+      <circle r="37" fill="none" stroke="#9aa0a6" stroke-width="3"/>
+      <g stroke="#b9bec4" stroke-width="1.6">
+        <line x1="-37" y1="0" x2="37" y2="0"/>
+        <line x1="0" y1="-37" x2="0" y2="37"/>
+        <line x1="-26" y1="-26" x2="26" y2="26"/>
+        <line x1="-26" y1="26" x2="26" y2="-26"/>
+      </g>
+      <circle r="5" fill="#55595f"/>
+    </g>
+
+    <g id="pelicanBike">
+      <ellipse cx="0" cy="6" rx="155" ry="12" fill="#000000" opacity="0.15"/>
+      <use href="#wheel" transform="translate(-85,-46)"/>
+      <use href="#wheel" transform="translate(85,-46)"/>
+      <circle cx="-85" cy="-46" r="9" fill="none" stroke="#4c4f54" stroke-width="3"/>
+      <g stroke="#4c4f54" stroke-width="2.5" fill="none">
+        <path d="M-85,-55 L-3,-28"/>
+        <path d="M-85,-37 L1,-8"/>
+      </g>
+      <g stroke="currentColor" stroke-width="7" stroke-linecap="round" fill="none">
+        <path d="M-85,-46 L0,-18"/>
+        <path d="M0,-18 L-42,-112"/>
+        <path d="M-85,-46 L-41,-106"/>
+        <path d="M0,-18 L56,-106"/>
+        <path d="M-40,-108 L54,-106"/>
+        <path d="M56,-106 L85,-46"/>
+      </g>
+      <path d="M56,-106 L60,-128 L78,-132" stroke="currentColor" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <circle cx="78" cy="-132" r="4.5" fill="#26262b"/>
+      <rect x="-64" y="-124" width="42" height="11" rx="5.5" fill="#26262b"/>
+      <circle cx="0" cy="-18" r="11" fill="none" stroke="#3c4045" stroke-width="3"/>
+      <g stroke="#3c4045" stroke-width="6" stroke-linecap="round">
+        <line x1="0" y1="-18" x2="17" y2="-3"/>
+        <line x1="0" y1="-18" x2="-17" y2="-33"/>
+      </g>
+      <rect x="8" y="-7" width="20" height="8" rx="2" fill="#26262b"/>
+      <rect x="-27" y="-37" width="20" height="8" rx="2" fill="#26262b"/>
+
+      <path d="M-38,-112 C-32,-84 -26,-58 -17,-38" stroke="#d97a16" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <path d="M-25,-40 L-5,-34 L-22,-27 Z" fill="#d97a16"/>
+      <path d="M-78,-138 L-118,-152 L-72,-168 Z" fill="#2f2f33"/>
+      <ellipse cx="-30" cy="-150" rx="58" ry="40" fill="#f6f1e6" transform="rotate(-16 -30 -150)"/>
+      <path d="M-22,-116 C-8,-88 6,-52 15,-10" stroke="#f28c28" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <path d="M8,-13 L29,-7 L11,0 Z" fill="#f28c28"/>
+      <path d="M-2,-168 C22,-196 34,-214 58,-232" stroke="#f6f1e6" stroke-width="21" fill="none" stroke-linecap="round"/>
+      <circle cx="63" cy="-238" r="17" fill="#f6f1e6"/>
+      <path d="M72,-234 C100,-196 158,-198 196,-232 L74,-241 Z" fill="#f6b26b"/>
+      <path d="M74,-248 L198,-233 L74,-236 Z" fill="#e8862e"/>
+      <circle cx="67" cy="-243" r="3.4" fill="#26262b"/>
+      <circle cx="68.3" cy="-244.3" r="1.1" fill="#ffffff"/>
+      <path d="M-4,-160 C22,-156 44,-144 62,-131" stroke="#ece5d3" stroke-width="17" fill="none" stroke-linecap="round"/>
+      <path d="M54,-139 C64,-135 72,-131 77,-127 C69,-119 57,-121 48,-128 Z" fill="#2f2f33"/>
+    </g>
+
+    <g id="taxi">
+      <ellipse cx="82" cy="3" rx="95" ry="9" fill="#000000" opacity="0.15"/>
+      <path d="M28,-38 L46,-64 L118,-64 L136,-38 Z" fill="#e0a800"/>
+      <path d="M37,-40 L51,-58 L77,-58 L77,-40 Z" fill="#cfe9f7"/>
+      <path d="M87,-40 L87,-58 L111,-58 L125,-40 Z" fill="#cfe9f7"/>
+      <rect x="6" y="-40" width="152" height="34" rx="12" fill="#f7c325"/>
+      <rect x="66" y="-76" width="36" height="13" rx="3" fill="#ffffff" stroke="#444444"/>
+      <text x="84" y="-66" font-size="9" font-weight="bold" text-anchor="middle" fill="#26262b">TAXI</text>
+      <line x1="84" y1="-38" x2="84" y2="-9" stroke="#d99e00" stroke-width="2"/>
+      <circle cx="40" cy="-12" r="14" fill="#26262b"/>
+      <circle cx="40" cy="-12" r="5" fill="#8a8f94"/>
+      <circle cx="124" cy="-12" r="14" fill="#26262b"/>
+      <circle cx="124" cy="-12" r="5" fill="#8a8f94"/>
+      <circle cx="155" cy="-27" r="4" fill="#ffe9a3"/>
+    </g>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="604" fill="url(#sky)"/>
+
+  <circle cx="1078" cy="102" r="58" fill="#ffd166" opacity="0.35"/>
+  <circle cx="1078" cy="102" r="42" fill="#ffd166"/>
+  <circle cx="1078" cy="102" r="30" fill="#ffe29a"/>
+
+  <g fill="#ffffff" opacity="0.92">
+    <ellipse cx="205" cy="122" rx="58" ry="20"/>
+    <ellipse cx="245" cy="110" rx="40" ry="15"/>
+    <ellipse cx="165" cy="112" rx="34" ry="13"/>
+  </g>
+  <g fill="#ffffff" opacity="0.85">
+    <ellipse cx="705" cy="82" rx="50" ry="17"/>
+    <ellipse cx="740" cy="72" rx="34" ry="12"/>
+  </g>
+  <g fill="#ffffff" opacity="0.8">
+    <ellipse cx="985" cy="185" rx="44" ry="14"/>
+    <ellipse cx="1015" cy="176" rx="28" ry="10"/>
+  </g>
+
+  <path d="M295,205 q9,-9 18,0 q9,-9 18,0" stroke="#4a5a68" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M855,150 q7,-7 14,0 q7,-7 14,0" stroke="#4a5a68" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+
+  <g fill="#a9c4d9">
+    <rect x="30" y="330" width="95" height="230"/>
+    <rect x="195" y="285" width="75" height="275"/>
+    <rect x="330" y="345" width="100" height="215"/>
+    <rect x="465" y="265" width="65" height="295"/>
+    <rect x="695" y="305" width="85" height="255"/>
+    <rect x="835" y="255" width="75" height="305"/>
+    <rect x="975" y="325" width="95" height="235"/>
+    <rect x="1095" y="295" width="85" height="265"/>
+  </g>
+
+  <g fill="#5d7f99">
+    <rect x="0" y="310" width="120" height="250"/>
+    <rect x="135" y="230" width="95" height="330"/>
+    <rect x="500" y="270" width="115" height="290"/>
+    <rect x="522" y="225" width="70" height="45"/>
+    <rect x="540" y="195" width="35" height="30"/>
+    <rect x="553" y="140" width="6" height="58"/>
+    <circle cx="556" cy="137" r="4"/>
+    <rect x="640" y="190" width="100" height="370"/>
+    <rect x="760" y="260" width="90" height="300"/>
+    <polygon points="768,260 842,260 805,206"/>
+    <rect x="803" y="184" width="4" height="24"/>
+    <rect x="870" y="225" width="120" height="335"/>
+    <rect x="1010" y="300" width="110" height="260"/>
+    <rect x="1130" y="250" width="70" height="310"/>
+  </g>
+  <g fill="url(#win)">
+    <rect x="0" y="310" width="120" height="250"/>
+    <rect x="135" y="230" width="95" height="330"/>
+    <rect x="500" y="270" width="115" height="290"/>
+    <rect x="640" y="190" width="100" height="370"/>
+    <rect x="760" y="260" width="90" height="300"/>
+    <rect x="870" y="225" width="120" height="335"/>
+    <rect x="1010" y="300" width="110" height="260"/>
+    <rect x="1130" y="250" width="70" height="310"/>
+  </g>
+
+  <rect x="0" y="560" width="1200" height="44" fill="#c9c9cf"/>
+  <path d="M100,560 V596 M200,560 V596 M300,560 V596 M400,560 V596 M500,560 V596 M600,560 V596 M700,560 V596 M800,560 V596 M900,560 V596 M1000,560 V596 M1100,560 V596" stroke="#b9b9c0" stroke-width="2"/>
+  <rect x="0" y="596" width="1200" height="8" fill="#8f8f98"/>
+  <rect x="0" y="604" width="1200" height="196" fill="#52525c"/>
+
+  <g fill="#f2b705" opacity="0.9">
+    <rect x="10" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="100" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="190" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="280" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="370" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="460" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="550" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="640" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="730" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="820" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="910" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="1000" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="1090" y="690" width="46" height="7" rx="3.5"/>
+    <rect x="1180" y="690" width="46" height="7" rx="3.5"/>
+  </g>
+
+  <g fill="#e8e8ec" opacity="0.75">
+    <rect x="1058" y="612" width="13" height="182"/>
+    <rect x="1080" y="612" width="13" height="182"/>
+    <rect x="1102" y="612" width="13" height="182"/>
+    <rect x="1124" y="612" width="13" height="182"/>
+    <rect x="1146" y="612" width="13" height="182"/>
+    <rect x="1168" y="612" width="13" height="182"/>
+  </g>
+
+  <ellipse cx="960" cy="748" rx="26" ry="9" fill="#45454e" stroke="#62626b" stroke-width="2"/>
+  <ellipse cx="960" cy="748" rx="16" ry="5" fill="none" stroke="#62626b" stroke-width="1.5"/>
+
+  <g>
+    <rect x="58" y="592" width="26" height="9" rx="3" fill="#3a3a42"/>
+    <rect x="67" y="382" width="8" height="212" fill="#3a3a42"/>
+    <path d="M71,388 Q71,366 96,366" stroke="#3a3a42" stroke-width="7" fill="none"/>
+    <circle cx="99" cy="368" r="9" fill="#ffe9a3" stroke="#3a3a42" stroke-width="3"/>
+  </g>
+
+  <g>
+    <rect x="1016" y="586" width="30" height="9" rx="3" fill="#a32020"/>
+    <rect x="1022" y="556" width="18" height="32" rx="6" fill="#d62828"/>
+    <circle cx="1031" cy="556" r="9" fill="#d62828"/>
+    <circle cx="1019" cy="566" r="4" fill="#a32020"/>
+    <circle cx="1043" cy="566" r="4" fill="#a32020"/>
+  </g>
+
+  <rect x="246" y="178" width="7" height="424" fill="#4a4a52"/>
+  <rect x="947" y="178" width="7" height="424" fill="#4a4a52"/>
+  <circle cx="249.5" cy="174" r="5" fill="#4a4a52"/>
+  <circle cx="950.5" cy="174" r="5" fill="#4a4a52"/>
+  <path d="M250,182 Q600,214 950,182 L950,250 Q600,282 250,250 Z" fill="#d62828" stroke="#a11d24" stroke-width="2.5"/>
+  <text x="600" y="230" font-size="27" font-weight="bold" fill="#ffffff" text-anchor="middle" letter-spacing="1">PELICAN GRAND PRIX</text>
+  <text x="600" y="256" font-size="15" font-weight="bold" fill="#ffd166" text-anchor="middle" letter-spacing="3">★ NEW YORK CITY ★</text>
+
+  <use href="#taxi" transform="translate(120,650) scale(0.85)"/>
+
+  <g stroke="#ffffff" stroke-linecap="round" opacity="0.65">
+    <line x1="470" y1="645" x2="585" y2="645" stroke-width="5"/>
+    <line x1="445" y1="680" x2="575" y2="680" stroke-width="6"/>
+    <line x1="480" y1="715" x2="590" y2="715" stroke-width="5"/>
+  </g>
+  <g stroke="#ffffff" stroke-linecap="round" opacity="0.5">
+    <line x1="170" y1="530" x2="270" y2="530" stroke-width="4"/>
+    <line x1="150" y1="555" x2="280" y2="555" stroke-width="4"/>
+    <line x1="175" y1="580" x2="275" y2="580" stroke-width="4"/>
+  </g>
+
+  <use href="#pelicanBike" color="#1f7fb4" transform="translate(400,678) rotate(-2) scale(0.86)"/>
+  <use href="#pelicanBike" color="#d62828" transform="translate(770,756) rotate(-2) scale(1.06)"/>
+
+  <g opacity="0.9">
+    <rect x="-4.5" y="-2.5" width="9" height="5" rx="1" fill="#ffd166" transform="translate(320,345) rotate(20)"/>
+    <rect x="-4.5" y="-2.5" width="9" height="5" rx="1" fill="#2a9d8f" transform="translate(365,425) rotate(-15)"/>
+    <rect x="-4.5" y="-2.5" width="9" height="5" rx="1" fill="#e63946" transform="translate(520,330) rotate(40)"/>
+    <rect x="-4.5" y="-2.5" width="9" height="5" rx="1" fill="#f4a261" transform="translate(565,455) rotate(10)"/>
+    <rect x="-4.5" y="-2.5" width="9" height="5" rx="1" fill="#ffd166" transform="translate(640,360) rotate(-30)"/>
+    <rect x="-4.5" y="-2.5" width="9" height="5" rx="1" fill="#2a9d8f" transform="translate(705,305) rotate(15)"/>
+    <rect x="-4.5" y="-2.5" width="9" height="5" rx="1" fill="#e63946" transform="translate(820,385) rotate(-20)"/>
+    <rect x="-4.5" y="-2.5" width="9" height="5" rx="1" fill="#ffd166" transform="translate(865,445) rotate(25)"/>
+    <rect x="-4.5" y="-2.5" width="9" height="5" rx="1" fill="#f4a261" transform="translate(905,335) rotate(-10)"/>
+    <rect x="-4.5" y="-2.5" width="9" height="5" rx="1" fill="#2a9d8f" transform="translate(480,385) rotate(35)"/>
+    <circle cx="400" cy="360" r="3" fill="#e63946"/>
+    <circle cx="600" cy="410" r="3" fill="#ffd166"/>
+    <circle cx="760" cy="340" r="3" fill="#2a9d8f"/>
+    <circle cx="880" cy="400" r="3" fill="#f4a261"/>
+  </g>
+</svg>

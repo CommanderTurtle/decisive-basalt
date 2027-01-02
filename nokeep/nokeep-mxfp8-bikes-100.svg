@@ -1,0 +1,384 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <title>Pelicans Racing Bicycles in New York City</title>
+  <desc>Two pelicans in helmets and racing jerseys pedal in sync with their cranks along a NYC street. Parallax skyline with the Empire State Building, One World Trade Center and the Chrysler Building, a driving yellow cab, a hopping pigeon, flapping birds and drifting clouds.</desc>
+
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4d9fdd"/>
+      <stop offset="0.5" stop-color="#a6d7f0"/>
+      <stop offset="0.82" stop-color="#ffe9c2"/>
+      <stop offset="1" stop-color="#ffd79c"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4b505b"/>
+      <stop offset="1" stop-color="#373b44"/>
+    </linearGradient>
+    <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe9c2" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ffe9c2" stop-opacity="0.55"/>
+    </linearGradient>
+    <radialGradient id="shad">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.34"/>
+      <stop offset="0.7" stop-color="#000000" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- one bicycle wheel: tire, rim, motion-blur ring, 8 spinning spokes, hub -->
+    <g id="wheel">
+      <circle r="55" fill="none" stroke="#26262b" stroke-width="8"/>
+      <circle r="45" fill="none" stroke="#cfd3da" stroke-width="4"/>
+      <circle r="30" fill="none" stroke="#b7bcc6" stroke-width="9" opacity="0.22"/>
+      <g stroke="#b7bcc6" stroke-width="2">
+        <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="0.45s" repeatCount="indefinite"/>
+        <line x1="-44" y1="0" x2="44" y2="0"/>
+        <line x1="0" y1="-44" x2="0" y2="44"/>
+        <line x1="-31.1" y1="-31.1" x2="31.1" y2="31.1"/>
+        <line x1="-31.1" y1="31.1" x2="31.1" y2="-31.1"/>
+      </g>
+      <circle r="5" fill="#878c96"/>
+    </g>
+
+    <!-- the whole pelican racer; colors come from CSS vars set on each instance -->
+    <g id="rig">
+      <use href="#wheel" transform="translate(0,-55)"/>
+      <use href="#wheel" transform="translate(150,-55)"/>
+      <line x1="2" y1="-58" x2="72" y2="-61" stroke="#5d6068" stroke-width="2.5"/>
+      <line x1="2" y1="-52" x2="72" y2="-39" stroke="#5d6068" stroke-width="2.5"/>
+      <g stroke="var(--frame,#b03030)" stroke-width="6" stroke-linecap="round" fill="none">
+        <path d="M0,-55 L72,-50"/>
+        <path d="M0,-55 L58,-114"/>
+        <path d="M72,-50 L58,-118"/>
+        <path d="M72,-50 L134,-102"/>
+        <path d="M58,-118 L130,-114"/>
+      </g>
+      <path d="M130,-118 L138,-96" stroke="var(--frame,#b03030)" stroke-width="7" stroke-linecap="round"/>
+      <path d="M138,-96 L150,-55" stroke="#3a3d44" stroke-width="5" stroke-linecap="round"/>
+      <path d="M58,-118 L55,-129" stroke="#3a3d44" stroke-width="5" stroke-linecap="round"/>
+      <path d="M38,-131 Q56,-138 74,-130 Q56,-124 38,-131 Z" fill="#26262b"/>
+      <path d="M130,-118 L143,-121" stroke="#3a3d44" stroke-width="5" stroke-linecap="round"/>
+      <path d="M143,-121 q17,-1 19,12 q2,15 -11,19 q-9,3 -13,-4" fill="none" stroke="#26262b" stroke-width="5" stroke-linecap="round"/>
+      <!-- team pennant fluttering off the seat tube -->
+      <path d="M58,-118 L54,-152" stroke="#3a3d44" stroke-width="3" stroke-linecap="round"/>
+      <path fill="var(--jersey,#d94040)" d="M54,-152 L22,-146 L54,-138 Z">
+        <animate attributeName="d" dur="0.3s" repeatCount="indefinite"
+          values="M54,-152 L22,-146 L54,-138 Z;M54,-152 L25,-151 L54,-141 Z;M54,-152 L22,-146 L54,-138 Z"/>
+      </path>
+      <!-- cranks and pedals, one full turn per leg cycle -->
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="0 72 -50" to="360 72 -50" dur="0.7s" repeatCount="indefinite"/>
+        <circle cx="72" cy="-50" r="11" fill="none" stroke="#5d6068" stroke-width="3"/>
+        <line x1="72" y1="-50" x2="96" y2="-50" stroke="#2e2f34" stroke-width="5" stroke-linecap="round"/>
+        <rect x="90" y="-55" width="15" height="8" rx="2" fill="#1d1e22"/>
+        <line x1="72" y1="-50" x2="48" y2="-50" stroke="#2e2f34" stroke-width="5" stroke-linecap="round"/>
+        <rect x="42" y="-55" width="15" height="8" rx="2" fill="#1d1e22"/>
+      </g>
+      <!-- far leg, phase-shifted half a turn -->
+      <path fill="none" stroke="#d98e2b" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"
+        d="M50,-128 L81.5,-91.8 L48,-50">
+        <animate attributeName="d" dur="0.7s" repeatCount="indefinite" calcMode="linear"
+          keyTimes="0;0.125;0.25;0.375;0.5;0.625;0.75;0.875;1"
+          values="M50,-128 L81.5,-91.8 L48,-50;M50,-128 L92,-104.8 L55,-67;M50,-128 L97.6,-122.2 L72,-74;M50,-128 L97.8,-123 L89,-67;M50,-128 L93.6,-107.9 L96,-50;M50,-128 L80.5,-91 L89,-33;M50,-128 L68.4,-85.8 L72,-26;M50,-128 L72.8,-85.7 L55,-33;M50,-128 L81.5,-91.8 L48,-50"/>
+      </path>
+      <path fill="#d98e2b" d="M41,-50 L59,-50 L53,-42 L43,-42 Z">
+        <animateTransform attributeName="transform" type="translate" dur="0.7s" repeatCount="indefinite" calcMode="linear"
+          keyTimes="0;0.125;0.25;0.375;0.5;0.625;0.75;0.875;1"
+          values="0 0;7 -17;24 -24;41 -17;48 0;41 17;24 24;7 17;0 0"/>
+      </path>
+      <!-- everything that bobs with the pedal stroke -->
+      <g>
+        <animateTransform attributeName="transform" type="translate" dur="0.7s" repeatCount="indefinite"
+          keyTimes="0;0.25;0.5;0.75;1" values="0 0;0 -2.5;0 0;0 -2.5;0 0"/>
+        <path d="M4,-146 L-28,-164 L-16,-148 L-34,-140 L-16,-136 L-28,-124 L-2,-132 Z" fill="#efe9da" stroke="#cfc8b6" stroke-width="2"/>
+        <ellipse cx="46" cy="-152" rx="50" ry="35" transform="rotate(-12 46 -152)" fill="#fdfbf4" stroke="#d8d2c0" stroke-width="2.5"/>
+        <path d="M8,-158 Q18,-184 50,-186 Q82,-186 92,-162 Q90,-136 62,-124 Q30,-118 12,-136 Z" fill="var(--jersey,#d94040)"/>
+        <path d="M12,-136 Q30,-118 62,-124 L60,-117 Q30,-111 14,-129 Z" fill="#ffffff" opacity="0.85"/>
+        <circle cx="64" cy="-163" r="10" fill="var(--jersey,#d94040)"/>
+        <g>
+          <animateTransform attributeName="transform" type="rotate" dur="1.4s" repeatCount="indefinite"
+            values="-1.2 84 -164;1.2 84 -164;-1.2 84 -164"/>
+          <path d="M78,-166 C92,-186 100,-198 114,-210" fill="none" stroke="#d8d2c0" stroke-width="21" stroke-linecap="round"/>
+          <path d="M78,-166 C92,-186 100,-198 114,-210" fill="none" stroke="#fdfbf4" stroke-width="16" stroke-linecap="round"/>
+          <circle cx="118" cy="-214" r="17" fill="#fdfbf4" stroke="#d8d2c0" stroke-width="2.5"/>
+          <path d="M133,-207 C150,-185 178,-187 199,-204 C176,-195 152,-197 135,-203 Z" fill="#f6c473" stroke="#d98e2b" stroke-width="1.5"/>
+          <path d="M129,-219 L201,-205 L131,-208 Z" fill="#f2a03d" stroke="#d98e2b" stroke-width="1.5"/>
+          <path d="M139,-213 L147,-211" stroke="#d98e2b" stroke-width="1.5"/>
+          <circle cx="123" cy="-218" r="3.2" fill="#1b1b1f"/>
+          <circle cx="124.3" cy="-219.3" r="1.1" fill="#ffffff"/>
+          <path d="M117,-225 L128,-222" stroke="#1b1b1f" stroke-width="2" stroke-linecap="round"/>
+          <path d="M100,-217 A18,18 0 0 1 136,-217 L136,-213 L100,-213 Z" fill="var(--helmet,#d94040)"/>
+          <path d="M100,-216 L91,-209 L100,-211 Z" fill="var(--helmet,#d94040)"/>
+          <path d="M109,-226 L113,-230 M119,-228 L123,-232" stroke="#ffffff" stroke-width="2" opacity="0.8"/>
+          <path d="M103,-213 L110,-201" stroke="#3a3d44" stroke-width="2"/>
+        </g>
+        <path d="M58,-164 C80,-158 100,-146 118,-128 C128,-118 138,-106 146,-96 L136,-86 C120,-100 104,-114 88,-126 C74,-136 62,-146 52,-152 Z" fill="#fdfbf4" stroke="#d8d2c0" stroke-width="2.5"/>
+        <path d="M112,-132 q20,8 34,26 q-16,-2 -30,-12 Z" fill="#f3efe4" stroke="#d8d2c0" stroke-width="2"/>
+        <path d="M100,-142 q22,10 38,30 q-18,-2 -34,-14 Z" fill="#fdfbf4" stroke="#d8d2c0" stroke-width="2"/>
+      </g>
+      <!-- near leg and foot, in phase with the crank -->
+      <path fill="none" stroke="#f2a03d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"
+        d="M56,-126 L99.6,-105.9 L96,-50">
+        <animate attributeName="d" dur="0.7s" repeatCount="indefinite" calcMode="linear"
+          keyTimes="0;0.125;0.25;0.375;0.5;0.625;0.75;0.875;1"
+          values="M56,-126 L99.6,-105.9 L96,-50;M56,-126 L86.5,-89 L89,-33;M56,-126 L74.4,-83.8 L72,-26;M56,-126 L78.8,-83.7 L55,-33;M56,-126 L87.5,-89.8 L48,-50;M56,-126 L98,-102.8 L55,-67;M56,-126 L103.6,-120.2 L72,-74;M56,-126 L103.8,-121 L89,-67;M56,-126 L99.6,-105.9 L96,-50"/>
+      </path>
+      <path fill="#f2a03d" d="M89,-50 L107,-50 L101,-42 L91,-42 Z">
+        <animateTransform attributeName="transform" type="translate" dur="0.7s" repeatCount="indefinite" calcMode="linear"
+          keyTimes="0;0.125;0.25;0.375;0.5;0.625;0.75;0.875;1"
+          values="0 0;-7 17;-24 24;-41 17;-48 0;-41 -17;-24 -24;-7 -17;0 0"/>
+      </path>
+    </g>
+
+    <!-- far skyline block, repeated for a seamless parallax loop -->
+    <g id="farSet" fill="#7d9cbd" opacity="0.85">
+      <rect x="0" y="470" width="90" height="150"/>
+      <rect x="95" y="500" width="70" height="120"/>
+      <rect x="170" y="455" width="60" height="165"/>
+      <rect x="340" y="480" width="80" height="140"/>
+      <rect x="430" y="460" width="55" height="160"/>
+      <rect x="600" y="470" width="75" height="150"/>
+      <rect x="690" y="495" width="60" height="125"/>
+      <rect x="790" y="465" width="70" height="155"/>
+      <rect x="870" y="490" width="80" height="130"/>
+      <rect x="960" y="470" width="65" height="150"/>
+      <rect x="1030" y="495" width="90" height="125"/>
+      <rect x="1125" y="465" width="75" height="155"/>
+    </g>
+
+    <!-- main skyline block with landmarks and lit windows -->
+    <g id="midSet">
+      <g fill="#35577d">
+        <rect x="60" y="430" width="70" height="190"/>
+        <rect x="140" y="470" width="55" height="150"/>
+        <rect x="245" y="420" width="90" height="200"/>
+        <rect x="258" y="370" width="64" height="60"/>
+        <rect x="270" y="330" width="40" height="45"/>
+        <rect x="280" y="308" width="20" height="25"/>
+        <line x1="290" y1="308" x2="290" y2="266" stroke="#35577d" stroke-width="4"/>
+        <polygon points="520,620 527,375 563,375 570,620"/>
+        <line x1="545" y1="375" x2="545" y2="298" stroke="#35577d" stroke-width="3"/>
+        <rect x="430" y="480" width="70" height="140"/>
+        <rect x="600" y="450" width="60" height="170"/>
+        <rect x="665" y="500" width="45" height="120"/>
+        <rect x="722" y="410" width="76" height="210"/>
+        <path d="M722,412 A13,13 0 0 1 741,398 A13,13 0 0 1 760,391 A13,13 0 0 1 776,404 L776,412 Z"/>
+        <line x1="749" y1="391" x2="749" y2="330" stroke="#35577d" stroke-width="3"/>
+        <polygon points="744,340 749,326 754,340"/>
+        <rect x="830" y="460" width="60" height="160"/>
+        <rect x="900" y="440" width="80" height="180"/>
+        <rect x="990" y="480" width="55" height="140"/>
+        <rect x="1050" y="450" width="70" height="170"/>
+        <rect x="1130" y="490" width="70" height="130"/>
+      </g>
+      <g fill="#ffd97a" opacity="0.85">
+        <rect x="258" y="440" width="8" height="11"/>
+        <rect x="276" y="440" width="8" height="11"/>
+        <rect x="294" y="440" width="8" height="11"/>
+        <rect x="312" y="440" width="8" height="11"/>
+        <rect x="258" y="464" width="8" height="11"/>
+        <rect x="294" y="464" width="8" height="11"/>
+        <rect x="312" y="464" width="8" height="11"/>
+        <rect x="266" y="488" width="8" height="11"/>
+        <rect x="302" y="488" width="8" height="11"/>
+        <rect x="533" y="410" width="5" height="170" opacity="0.5"/>
+        <rect x="548" y="410" width="5" height="170" opacity="0.5"/>
+        <rect x="732" y="440" width="7" height="10"/>
+        <rect x="750" y="440" width="7" height="10"/>
+        <rect x="768" y="440" width="7" height="10"/>
+        <rect x="732" y="466" width="7" height="10"/>
+        <rect x="768" y="466" width="7" height="10"/>
+        <rect x="912" y="460" width="8" height="11"/>
+        <rect x="932" y="460" width="8" height="11"/>
+        <rect x="952" y="460" width="8" height="11"/>
+        <rect x="912" y="486" width="8" height="11"/>
+        <rect x="952" y="486" width="8" height="11"/>
+        <rect x="1062" y="470" width="8" height="11"/>
+        <rect x="1082" y="470" width="8" height="11"/>
+        <rect x="1062" y="496" width="8" height="11"/>
+        <rect x="1082" y="496" width="8" height="11"/>
+      </g>
+    </g>
+
+    <!-- sidewalk props: lamp, hydrant, hopping pigeon -->
+    <g id="streetSet">
+      <rect x="67" y="470" width="7" height="158" fill="#2f3237"/>
+      <path d="M70,478 q30,-16 52,-2" fill="none" stroke="#2f3237" stroke-width="6"/>
+      <circle cx="124" cy="480" r="12" fill="#ffe9a8" opacity="0.35"/>
+      <ellipse cx="124" cy="480" rx="10" ry="5" fill="#ffe9a8"/>
+      <rect x="58" y="622" width="25" height="8" fill="#2f3237"/>
+      <rect x="874" y="596" width="14" height="22" rx="4" fill="#c0392b"/>
+      <circle cx="881" cy="594" r="5" fill="#c0392b"/>
+      <rect x="868" y="602" width="6" height="8" fill="#a5311f"/>
+      <rect x="888" y="602" width="6" height="8" fill="#a5311f"/>
+      <rect x="870" y="616" width="22" height="6" fill="#a5311f"/>
+      <g>
+        <animateTransform attributeName="transform" type="translate" dur="1.2s" repeatCount="indefinite"
+          keyTimes="0;0.2;0.4;1" values="0 0;0 -5;0 0;0 0"/>
+        <ellipse cx="500" cy="592" rx="9" ry="6" fill="#8b8f98"/>
+        <circle cx="508" cy="586" r="4.5" fill="#8b8f98"/>
+        <path d="M512,586 L518,588 L512,590 Z" fill="#f2a03d"/>
+        <circle cx="509" cy="585" r="1" fill="#1b1b1f"/>
+        <path d="M498,597 L497,602 M503,597 L503,602" stroke="#d98e2b" stroke-width="1.5"/>
+        <path d="M492,590 L484,586 L492,594 Z" fill="#767a83"/>
+      </g>
+    </g>
+  </defs>
+
+  <!-- sky, sun, clouds, birds -->
+  <rect x="0" y="0" width="1200" height="620" fill="url(#sky)"/>
+  <circle cx="930" cy="170" r="95" fill="#ffd76e" opacity="0.12"/>
+  <circle cx="930" cy="170" r="68" fill="#ffd76e" opacity="0.28">
+    <animate attributeName="r" values="68;74;68" dur="4s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="930" cy="170" r="46" fill="#ffd76e"/>
+  <g fill="#ffffff" opacity="0.9">
+    <animateTransform attributeName="transform" type="translate" dur="30s" repeatCount="indefinite"
+      values="0 0;-60 0;0 0"/>
+    <ellipse cx="140" cy="124" rx="38" ry="15"/>
+    <ellipse cx="176" cy="112" rx="46" ry="19"/>
+    <ellipse cx="212" cy="126" rx="33" ry="13"/>
+    <ellipse cx="478" cy="86" rx="30" ry="12"/>
+    <ellipse cx="508" cy="78" rx="36" ry="15"/>
+    <ellipse cx="538" cy="88" rx="26" ry="10"/>
+  </g>
+  <g fill="#ffffff" opacity="0.75">
+    <animateTransform attributeName="transform" type="translate" dur="24s" repeatCount="indefinite"
+      values="0 0;40 0;0 0"/>
+    <ellipse cx="1046" cy="236" rx="34" ry="12"/>
+    <ellipse cx="1076" cy="228" rx="28" ry="11"/>
+  </g>
+  <g fill="none" stroke="#3c4654" stroke-width="2.5" stroke-linecap="round">
+    <animateTransform attributeName="transform" type="translate" dur="36s" repeatCount="indefinite"
+      values="-120 0;1320 0"/>
+    <path d="M320,210 q7,-9 14,0 q7,-9 14,0">
+      <animate attributeName="d" dur="0.6s" repeatCount="indefinite"
+        values="M320,210 q7,-9 14,0 q7,-9 14,0;M320,210 q7,3 14,0 q7,3 14,0;M320,210 q7,-9 14,0 q7,-9 14,0"/>
+    </path>
+    <path d="M362,190 q5,-7 10,0 q5,-7 10,0">
+      <animate attributeName="d" dur="0.5s" repeatCount="indefinite"
+        values="M362,190 q5,-7 10,0 q5,-7 10,0;M362,190 q5,2 10,0 q5,2 10,0;M362,190 q5,-7 10,0 q5,-7 10,0"/>
+    </path>
+    <path d="M756,142 q6,-8 12,0 q6,-8 12,0">
+      <animate attributeName="d" dur="0.7s" repeatCount="indefinite"
+        values="M756,142 q6,-8 12,0 q6,-8 12,0;M756,142 q6,3 12,0 q6,3 12,0;M756,142 q6,-8 12,0 q6,-8 12,0"/>
+    </path>
+  </g>
+
+  <!-- parallax skyline -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="-1200 0" dur="26s" repeatCount="indefinite"/>
+    <use href="#farSet"/>
+    <use href="#farSet" transform="translate(1200,0)"/>
+  </g>
+  <rect x="0" y="470" width="1200" height="130" fill="url(#haze)"/>
+  <g>
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="-1200 0" dur="12s" repeatCount="indefinite"/>
+    <use href="#midSet"/>
+    <use href="#midSet" transform="translate(1200,0)"/>
+  </g>
+
+  <!-- sidewalk, curb, road -->
+  <rect x="0" y="600" width="1200" height="26" fill="#aeb4bc"/>
+  <line x1="0" y1="613" x2="1200" y2="613" stroke="#98a0a8" stroke-width="3" stroke-dasharray="4 146">
+    <animate attributeName="stroke-dashoffset" from="0" to="150" dur="1s" repeatCount="indefinite"/>
+  </line>
+  <rect x="0" y="622" width="1200" height="6" fill="#8b9199"/>
+  <rect x="0" y="628" width="1200" height="172" fill="url(#road)"/>
+  <line x1="0" y1="638" x2="1200" y2="638" stroke="#d8d4c8" stroke-width="3" opacity="0.45"/>
+  <line x1="0" y1="712" x2="1200" y2="712" stroke="#f2eee2" stroke-width="6" stroke-dasharray="42 34" opacity="0.85">
+    <animate attributeName="stroke-dashoffset" from="0" to="76" dur="0.51s" repeatCount="indefinite"/>
+  </line>
+
+  <!-- scrolling sidewalk props -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="-1200 0" dur="8s" repeatCount="indefinite"/>
+    <use href="#streetSet"/>
+    <use href="#streetSet" transform="translate(1200,0)"/>
+  </g>
+
+  <!-- yellow cab driving the other way -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" from="260 0" to="-1400 0" dur="8s" repeatCount="indefinite"/>
+    <ellipse cx="1031" cy="698" rx="58" ry="7" fill="url(#shad)"/>
+    <g>
+      <animateTransform attributeName="transform" type="translate" dur="0.4s" repeatCount="indefinite"
+        values="0 0;0 -1.5;0 0"/>
+      <rect x="985" y="660" width="92" height="26" rx="9" fill="#f6c445"/>
+      <rect x="1006" y="644" width="46" height="20" rx="7" fill="#f6c445"/>
+      <rect x="1010" y="648" width="17" height="13" rx="2" fill="#bfe3f2"/>
+      <rect x="1031" y="648" width="17" height="13" rx="2" fill="#bfe3f2"/>
+      <rect x="1019" y="638" width="20" height="8" rx="2" fill="#ffffff"/>
+      <line x1="988" y1="672" x2="1074" y2="672" stroke="#26262b" stroke-width="3" stroke-dasharray="5 4"/>
+    </g>
+    <g transform="translate(1006,688)">
+      <circle r="9" fill="#26262b"/>
+      <g stroke="#9aa0a8" stroke-width="2">
+        <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="-360 0 0" dur="0.4s" repeatCount="indefinite"/>
+        <line x1="-6" y1="0" x2="6" y2="0"/>
+        <line x1="0" y1="-6" x2="0" y2="6"/>
+      </g>
+    </g>
+    <g transform="translate(1056,688)">
+      <circle r="9" fill="#26262b"/>
+      <g stroke="#9aa0a8" stroke-width="2">
+        <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="-360 0 0" dur="0.4s" repeatCount="indefinite"/>
+        <line x1="-6" y1="0" x2="6" y2="0"/>
+        <line x1="0" y1="-6" x2="0" y2="6"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- speed streaks behind the trailing pelican -->
+  <g stroke="#ffffff" stroke-width="5" stroke-linecap="round">
+    <line x1="30" y1="598" x2="110" y2="598">
+      <animateTransform attributeName="transform" type="translate" dur="0.4s" repeatCount="indefinite" values="50 0;-90 0"/>
+      <animate attributeName="opacity" dur="0.4s" repeatCount="indefinite" values="0;0.7;0"/>
+    </line>
+    <line x1="40" y1="618" x2="118" y2="618">
+      <animateTransform attributeName="transform" type="translate" dur="0.4s" begin="0.13s" repeatCount="indefinite" values="50 0;-90 0"/>
+      <animate attributeName="opacity" dur="0.4s" begin="0.13s" repeatCount="indefinite" values="0;0.7;0"/>
+    </line>
+    <line x1="24" y1="638" x2="100" y2="638">
+      <animateTransform attributeName="transform" type="translate" dur="0.4s" begin="0.26s" repeatCount="indefinite" values="50 0;-90 0"/>
+      <animate attributeName="opacity" dur="0.4s" begin="0.26s" repeatCount="indefinite" values="0;0.7;0"/>
+    </line>
+  </g>
+
+  <!-- pelican #3, blue, trailing -->
+  <g transform="translate(120,656) scale(1.35)" style="--jersey:#2f6fd0;--frame:#24549e;--helmet:#2f6fd0">
+    <ellipse cx="78" cy="6" rx="132" ry="12" fill="url(#shad)"/>
+    <ellipse cx="0" cy="2" rx="16" ry="4" fill="#000000" opacity="0.3"/>
+    <ellipse cx="150" cy="2" rx="16" ry="4" fill="#000000" opacity="0.3"/>
+    <use href="#rig"/>
+    <circle cx="48" cy="-152" r="13" fill="#ffffff"/>
+    <text x="48" y="-146" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="var(--frame,#24549e)">3</text>
+  </g>
+
+  <!-- speed streaks behind the leading pelican -->
+  <g stroke="#ffffff" stroke-width="6" stroke-linecap="round">
+    <line x1="300" y1="642" x2="400" y2="642">
+      <animateTransform attributeName="transform" type="translate" dur="0.36s" repeatCount="indefinite" values="60 0;-110 0"/>
+      <animate attributeName="opacity" dur="0.36s" repeatCount="indefinite" values="0;0.75;0"/>
+    </line>
+    <line x1="318" y1="666" x2="412" y2="666">
+      <animateTransform attributeName="transform" type="translate" dur="0.36s" begin="0.12s" repeatCount="indefinite" values="60 0;-110 0"/>
+      <animate attributeName="opacity" dur="0.36s" begin="0.12s" repeatCount="indefinite" values="0;0.75;0"/>
+    </line>
+    <line x1="294" y1="690" x2="398" y2="690">
+      <animateTransform attributeName="transform" type="translate" dur="0.36s" begin="0.24s" repeatCount="indefinite" values="60 0;-110 0"/>
+      <animate attributeName="opacity" dur="0.36s" begin="0.24s" repeatCount="indefinite" values="0;0.75;0"/>
+    </line>
+  </g>
+
+  <!-- pelican #7, red, leading -->
+  <g transform="translate(430,706) scale(1.8)" style="--jersey:#d94040;--frame:#b03030;--helmet:#d94040">
+    <ellipse cx="78" cy="6" rx="132" ry="12" fill="url(#shad)"/>
+    <ellipse cx="0" cy="2" rx="16" ry="4" fill="#000000" opacity="0.3"/>
+    <ellipse cx="150" cy="2" rx="16" ry="4" fill="#000000" opacity="0.3"/>
+    <use href="#rig"/>
+    <circle cx="48" cy="-152" r="13" fill="#ffffff"/>
+    <text x="48" y="-146" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="var(--frame,#b03030)">7</text>
+  </g>
+
+  <!-- caption -->
+  <text x="28" y="782" font-family="Arial, Helvetica, sans-serif" font-size="20" font-style="italic" fill="#ffffff" opacity="0.85">Pelican Grand Prix — New York City</text>
+</svg>

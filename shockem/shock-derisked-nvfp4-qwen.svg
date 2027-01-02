@@ -1,0 +1,200 @@
+<!-- Qwen × Beats — an animated SVG: the purple Qwen mark, wearing Beats headphones,
+     dropping beats with music notes floating outward. Open in any browser to see it dance. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title desc">
+  <title id="title">Qwen wearing Beats headphones</title>
+  <desc id="desc">An animated Qwen-style purple logo with a cute face wearing Beats headphones, emitting music notes, sound waves, and an equalizer glow.</desc>
+
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="75%">
+      <stop offset="0%" stop-color="#221B4A"/>
+      <stop offset="55%" stop-color="#151034"/>
+      <stop offset="100%" stop-color="#0B081C"/>
+    </radialGradient>
+
+    <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A98BFF"/>
+      <stop offset="55%" stop-color="#7C5CFF"/>
+      <stop offset="100%" stop-color="#5B3DF0"/>
+    </linearGradient>
+
+    <radialGradient id="glowGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7C5CFF" stop-opacity=".4"/>
+      <stop offset="70%" stop-color="#7C5CFF" stop-opacity=".12"/>
+      <stop offset="100%" stop-color="#7C5CFF" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="cupGrad" cx="35%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#3B3560"/>
+      <stop offset="100%" stop-color="#16121F"/>
+    </radialGradient>
+
+    <linearGradient id="bandGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#453E6E"/>
+      <stop offset="100%" stop-color="#1B1726"/>
+    </linearGradient>
+
+    <linearGradient id="eqGrad" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#7C5CFF"/>
+      <stop offset="100%" stop-color="#FF9EEA"/>
+    </linearGradient>
+
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity=".45"/>
+    </filter>
+
+    <!-- single eighth note -->
+    <g id="noteSingle" fill="currentColor">
+      <ellipse cx="0" cy="0" rx="11" ry="8" transform="rotate(-20)"/>
+      <rect x="8" y="-34" width="4.5" height="34" rx="2.2"/>
+      <path d="M12.5 -34 C 24 -29, 27 -19, 21 -9 C 20 -16.5, 16.5 -20.5, 12.5 -21.5 Z"/>
+    </g>
+
+    <!-- beamed double note -->
+    <g id="noteDouble" fill="currentColor">
+      <ellipse cx="0" cy="0" rx="10" ry="7.5" transform="rotate(-20)"/>
+      <ellipse cx="34" cy="-6" rx="10" ry="7.5" transform="rotate(-20 34 -6)"/>
+      <rect x="7" y="-36" width="4.5" height="36" rx="2.2"/>
+      <rect x="41" y="-42" width="4.5" height="36" rx="2.2"/>
+      <path d="M7 -36 L45.5 -42 L45.5 -31 L7 -25 Z"/>
+    </g>
+  </defs>
+
+  <style>
+    .bob { animation: bob 3.2s ease-in-out infinite; }
+    @keyframes bob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-9px); } }
+
+    .glow { transform-box: fill-box; transform-origin: center; animation: glowPulse 3.2s ease-in-out infinite; }
+    @keyframes glowPulse { 0%, 100% { opacity: .5; transform: scale(1); } 50% { opacity: .95; transform: scale(1.08); } }
+
+    .eye { transform-box: fill-box; transform-origin: center; animation: blink 4s ease-in-out infinite; }
+    @keyframes blink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.08); } }
+
+    .rippleL, .rippleR { transform-box: fill-box; transform-origin: center; opacity: 0; animation: ripple 2.6s ease-out infinite; }
+    @keyframes ripple { 0% { opacity: 0; transform: scale(.4); } 25% { opacity: .85; } 100% { opacity: 0; transform: scale(1.55); } }
+
+    .note { transform-box: fill-box; transform-origin: center; opacity: 0; }
+    .noteL { animation: floatL 4.2s ease-out infinite; }
+    .noteR { animation: floatR 4.2s ease-out infinite; }
+    @keyframes floatL {
+      0%   { opacity: 0; transform: translate(0px, 0px) scale(.35) rotate(0deg); }
+      12%  { opacity: 1; }
+      70%  { opacity: .85; }
+      100% { opacity: 0; transform: translate(-84px, -132px) scale(1.05) rotate(-16deg); }
+    }
+    @keyframes floatR {
+      0%   { opacity: 0; transform: translate(0px, 0px) scale(.35) rotate(0deg); }
+      12%  { opacity: 1; }
+      70%  { opacity: .85; }
+      100% { opacity: 0; transform: translate(84px, -132px) scale(1.05) rotate(16deg); }
+    }
+
+    .cable { transform-box: fill-box; transform-origin: 50% 0%; animation: sway 3.2s ease-in-out infinite; }
+    @keyframes sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+
+    .led { animation: led 1.8s ease-in-out infinite; }
+    @keyframes led { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+    .eqbar { transform-box: fill-box; transform-origin: 50% 100%; animation: eq 1.05s ease-in-out infinite; }
+    @keyframes eq { 0%, 100% { transform: scaleY(.25); } 30% { transform: scaleY(1); } 55% { transform: scaleY(.45); } 80% { transform: scaleY(.8); } }
+
+    .twinkle { animation: twinkle 2.4s ease-in-out infinite; }
+    @keyframes twinkle { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
+
+    .d1 { animation-delay: 0s; }   .d2 { animation-delay: 1.4s; }
+    .d3 { animation-delay: 2.8s; } .d4 { animation-delay: .7s; }
+    .d5 { animation-delay: 2.1s; } .d6 { animation-delay: 3.5s; }
+    .d7 { animation-delay: 1.3s; }
+    .e1 { animation-delay: 0s; }   .e2 { animation-delay: .18s; }
+    .e3 { animation-delay: .36s; } .e4 { animation-delay: .12s; }
+    .e5 { animation-delay: .3s; }  .e6 { animation-delay: .06s; }
+    .e7 { animation-delay: .24s; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .bob, .glow, .eye, .rippleL, .rippleR, .noteL, .noteR, .cable, .led, .eqbar, .twinkle { animation: none; }
+      .note { opacity: .9; }
+      .rippleL, .rippleR { opacity: .6; }
+    }
+  </style>
+
+  <!-- backdrop -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <!-- twinkling stars -->
+  <circle class="twinkle"    cx="64"  cy="84"  r="2.5" fill="#CFC6FF"/>
+  <circle class="twinkle d2" cx="452" cy="72"  r="2"   fill="#CFC6FF"/>
+  <circle class="twinkle d4" cx="84"  cy="180" r="2"   fill="#9DB4FF"/>
+  <circle class="twinkle d5" cx="436" cy="190" r="2.5" fill="#FF9EEA"/>
+  <circle class="twinkle d3" cx="60"  cy="380" r="2"   fill="#CFC6FF"/>
+  <circle class="twinkle d6" cx="452" cy="392" r="2"   fill="#9DB4FF"/>
+  <circle class="twinkle d7" cx="256" cy="56"  r="2.5" fill="#CFC6FF"/>
+
+  <!-- pulsing halo -->
+  <circle class="glow" cx="256" cy="300" r="175" fill="url(#glowGrad)"/>
+
+  <!-- the character: logo + headphones + notes, all bobbing together -->
+  <g class="bob" filter="url(#soft)">
+
+    <!-- dangling headphone cable -->
+    <g class="cable">
+      <path d="M144 336 C 132 372, 156 396, 140 426" fill="none" stroke="#262138" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="140" cy="430" r="5.5" fill="#C9C4E8"/>
+      <circle cx="140" cy="430" r="2" fill="#16121F"/>
+    </g>
+
+    <!-- sound-wave ripples -->
+    <path class="rippleL d1" d="M104 266 Q 86 296 104 326" fill="none" stroke="#8F86FF" stroke-width="5" stroke-linecap="round"/>
+    <path class="rippleL d7" d="M104 266 Q 86 296 104 326" fill="none" stroke="#8F86FF" stroke-width="5" stroke-linecap="round"/>
+    <path class="rippleR d4" d="M408 266 Q 426 296 408 326" fill="none" stroke="#8F86FF" stroke-width="5" stroke-linecap="round"/>
+    <path class="rippleR d3" d="M408 266 Q 426 296 408 326" fill="none" stroke="#8F86FF" stroke-width="5" stroke-linecap="round"/>
+
+    <!-- Qwen mark: hexagonal Q with a gap and tail -->
+    <path d="M256 208 L332 252 L332 340 L305 355 M287 366 L256 384 L180 340 L180 252 Z"
+          fill="none" stroke="url(#logoGrad)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M296 334 L352 398" stroke="url(#logoGrad)" stroke-width="26" stroke-linecap="round"/>
+
+    <!-- happy face -->
+    <circle class="eye" cx="226" cy="286" r="11" fill="#EFEBFF"/>
+    <circle class="eye" cx="286" cy="286" r="11" fill="#EFEBFF"/>
+    <circle cx="212" cy="308" r="6.5" fill="#FF9EEA" opacity=".5"/>
+    <circle cx="300" cy="308" r="6.5" fill="#FF9EEA" opacity=".5"/>
+    <path d="M230 316 Q256 340 282 316" fill="none" stroke="#EFEBFF" stroke-width="8" stroke-linecap="round"/>
+
+    <!-- headband -->
+    <path d="M150 262 C 150 138, 362 138, 362 262" fill="none" stroke="url(#bandGrad)" stroke-width="22" stroke-linecap="round"/>
+    <path d="M150 262 C 150 138, 362 138, 362 262" fill="none" stroke="#57507F" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+    <ellipse cx="256" cy="164" rx="28" ry="7" fill="#4A4374"/>
+
+    <!-- left ear cup with Beats "b" -->
+    <rect x="116" y="252" width="68" height="90" rx="30" fill="url(#cupGrad)" stroke="#0C0916" stroke-width="3"/>
+    <ellipse cx="150" cy="297" rx="24" ry="36" fill="none" stroke="#C9C4E8" stroke-width="3" opacity=".9"/>
+    <text x="150" y="313" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="700" fill="#F4F2FF">b</text>
+
+    <!-- right ear cup with Beats "b" + power LED -->
+    <rect x="328" y="252" width="68" height="90" rx="30" fill="url(#cupGrad)" stroke="#0C0916" stroke-width="3"/>
+    <ellipse cx="362" cy="297" rx="24" ry="36" fill="none" stroke="#C9C4E8" stroke-width="3" opacity=".9"/>
+    <text x="362" y="313" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="700" fill="#F4F2FF">b</text>
+    <circle class="led" cx="362" cy="332" r="4" fill="#FF5C8A"/>
+
+    <!-- music notes emitting outward -->
+    <use href="#noteSingle" class="note noteL d1" x="104" y="246" color="#C7B9FF"/>
+    <use href="#noteDouble" class="note noteL d2" x="78"  y="298" color="#FF9EEA"/>
+    <use href="#noteSingle" class="note noteL d3" x="122" y="220" color="#9DB4FF"/>
+    <use href="#noteDouble" class="note noteR d4" x="392" y="246" color="#FF9EEA"/>
+    <use href="#noteSingle" class="note noteR d5" x="410" y="298" color="#C7B9FF"/>
+    <use href="#noteSingle" class="note noteR d6" x="384" y="220" color="#9DB4FF"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="256" y="440" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="600" letter-spacing="8" fill="#A79BEE">QWEN</text>
+
+  <!-- equalizer -->
+  <g>
+    <rect class="eqbar e1" x="190" y="452" width="12" height="40" rx="5" fill="url(#eqGrad)"/>
+    <rect class="eqbar e2" x="210" y="452" width="12" height="40" rx="5" fill="url(#eqGrad)"/>
+    <rect class="eqbar e3" x="230" y="452" width="12" height="40" rx="5" fill="url(#eqGrad)"/>
+    <rect class="eqbar e4" x="250" y="452" width="12" height="40" rx="5" fill="url(#eqGrad)"/>
+    <rect class="eqbar e5" x="270" y="452" width="12" height="40" rx="5" fill="url(#eqGrad)"/>
+    <rect class="eqbar e6" x="290" y="452" width="12" height="40" rx="5" fill="url(#eqGrad)"/>
+    <rect class="eqbar e7" x="310" y="452" width="12" height="40" rx="5" fill="url(#eqGrad)"/>
+  </g>
+</svg>

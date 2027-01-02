@@ -1,0 +1,187 @@
+<svg viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Qwen logo wearing Beats headphones with music notes floating outward">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="75%">
+      <stop offset="0%" stop-color="#2b1a4e"/>
+      <stop offset="60%" stop-color="#150f2b"/>
+      <stop offset="100%" stop-color="#0a0716"/>
+    </radialGradient>
+    <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="45%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+    <radialGradient id="glowGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cupGrad" cx="35%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#ff5a4e"/>
+      <stop offset="55%" stop-color="#e02424"/>
+      <stop offset="100%" stop-color="#8f1616"/>
+    </radialGradient>
+
+    <!-- eighth note -->
+    <g id="note8" fill="#e9d5ff">
+      <ellipse cx="0" cy="0" rx="11" ry="8" transform="rotate(-18)"/>
+      <rect x="8" y="-40" width="4" height="40" rx="2"/>
+      <path d="M10 -40 Q 30 -32 24 -12" fill="none" stroke="#e9d5ff" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <!-- sixteenth note -->
+    <g id="note16" fill="#ddd6fe">
+      <ellipse cx="0" cy="0" rx="10" ry="7" transform="rotate(-18)"/>
+      <ellipse cx="36" cy="-6" rx="10" ry="7" transform="rotate(-18 36 -6)"/>
+      <rect x="7" y="-44" width="4" height="44" rx="2"/>
+      <rect x="43" y="-50" width="4" height="44" rx="2"/>
+      <path d="M7 -44 L47 -50 L47 -38 L7 -32 Z"/>
+    </g>
+
+    <style>
+      #head  { transform-box: fill-box; transform-origin: center; animation: bob 3.2s ease-in-out infinite; }
+      #nod   { transform-box: fill-box; transform-origin: center; animation: nod 3.2s ease-in-out infinite; }
+      .cup   { transform-box: fill-box; transform-origin: center; animation: beat .6s ease-in-out infinite; }
+      .ring  { transform-box: fill-box; transform-origin: center; animation: spin 16s linear infinite; }
+      .glow  { animation: pulse 2.4s ease-in-out infinite; }
+      .eq rect { transform-box: fill-box; transform-origin: 50% 100%; animation: eq var(--d,1s) ease-in-out infinite; animation-delay: var(--dl,0s); }
+      .tw    { animation: tw 2.2s ease-in-out infinite; animation-delay: var(--dl,0s); }
+      @keyframes bob   { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+      @keyframes nod   { 0%,100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+      @keyframes beat  { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+      @keyframes spin  { to { transform: rotate(360deg); } }
+      @keyframes pulse { 0%,100% { opacity: .45; } 50% { opacity: .9; } }
+      @keyframes eq    { 0%,100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+      @keyframes tw    { 0%,100% { opacity: .15; } 50% { opacity: .95; } }
+    </style>
+  </defs>
+
+  <!-- background -->
+  <rect width="800" height="800" fill="url(#bg)"/>
+
+  <!-- twinkling sparkles -->
+  <g stroke="#c4b5fd" stroke-width="3" stroke-linecap="round" fill="none">
+    <g class="tw" style="--dl:0s"    transform="translate(120,150)"><path d="M0 -9 V9 M-9 0 H9"/></g>
+    <g class="tw" style="--dl:-.7s"  transform="translate(690,120)"><path d="M0 -7 V7 M-7 0 H7"/></g>
+    <g class="tw" style="--dl:-1.4s" transform="translate(90,520)"><path d="M0 -6 V6 M-6 0 H6"/></g>
+    <g class="tw" style="--dl:-.4s"  transform="translate(710,540)"><path d="M0 -8 V8 M-8 0 H8"/></g>
+    <g class="tw" style="--dl:-1.1s" transform="translate(640,660)"><path d="M0 -6 V6 M-6 0 H6"/></g>
+    <g class="tw" style="--dl:-1.8s" transform="translate(160,680)"><path d="M0 -7 V7 M-7 0 H7"/></g>
+  </g>
+
+  <!-- soft pulsing glow behind the logo -->
+  <circle class="glow" cx="400" cy="390" r="210" fill="url(#glowGrad)"/>
+
+  <!-- rotating dashed orbit ring -->
+  <circle class="ring" cx="400" cy="390" r="188" fill="none" stroke="#8b5cf6" stroke-width="3" stroke-dasharray="3 14" opacity="0.4"/>
+
+  <!-- ============ HEAD: logo + headphones ============ -->
+  <g id="head">
+    <g id="nod">
+      <!-- Qwen-style ribbon swirl (draws itself once) -->
+      <path d="M 262 252 Q 262 232 282 232 H 518 Q 538 232 538 252 V 488 Q 538 508 518 508 H 302 Q 282 508 282 488 V 332 Q 282 312 302 312 H 438 Q 458 312 458 332 V 408 Q 458 428 438 428 H 382"
+            fill="none" stroke="url(#logoGrad)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"
+            pathLength="1000" stroke-dasharray="1000" stroke-dashoffset="1000">
+        <animate attributeName="stroke-dashoffset" from="1000" to="0" dur="2.6s" fill="freeze"/>
+      </path>
+
+      <!-- headband -->
+      <path d="M 240 322 Q 400 128 560 322" fill="none" stroke="#17171d" stroke-width="26" stroke-linecap="round"/>
+      <path d="M 240 336 Q 400 146 560 336" fill="none" stroke="#e02424" stroke-width="7" stroke-linecap="round" opacity="0.9"/>
+
+      <!-- left ear cup -->
+      <g class="cup">
+        <circle cx="240" cy="370" r="60" fill="url(#cupGrad)" stroke="#7f1d1d" stroke-width="5"/>
+        <circle cx="240" cy="370" r="42" fill="#200606"/>
+        <path d="M 200 340 A 52 52 0 0 1 240 318" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.25"/>
+        <text x="240" y="390" font-family="Arial, Helvetica, sans-serif" font-size="56" font-weight="700" fill="#ffffff" text-anchor="middle">b</text>
+      </g>
+
+      <!-- right ear cup -->
+      <g class="cup" style="animation-delay:-.3s">
+        <circle cx="560" cy="370" r="60" fill="url(#cupGrad)" stroke="#7f1d1d" stroke-width="5"/>
+        <circle cx="560" cy="370" r="42" fill="#200606"/>
+        <path d="M 520 340 A 52 52 0 0 1 560 318" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.25"/>
+        <text x="560" y="390" font-family="Arial, Helvetica, sans-serif" font-size="56" font-weight="700" fill="#ffffff" text-anchor="middle">b</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ============ sound waves from the cups ============ -->
+  <g fill="none" stroke="#a78bfa" stroke-width="3">
+    <circle cx="240" cy="370" r="62"><animate attributeName="r" values="62;175" dur="2.4s" begin="0s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0" dur="2.4s" begin="0s" repeatCount="indefinite"/></circle>
+    <circle cx="240" cy="370" r="62"><animate attributeName="r" values="62;175" dur="2.4s" begin="-0.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0" dur="2.4s" begin="-0.8s" repeatCount="indefinite"/></circle>
+    <circle cx="240" cy="370" r="62"><animate attributeName="r" values="62;175" dur="2.4s" begin="-1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0" dur="2.4s" begin="-1.6s" repeatCount="indefinite"/></circle>
+    <circle cx="560" cy="370" r="62"><animate attributeName="r" values="62;175" dur="2.4s" begin="-0.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0" dur="2.4s" begin="-0.4s" repeatCount="indefinite"/></circle>
+    <circle cx="560" cy="370" r="62"><animate attributeName="r" values="62;175" dur="2.4s" begin="-1.2s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0" dur="2.4s" begin="-1.2s" repeatCount="indefinite"/></circle>
+    <circle cx="560" cy="370" r="62"><animate attributeName="r" values="62;175" dur="2.4s" begin="-2s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0" dur="2.4s" begin="-2s" repeatCount="indefinite"/></circle>
+  </g>
+
+  <!-- ============ music notes emitting outward ============ -->
+  <!-- left side -->
+  <g transform="translate(205,330)">
+    <use href="#note8"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0; -75 -125" dur="4s" begin="0s" repeatCount="indefinite" additive="sum"/>
+    <animateTransform attributeName="transform" type="rotate" values="0;-18" dur="4s" begin="0s" repeatCount="indefinite" additive="sum"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.75;1" dur="4s" begin="0s" repeatCount="indefinite"/>
+  </g>
+  <g transform="translate(175,405)">
+    <use href="#note16"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0; -95 45" dur="4.6s" begin="-1.5s" repeatCount="indefinite" additive="sum"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.75;1" dur="4.6s" begin="-1.5s" repeatCount="indefinite"/>
+  </g>
+  <g transform="translate(215,440)">
+    <use href="#note8"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0; -65 115" dur="4.2s" begin="-2.6s" repeatCount="indefinite" additive="sum"/>
+    <animateTransform attributeName="transform" type="rotate" values="0;14" dur="4.2s" begin="-2.6s" repeatCount="indefinite" additive="sum"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.75;1" dur="4.2s" begin="-2.6s" repeatCount="indefinite"/>
+  </g>
+
+  <!-- right side -->
+  <g transform="translate(598,330)">
+    <use href="#note8"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0; 80 -125" dur="4.1s" begin="-0.6s" repeatCount="indefinite" additive="sum"/>
+    <animateTransform attributeName="transform" type="rotate" values="0;18" dur="4.1s" begin="-0.6s" repeatCount="indefinite" additive="sum"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.75;1" dur="4.1s" begin="-0.6s" repeatCount="indefinite"/>
+  </g>
+  <g transform="translate(628,405)">
+    <use href="#note16"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0; 100 40" dur="4.7s" begin="-2.2s" repeatCount="indefinite" additive="sum"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.75;1" dur="4.7s" begin="-2.2s" repeatCount="indefinite"/>
+  </g>
+  <g transform="translate(592,442)">
+    <use href="#note8"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0; 72 118" dur="4.3s" begin="-3.1s" repeatCount="indefinite" additive="sum"/>
+    <animateTransform attributeName="transform" type="rotate" values="0;-14" dur="4.3s" begin="-3.1s" repeatCount="indefinite" additive="sum"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.75;1" dur="4.3s" begin="-3.1s" repeatCount="indefinite"/>
+  </g>
+
+  <!-- over the top of the headband -->
+  <g transform="translate(352,150)">
+    <use href="#note8"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0; -35 -120" dur="4.4s" begin="-1.1s" repeatCount="indefinite" additive="sum"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.75;1" dur="4.4s" begin="-1.1s" repeatCount="indefinite"/>
+  </g>
+  <g transform="translate(442,142)">
+    <use href="#note16"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0; 45 -118" dur="4.9s" begin="-3.4s" repeatCount="indefinite" additive="sum"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.75;1" dur="4.9s" begin="-3.4s" repeatCount="indefinite"/>
+  </g>
+
+  <!-- ============ wordmark ============ -->
+  <text x="400" y="668" font-family="'Segoe UI', Arial, sans-serif" font-size="58" font-weight="600" letter-spacing="8" fill="url(#logoGrad)" text-anchor="middle">Qwen</text>
+
+  <!-- ============ equalizer ============ -->
+  <g class="eq" fill="url(#logoGrad)" opacity="0.85">
+    <rect x="232" y="696" width="16" height="30" rx="4" style="--d:.9s;  --dl:0s"/>
+    <rect x="258" y="671" width="16" height="55" rx="4" style="--d:.7s;  --dl:-.2s"/>
+    <rect x="284" y="686" width="16" height="40" rx="4" style="--d:1.1s; --dl:-.5s"/>
+    <rect x="310" y="656" width="16" height="70" rx="4" style="--d:.8s;  --dl:-.1s"/>
+    <rect x="336" y="681" width="16" height="45" rx="4" style="--d:1s;   --dl:-.4s"/>
+    <rect x="362" y="664" width="16" height="62" rx="4" style="--d:.75s; --dl:-.6s"/>
+    <rect x="388" y="691" width="16" height="35" rx="4" style="--d:1.2s; --dl:-.3s"/>
+    <rect x="414" y="668" width="16" height="58" rx="4" style="--d:.85s; --dl:-.7s"/>
+    <rect x="440" y="684" width="16" height="42" rx="4" style="--d:1.05s;--dl:-.15s"/>
+    <rect x="466" y="660" width="16" height="66" rx="4" style="--d:.7s;  --dl:-.45s"/>
+    <rect x="492" y="688" width="16" height="38" rx="4" style="--d:1.15s;--dl:-.25s"/>
+    <rect x="518" y="674" width="16" height="52" rx="4" style="--d:.95s; --dl:-.55s"/>
+    <rect x="544" y="682" width="16" height="44" rx="4" style="--d:.8s;  --dl:-.35s"/>
+  </g>
+</svg>

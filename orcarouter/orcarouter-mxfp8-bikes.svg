@@ -1,0 +1,148 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 800' width='1200' height='800'>
+  <title>Two pelicans racing bicycles in New York City</title>
+  <desc>Cartoon scene: two pelicans in racing helmets pedal racing bicycles down a New York City street, with the skyline, a yellow taxi, pennant flags and a Broadway street sign.</desc>
+  <defs>
+    <linearGradient id='sky' x1='0' y1='0' x2='0' y2='1'>
+      <stop offset='0' stop-color='#6db3e8'/>
+      <stop offset='0.55' stop-color='#a8d4f0'/>
+      <stop offset='1' stop-color='#fde8c8'/>
+    </linearGradient>
+    <pattern id='winFront' patternUnits='userSpaceOnUse' width='14' height='18'>
+      <rect width='14' height='18' fill='#4c5f80'/>
+      <rect x='3.5' y='4' width='7' height='9' fill='#ffd97a' opacity='0.75'/>
+    </pattern>
+    <g id='wheel'>
+      <circle r='40' fill='none' stroke='#1b1b1b' stroke-width='7'/>
+      <circle r='33' fill='none' stroke='#9aa0a8' stroke-width='2'/>
+      <path d='M33,0 L-33,0 M0,33 L0,-33 M23.3,23.3 L-23.3,-23.3 M-23.3,23.3 L23.3,-23.3' stroke='#b9bec6' stroke-width='1.6'/>
+      <circle r='4.5' fill='#333'/>
+    </g>
+    <g id='racer'>
+      <ellipse cx='78' cy='46' rx='135' ry='10' fill='#000' opacity='0.15'/>
+      <use href='#wheel'/>
+      <use href='#wheel' x='150'/>
+      <path d='M75,-6 L58,-16' stroke='#555' stroke-width='5' stroke-linecap='round'/>
+      <rect x='50' y='-19' width='16' height='5' rx='2' fill='#222'/>
+      <path d='M52,-86 L66,-52 L58,-16' fill='none' stroke='#d9821b' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round'/>
+      <path d='M50,-16 L68,-16 L60,-7 Z' fill='#d9821b'/>
+      <path d='M0,0 L75,-6 L58,-72 Z M75,-6 L128,-62 M58,-72 L122,-78 L128,-62 L150,0' fill='none' stroke='currentColor' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/>
+      <path d='M58,-72 L55,-84' stroke='#333' stroke-width='5' stroke-linecap='round'/>
+      <rect x='39' y='-88' width='32' height='8' rx='4' fill='#222'/>
+      <path d='M122,-78 L134,-82' stroke='#222' stroke-width='5' stroke-linecap='round'/>
+      <path d='M134,-82 C147,-83 151,-73 149,-65 C147,-57 138,-53 131,-56' fill='none' stroke='#222' stroke-width='6' stroke-linecap='round'/>
+      <path d='M75,-18 L0,-5 M75,6 L0,5' stroke='#666' stroke-width='2'/>
+      <circle cx='0' cy='0' r='5' fill='none' stroke='#555' stroke-width='2.5'/>
+      <circle cx='75' cy='-6' r='12' fill='none' stroke='#333' stroke-width='3'/>
+      <path d='M75,-6 L92,4' stroke='#333' stroke-width='5' stroke-linecap='round'/>
+      <path d='M10,-106 L-24,-94 L12,-84 Z' fill='#fdfdfd' stroke='#c9ccd1' stroke-width='1.5'/>
+      <ellipse cx='42' cy='-110' rx='38' ry='26' fill='#fdfdfd' stroke='#c9ccd1' stroke-width='1.5'/>
+      <path d='M62,-126 Q86,-138 94,-156 L108,-148 Q94,-124 74,-110 Z' fill='#fdfdfd' stroke='#c9ccd1' stroke-width='1.5'/>
+      <circle cx='102' cy='-154' r='13' fill='#fdfdfd' stroke='#c9ccd1' stroke-width='1.5'/>
+      <path d='M110,-159 L190,-143 L110,-151 Z' fill='#ff9f2e' stroke='#e07f12' stroke-width='1'/>
+      <path d='M112,-150 Q150,-112 188,-142 Z' fill='#ffb84d' stroke='#e07f12' stroke-width='1'/>
+      <path d='M144,-129 L150,-117 L156,-129 Z' fill='#64b6c9' stroke='#3d8fa5' stroke-width='1'/>
+      <path d='M89,-155 A13,13 0 0 1 115,-155 Z' fill='currentColor'/>
+      <path d='M102,-167 L102,-155' stroke='#fff' stroke-width='2.5'/>
+      <circle cx='102' cy='-151' r='2.5' fill='#1b1b1b'/>
+      <path d='M58,-124 Q98,-128 130,-84 Q134,-76 124,-80 Q92,-108 58,-112 Z' fill='#fdfdfd' stroke='#c9ccd1' stroke-width='1.5'/>
+      <path d='M50,-86 L88,-58 L92,4' fill='none' stroke='#ff9f2e' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/>
+      <rect x='84' y='1' width='18' height='5' rx='2' fill='#222'/>
+      <path d='M84,2 L104,2 L96,11 Z' fill='#ff9f2e' stroke='#e07f12' stroke-width='1'/>
+    </g>
+  </defs>
+  <rect width='1200' height='568' fill='url(#sky)'/>
+  <circle cx='1040' cy='150' r='58' fill='#ffd166' opacity='0.35'/>
+  <circle cx='1040' cy='150' r='42' fill='#ffd166'/>
+  <g fill='#ffffff' opacity='0.9'>
+    <ellipse cx='220' cy='120' rx='48' ry='17'/>
+    <ellipse cx='255' cy='112' rx='30' ry='13'/>
+    <ellipse cx='188' cy='113' rx='26' ry='11'/>
+    <ellipse cx='620' cy='150' rx='42' ry='15'/>
+    <ellipse cx='650' cy='143' rx='26' ry='11'/>
+    <ellipse cx='592' cy='144' rx='22' ry='10'/>
+    <ellipse cx='880' cy='175' rx='40' ry='14'/>
+    <ellipse cx='908' cy='168' rx='24' ry='10'/>
+    <ellipse cx='856' cy='169' rx='20' ry='9'/>
+  </g>
+  <g fill='#93a7c9'>
+    <rect x='0' y='400' width='70' height='140'/>
+    <rect x='95' y='360' width='60' height='180'/>
+    <rect x='185' y='415' width='70' height='125'/>
+    <rect x='280' y='375' width='55' height='165'/>
+    <rect x='395' y='425' width='70' height='115'/>
+    <rect x='500' y='385' width='60' height='155'/>
+    <rect x='600' y='420' width='60' height='120'/>
+    <rect x='710' y='370' width='50' height='170'/>
+    <rect x='820' y='410' width='60' height='130'/>
+    <rect x='950' y='375' width='55' height='165'/>
+    <rect x='1050' y='415' width='60' height='125'/>
+    <rect x='1140' y='385' width='60' height='155'/>
+  </g>
+  <g fill='url(#winFront)'>
+    <rect x='40' y='430' width='80' height='110'/>
+    <rect x='140' y='385' width='70' height='155'/>
+    <rect x='230' y='440' width='90' height='100'/>
+    <rect x='340' y='400' width='75' height='140'/>
+    <rect x='440' y='350' width='85' height='190'/>
+    <rect x='545' y='415' width='70' height='125'/>
+    <rect x='635' y='370' width='80' height='170'/>
+    <rect x='735' y='330' width='70' height='210'/>
+    <rect x='855' y='300' width='95' height='240'/>
+    <rect x='870' y='268' width='65' height='32'/>
+    <rect x='884' y='240' width='37' height='28'/>
+    <rect x='975' y='405' width='80' height='135'/>
+    <rect x='1075' y='440' width='95' height='100'/>
+  </g>
+  <path d='M735,330 L770,296 L805,330 Z' fill='#4c5f80'/>
+  <path d='M770,296 L770,272' stroke='#4c5f80' stroke-width='3'/>
+  <rect x='900' y='192' width='5' height='48' fill='#4c5f80'/>
+  <circle cx='902.5' cy='190' r='3' fill='#ff5a5a'/>
+  <rect x='448' y='362' width='70' height='26' rx='2' fill='#222' stroke='#888' stroke-width='1.5'/>
+  <text x='483' y='381' text-anchor='middle' font-family='Arial, Helvetica, sans-serif' font-size='17' font-weight='bold' fill='#ffd166'>NYC</text>
+  <rect x='0' y='540' width='1200' height='28' fill='#a8adb8'/>
+  <rect x='0' y='564' width='1200' height='4' fill='#7d828d'/>
+  <rect x='0' y='568' width='1200' height='232' fill='#4b4f5a'/>
+  <g fill='#dfe3e8' opacity='0.8'>
+    <rect x='30' y='700' width='70' height='8'/>
+    <rect x='150' y='700' width='70' height='8'/>
+    <rect x='270' y='700' width='70' height='8'/>
+    <rect x='390' y='700' width='70' height='8'/>
+    <rect x='510' y='700' width='70' height='8'/>
+    <rect x='630' y='700' width='70' height='8'/>
+    <rect x='750' y='700' width='70' height='8'/>
+    <rect x='870' y='700' width='70' height='8'/>
+    <rect x='990' y='700' width='70' height='8'/>
+    <rect x='1110' y='700' width='70' height='8'/>
+  </g>
+  <ellipse cx='950' cy='758' rx='24' ry='9' fill='#3f434c' stroke='#33363d' stroke-width='2'/>
+  <g>
+    <ellipse cx='150' cy='646' rx='92' ry='7' fill='#000' opacity='0.15'/>
+    <path d='M78,632 L78,610 Q78,604 85,603 L118,599 L136,584 L184,584 L200,599 L221,603 Q228,604 228,610 L228,632 Z' fill='#f4c430' stroke='#c79a06' stroke-width='1.5'/>
+    <path d='M139,588 L156,588 L156,599 L128,599 Z' fill='#cfe8f3'/>
+    <path d='M162,588 L180,588 L192,599 L162,599 Z' fill='#cfe8f3'/>
+    <rect x='150' y='575' width='24' height='9' rx='2' fill='#fff' stroke='#333' stroke-width='1'/>
+    <text x='162' y='582.5' text-anchor='middle' font-family='Arial, Helvetica, sans-serif' font-size='6.5' font-weight='bold' fill='#333'>TAXI</text>
+    <circle cx='108' cy='632' r='11' fill='#1b1b1b'/>
+    <circle cx='108' cy='632' r='4' fill='#888'/>
+    <circle cx='198' cy='632' r='11' fill='#1b1b1b'/>
+    <circle cx='198' cy='632' r='4' fill='#888'/>
+  </g>
+  <path d='M0,70 Q600,120 1200,50' fill='none' stroke='#6b7280' stroke-width='2'/>
+  <path d='M110,79 L130,79 L120,103 Z' fill='#e63946'/>
+  <path d='M230,85 L250,85 L240,109 Z' fill='#f4a261'/>
+  <path d='M350,89 L370,89 L360,113 Z' fill='#2a9d8f'/>
+  <path d='M470,91 L490,91 L480,115 Z' fill='#457b9d'/>
+  <path d='M590,90 L610,90 L600,114 Z' fill='#e76f51'/>
+  <path d='M710,87 L730,87 L720,111 Z' fill='#e9c46a'/>
+  <path d='M830,81 L850,81 L840,105 Z' fill='#e63946'/>
+  <path d='M950,73 L970,73 L960,97 Z' fill='#2a9d8f'/>
+  <path d='M1070,63 L1090,63 L1080,87 Z' fill='#457b9d'/>
+  <rect x='1100' y='432' width='8' height='328' fill='#5c636e'/>
+  <rect x='1030' y='444' width='150' height='34' rx='5' fill='#2d6a4f' stroke='#e8f5e9' stroke-width='2.5'/>
+  <text x='1105' y='468' text-anchor='middle' font-family='Arial, Helvetica, sans-serif' font-size='20' font-weight='bold' letter-spacing='1.5' fill='#ffffff'>BROADWAY</text>
+  <path d='M556,516 L636,516 M572,544 L648,544 M556,572 L632,572' stroke='#ffffff' stroke-width='4' opacity='0.45' stroke-linecap='round'/>
+  <path d='M118,560 L204,560 M134,592 L214,592 M118,624 L198,624 M138,656 L214,656' stroke='#ffffff' stroke-width='5' opacity='0.55' stroke-linecap='round'/>
+  <use href='#racer' transform='translate(700,612) scale(0.95)' style='color:#2a6db0'/>
+  <use href='#racer' transform='translate(260,682) scale(1.2)' style='color:#d62828'/>
+</svg>

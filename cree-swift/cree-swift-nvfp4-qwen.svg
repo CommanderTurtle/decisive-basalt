@@ -1,0 +1,222 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-labelledby="ttl dsc">
+  <title id="ttl">Qwen logo wearing Beats headphones with music notes</title>
+  <desc id="dsc">Animated illustration: a purple geometric Qwen-style hexagon mark wearing black Beats headphones with red "b" ear cups. Musical notes float outward, sound rings pulse, an equalizer bounces and sparkles twinkle.</desc>
+
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="45%" r="75%">
+      <stop offset="0%" stop-color="#2a1b52"/>
+      <stop offset="55%" stop-color="#150d2e"/>
+      <stop offset="100%" stop-color="#0a0716"/>
+    </radialGradient>
+    <radialGradient id="glowGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.9"/>
+      <stop offset="60%" stop-color="#8b5cf6" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="hexGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="50%" stop-color="#a855f7">
+        <animate attributeName="stop-color" values="#a855f7;#c084fc;#a855f7" dur="6s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="100%" stop-color="#6d5ce7"/>
+    </linearGradient>
+
+    <linearGradient id="bandGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#33333d"/>
+      <stop offset="100%" stop-color="#101014"/>
+    </linearGradient>
+    <linearGradient id="cupGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2b2b34"/>
+      <stop offset="100%" stop-color="#0d0d12"/>
+    </linearGradient>
+    <radialGradient id="redGrad" cx="35%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#ff6a55"/>
+      <stop offset="55%" stop-color="#ee3a24"/>
+      <stop offset="100%" stop-color="#b81f10"/>
+    </radialGradient>
+    <linearGradient id="eqGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#c4b5fd"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+
+    <filter id="softShadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#7c3aed" flood-opacity="0.45"/>
+    </filter>
+
+    <g id="note8">
+      <ellipse cx="0" cy="0" rx="11.5" ry="8.5" transform="rotate(-18)"/>
+      <path d="M10.5,-4 L10.5,-48 C26,-44 30,-30 20,-20 C25,-31 19,-38 10.5,-39 Z"/>
+    </g>
+    <g id="noteBeam">
+      <ellipse cx="0" cy="0" rx="10.5" ry="8" transform="rotate(-18)"/>
+      <ellipse cx="36" cy="-7" rx="10.5" ry="8" transform="rotate(-18 36 -7)"/>
+      <path d="M9.5,-4 L9.5,-46 L45.5,-53 L45.5,-45 L9.5,-38 Z"/>
+    </g>
+    <path id="spark" d="M0,-9 L2.2,-2.2 L9,0 L2.2,2.2 L0,9 L-2.2,2.2 L-9,0 L-2.2,-2.2 Z" fill="#e9d5ff"/>
+  </defs>
+
+  <style>
+    .bob   { animation: bob 4.5s ease-in-out infinite; }
+    @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+
+    .glow  { animation: glowPulse 4.5s ease-in-out infinite; }
+    @keyframes glowPulse { 0%,100% { opacity: .22; } 50% { opacity: .45; } }
+
+    .eq    { transform-box: fill-box; transform-origin: 50% 100%; animation: eqBounce .9s ease-in-out infinite alternate; }
+    @keyframes eqBounce { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+
+    .spark { transform-box: fill-box; transform-origin: center; animation: twinkle 2.4s ease-in-out infinite; }
+    @keyframes twinkle {
+      0%,100% { opacity: 0; transform: scale(.3) rotate(0deg); }
+      50%     { opacity: 1; transform: scale(1) rotate(20deg); }
+    }
+  </style>
+
+  <rect width="800" height="800" fill="url(#bgGrad)"/>
+  <circle class="glow" cx="400" cy="420" r="260" fill="url(#glowGrad)"/>
+
+  <!-- sound rings pulsing out of the ear cups -->
+  <g fill="none" stroke="#ee3a24" stroke-width="3">
+    <circle cx="240" cy="470" r="32" opacity="0">
+      <animate attributeName="r" values="32;100" dur="2.4s" begin="0s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.55;0" dur="2.4s" begin="0s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="240" cy="470" r="32" opacity="0">
+      <animate attributeName="r" values="32;100" dur="2.4s" begin="1.2s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.55;0" dur="2.4s" begin="1.2s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="560" cy="470" r="32" opacity="0">
+      <animate attributeName="r" values="32;100" dur="2.4s" begin="0.6s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.55;0" dur="2.4s" begin="0.6s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="560" cy="470" r="32" opacity="0">
+      <animate attributeName="r" values="32;100" dur="2.4s" begin="1.8s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.55;0" dur="2.4s" begin="1.8s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <!-- the logo wearing the headphones (gently bobbing) -->
+  <g class="bob">
+    <g filter="url(#softShadow)">
+      <path d="M400,270 L529.9,345 L529.9,495 L400,570 L270.1,495 L270.1,345 Z"
+            fill="none" stroke="url(#hexGrad)" stroke-width="38"
+            stroke-linecap="round" stroke-dasharray="260 40" stroke-dashoffset="130"/>
+      <path d="M400,328 L479.7,374 L479.7,466 L400,512 L320.3,466 L320.3,374 Z"
+            fill="none" stroke="#c4b5fd" stroke-width="2.5" opacity="0.4"/>
+    </g>
+
+    <path d="M240,455 C240,250 560,250 560,455" fill="none" stroke="url(#bandGrad)" stroke-width="26" stroke-linecap="round"/>
+    <path d="M252,450 C252,262 548,262 548,450" fill="none" stroke="#4a4a58" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+    <path d="M240,455 C240,250 560,250 560,455" fill="none" stroke="#ee3a24" stroke-width="3" stroke-dasharray="3 16" opacity="0.9"/>
+    <circle cx="400" cy="301" r="5" fill="#ff5a47">
+      <animate attributeName="opacity" values="1;0.2;1" dur="1.6s" repeatCount="indefinite"/>
+    </circle>
+
+    <g>
+      <rect x="205" y="415" width="70" height="110" rx="32" fill="url(#cupGrad)" stroke="#000" stroke-width="1.5"/>
+      <circle cx="240" cy="470" r="27" fill="url(#redGrad)"/>
+      <text x="240" y="486" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="46" fill="#ffffff">b</text>
+    </g>
+
+    <g>
+      <rect x="525" y="415" width="70" height="110" rx="32" fill="url(#cupGrad)" stroke="#000" stroke-width="1.5"/>
+      <circle cx="560" cy="470" r="27" fill="url(#redGrad)"/>
+      <text x="560" y="486" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="46" fill="#ffffff">b</text>
+    </g>
+  </g>
+
+  <!-- music notes emitting outward -->
+  <g>
+    <animateMotion dur="3.9s" begin="0s" repeatCount="indefinite"
+                   path="M240,455 C200,400 165,355 140,285 C125,240 132,195 155,160"/>
+    <g>
+      <animateTransform attributeName="transform" type="scale" values="0.3;1;1.12;1" keyTimes="0;0.25;0.6;1" dur="3.9s" begin="0s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.18;0.72;1" dur="3.9s" begin="0s" repeatCount="indefinite"/>
+      <use href="#note8" fill="#c4b5fd" transform="rotate(-14)"/>
+    </g>
+  </g>
+  <g>
+    <animateMotion dur="3.9s" begin="1.3s" repeatCount="indefinite"
+                   path="M240,455 C195,405 155,365 125,300 C108,258 115,210 140,175"/>
+    <g>
+      <animateTransform attributeName="transform" type="scale" values="0.3;1;1.12;1" keyTimes="0;0.25;0.6;1" dur="3.9s" begin="1.3s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.18;0.72;1" dur="3.9s" begin="1.3s" repeatCount="indefinite"/>
+      <use href="#noteBeam" fill="#e879f9" transform="rotate(8)"/>
+    </g>
+  </g>
+  <g>
+    <animateMotion dur="3.9s" begin="2.6s" repeatCount="indefinite"
+                   path="M240,455 C205,395 175,345 155,270 C143,225 152,185 175,150"/>
+    <g>
+      <animateTransform attributeName="transform" type="scale" values="0.3;1;1.12;1" keyTimes="0;0.25;0.6;1" dur="3.9s" begin="2.6s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.18;0.72;1" dur="3.9s" begin="2.6s" repeatCount="indefinite"/>
+      <use href="#note8" fill="#a78bfa" transform="rotate(-6)"/>
+    </g>
+  </g>
+
+  <g>
+    <animateMotion dur="3.9s" begin="0.65s" repeatCount="indefinite"
+                   path="M560,455 C605,405 645,365 675,300 C692,258 685,210 660,175"/>
+    <g>
+      <animateTransform attributeName="transform" type="scale" values="0.3;1;1.12;1" keyTimes="0;0.25;0.6;1" dur="3.9s" begin="0.65s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.18;0.72;1" dur="3.9s" begin="0.65s" repeatCount="indefinite"/>
+      <use href="#noteBeam" fill="#f0abfc" transform="rotate(-8)"/>
+    </g>
+  </g>
+  <g>
+    <animateMotion dur="3.9s" begin="1.95s" repeatCount="indefinite"
+                   path="M560,455 C600,400 635,355 660,285 C675,240 668,195 645,160"/>
+    <g>
+      <animateTransform attributeName="transform" type="scale" values="0.3;1;1.12;1" keyTimes="0;0.25;0.6;1" dur="3.9s" begin="1.95s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.18;0.72;1" dur="3.9s" begin="1.95s" repeatCount="indefinite"/>
+      <use href="#note8" fill="#c4b5fd" transform="rotate(14)"/>
+    </g>
+  </g>
+  <g>
+    <animateMotion dur="3.9s" begin="3.25s" repeatCount="indefinite"
+                   path="M560,455 C595,395 625,345 645,270 C657,225 648,185 625,150"/>
+    <g>
+      <animateTransform attributeName="transform" type="scale" values="0.3;1;1.12;1" keyTimes="0;0.25;0.6;1" dur="3.9s" begin="3.25s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.18;0.72;1" dur="3.9s" begin="3.25s" repeatCount="indefinite"/>
+      <use href="#note8" fill="#e879f9" transform="rotate(6)"/>
+    </g>
+  </g>
+
+  <g>
+    <animateMotion dur="3.4s" begin="0.9s" repeatCount="indefinite"
+                   path="M380,300 C350,240 320,200 295,150 C280,120 285,95 300,75"/>
+    <g>
+      <animateTransform attributeName="transform" type="scale" values="0.3;1;1.1;1" keyTimes="0;0.25;0.6;1" dur="3.4s" begin="0.9s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.18;0.72;1" dur="3.4s" begin="0.9s" repeatCount="indefinite"/>
+      <use href="#note8" fill="#a78bfa" transform="rotate(-18)"/>
+    </g>
+  </g>
+  <g>
+    <animateMotion dur="3.4s" begin="2.2s" repeatCount="indefinite"
+                   path="M420,300 C450,240 480,200 505,150 C520,120 515,95 500,75"/>
+    <g>
+      <animateTransform attributeName="transform" type="scale" values="0.3;1;1.1;1" keyTimes="0;0.25;0.6;1" dur="3.4s" begin="2.2s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.18;0.72;1" dur="3.4s" begin="2.2s" repeatCount="indefinite"/>
+      <use href="#noteBeam" fill="#c4b5fd" transform="rotate(16)"/>
+    </g>
+  </g>
+
+  <!-- sparkles -->
+  <g transform="translate(140,150)"><use href="#spark" class="spark"/></g>
+  <g transform="translate(665,140) scale(0.8)"><use href="#spark" class="spark" style="animation-delay:0.7s"/></g>
+  <g transform="translate(105,330) scale(0.6)"><use href="#spark" class="spark" style="animation-delay:1.4s"/></g>
+  <g transform="translate(700,320) scale(0.7)"><use href="#spark" class="spark" style="animation-delay:0.4s"/></g>
+  <g transform="translate(400,95) scale(0.9)"><use href="#spark" class="spark" style="animation-delay:1.0s"/></g>
+
+  <!-- bouncing equalizer -->
+  <g>
+    <rect class="eq" x="316" y="681" width="14" height="34" rx="7" fill="url(#eqGrad)" style="animation-delay:0s"/>
+    <rect class="eq" x="344" y="657" width="14" height="58" rx="7" fill="url(#eqGrad)" style="animation-delay:-0.35s"/>
+    <rect class="eq" x="372" y="637" width="14" height="78" rx="7" fill="url(#eqGrad)" style="animation-delay:-0.7s"/>
+    <rect class="eq" x="400" y="623" width="14" height="92" rx="7" fill="url(#eqGrad)" style="animation-delay:-0.15s"/>
+    <rect class="eq" x="428" y="641" width="14" height="74" rx="7" fill="url(#eqGrad)" style="animation-delay:-0.55s"/>
+    <rect class="eq" x="456" y="663" width="14" height="52" rx="7" fill="url(#eqGrad)" style="animation-delay:-0.25s"/>
+    <rect class="eq" x="484" y="685" width="14" height="30" rx="7" fill="url(#eqGrad)" style="animation-delay:-0.6s"/>
+  </g>
+</svg>
